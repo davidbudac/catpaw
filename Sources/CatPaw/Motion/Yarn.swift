@@ -5,6 +5,10 @@ import simd
 /// behind the edge, where the cat has the other end.
 struct Yarn {
     static let radius = 26.0
+    /// As close to the edge as it gets, in or out of a hand.
+    static let rim = radius + 3
+    /// Room it needs where it comes out.
+    static let halfWidth: CGFloat = 56
 
     /// The part of the screen it can roll in, in the perch's frame.
     let room: CGRect
@@ -17,7 +21,8 @@ struct Yarn {
     private var length = 0.0
     private var steps = 0
 
-    private static let home = SIMD2(0.0, -14)
+    /// The thread comes straight out from under the edge, whichever way it goes from there.
+    private static let home = SIMD2(0.0, -14), hole = SIMD2(0.0, 1)
     private static let friction = 2.2
 
     init(room: CGRect, rollingTo target: SIMD2<Double>) {
@@ -34,14 +39,25 @@ struct Yarn {
         velocity *= exp(-Self.friction * friction * dt)
         move(to: ball + velocity * dt)
         let r = Self.radius
-        isOut = isOut || ball.y > r
-        if isOut { ball.y = bounce(ball.y, 1, Double(room.minY) + r, Double(room.maxY) - r) }
+        isOut = isOut || ball.y > Self.rim
+        if isOut {
+            ball.y = bounce(ball.y, 1, Double(room.minY) + Self.rim, Double(room.maxY) - r)
+        } else {
+            let slack = Double(Self.halfWidth) - r - 2
+            ball.x = min(max(ball.x, -slack), slack)
+        }
         ball.x = bounce(ball.x, 0, Double(room.minX) + r, Double(room.maxX) - r)
         follow(isTaut: false)
     }
 
     /// In someone's hand, or under a paw.
     mutating func carry(to point: SIMD2<Double>, _ dt: Double, isTaut: Bool = false) {
+        var point = point
+        if isTaut {
+            // Home the way it came, however far aside the paw picked it up.
+            let slack = Double(Self.halfWidth) - Self.rim + max(point.y - Self.rim, 0) * 2
+            point.x = min(max(point.x, -slack), slack)
+        }
         velocity = (point - ball) / dt
         move(to: point)
         follow(isTaut: isTaut)
@@ -74,21 +90,24 @@ struct Yarn {
         guard steps.isMultiple(of: 4) else { return }
         let distance = simd_distance(ball, Self.home), last = thread.count - 1
         length = isTaut ? min(length, distance * 1.01) : max(length, distance * 1.1)
+        // Until the ball is out, there is no hole to go through.
+        let first = ball.y > Self.hole.y ? 1 : 0
         let rest = length / Double(last)
         // It has some stiffness: corners round themselves off.
         for i in 1..<last { thread[i] += ((thread[i - 1] + thread[i + 1]) / 2 - thread[i]) * 0.06 }
         if isTaut {
             // Hauled in: the loops straighten out.
-            for i in 1..<last { thread[i] += (simd_mix(Self.home, ball, SIMD2(repeating: Double(i) / Double(last))) - thread[i]) * 0.1 }
+            for i in 1..<last { thread[i] += (simd_mix(Self.home, ball, SIMD2(repeating: Double(i) / Double(last))) - thread[i]) * 0.2 }
         }
         for _ in 0..<12 {
             thread[0] = Self.home
+            if first == 1 { thread[1] = Self.hole }
             thread[last] = ball
-            for i in 0..<last {
+            for i in first..<last {
                 let gap = thread[i + 1] - thread[i], stretch = simd_length(gap)
                 guard stretch > rest else { continue }
                 let fix = gap * ((stretch - rest) / stretch / 2)
-                if i > 0 { thread[i] += fix }
+                if i > first { thread[i] += fix }
                 if i + 1 < last { thread[i + 1] -= fix }
             }
         }
@@ -123,13 +142,17 @@ struct YarnPlayer: Visitor {
     private static let longestHold = 12.0
     /// Paws reach further than this, but a cat wouldn't get up for it.
     private static let interest = 440.0
+    /// Far enough from the edge to be picked up and carried straight home.
+    private static let clear = 110.0
 
     init(room: CGRect, toward cursor: CGPoint, temperament: Temperament, using rng: inout some RandomNumberGenerator) {
         self.rng = SeededGenerator(seed: rng.next())
         side = Bool.random(using: &rng) ? 1 : -1
         color = .random(in: 0..<4, using: &rng)
-        let away = SIMD2(Double(cursor.x), max(Double(cursor.y), 0))
-        let target = simd_length(away) < 1 ? SIMD2(0, 200) : simd_normalize(away) * min(max(simd_length(away), 170), 340)
+        // Toward you, but well clear of the edge.
+        let away = SIMD2(Double(cursor.x), max(Double(cursor.y), 1))
+        var target = simd_normalize(away) * min(max(simd_length(away), 170), 340)
+        target.y = max(target.y, Self.clear)
         yarn = Yarn(room: room, rollingTo: target)
         paw = PawPlayer(.init(beats: [Beat(hold: 1, aim: .hidden)]), temperament: temperament)
         paw.interrupt(with: Choreography.lurk(side), repeats: true)
@@ -190,9 +213,9 @@ struct YarnPlayer: Visitor {
     private mutating func decide() {
         guard game != .fetching else { return }
         let distance = hypot(ball.x, ball.y)
-        let isClose = distance < Self.interest && yarn.ball.y > Yarn.radius && Reach.covers(ball)
+        let isClose = distance < Self.interest && yarn.ball.y >= Yarn.radius && Reach.covers(ball)
         switch game {
-        case _ where time > playtime && isClose && !isHeld:
+        case _ where time > playtime && isClose && !isHeld && (yarn.ball.y >= Self.clear * 0.8 || time > playtime + 20):
             play(.fetching)
             paw.interrupt(with: Choreography.fetch(side))
         case .waiting where isClose && time > 0.5, .reeling where isClose && (distance < 330 || isHeld):
@@ -236,6 +259,7 @@ struct YarnPlayer: Visitor {
             let angle = Double.random(in: -1.05...1.05, using: &rng)
             let distance = Double.random(in: isWild ? 560...800 : 130...400, using: &rng)
             target = SIMD2(sin(angle), cos(angle)) * distance
+            target.y = max(target.y, Self.clear)
             if simd_distance(target, yarn.ball) > 130 { break }
         }
         yarn.roll(to: target)
@@ -247,7 +271,7 @@ struct YarnPlayer: Visitor {
         let palm = SIMD2(paw.body.pose.x, paw.body.pose.y)
         if game == .fetching, paw.index >= Choreography.fetchPull {
             // Tucked under the paw, closer and closer.
-            let hold = PawPlayer.tuck(grip ?? yarn.ball - palm, dt)
+            let hold = paw.tuck(grip ?? yarn.ball - palm)
             grip = hold
             yarn.carry(to: palm + hold, dt, isTaut: true)
         } else if let seconds = held {
@@ -255,14 +279,14 @@ struct YarnPlayer: Visitor {
             // Follows the hand with a little weight, which is also what throws it.
             hand += (cursor - hand) * min(dt * 26, 1)
             let r = Yarn.radius, room = yarn.room
-            let low = SIMD2(Double(room.minX) + r, Double(room.minY) + r), high = SIMD2(Double(room.maxX) - r, Double(room.maxY) - r)
+            let low = SIMD2(Double(room.minX) + r, Double(room.minY) + Yarn.rim), high = SIMD2(Double(room.maxX) - r, Double(room.maxY) - r)
             let reachable = simd_clamp(hand, low, simd_max(low, high))
             yarn.carry(to: yarn.ball + (reachable - yarn.ball) * min(dt * 40, 1), dt)
             // A button that never comes up doesn't stop the game.
             if seconds > Self.longestHold { release() }
         } else {
             if game == .reeling, paw.index == Choreography.reelPull {
-                let home = -yarn.ball / max(simd_length(yarn.ball), 1)
+                let way = SIMD2(0, Self.clear) - yarn.ball, home = way / max(simd_length(way), 1)
                 yarn.velocity += (home * 900 - yarn.velocity) * min(dt * 9, 1)
             }
             yarn.step(dt, friction: game == .fetching ? 4 : 1)

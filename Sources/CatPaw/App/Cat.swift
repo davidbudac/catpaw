@@ -159,7 +159,7 @@ final class Cat {
         guard Preferences.idle, !isNapping, !stage.isPlaying, Self.isSomeoneWatching,
               let perch = Perch.idle(near: NSEvent.mouseLocation, displays: NSScreen.screens.map(Display.init),
                                      spot: Preferences.hidingSpot, scale: Preferences.size, using: &rng),
-              let act = diary.isGiftDue() ? .gift(diary.nextGift(using: &rng))
+              let act = !isCalm && diary.isGiftDue() ? .gift(diary.nextGift(using: &rng))
                   : Act.idle(after: lastAct, from: repertoire, isCalm: isCalm, using: &rng)
         else { return }
         play(act.at(hour: Self.hour), from: perch)

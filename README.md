@@ -68,7 +68,8 @@ All three are in the menu.
 Every few hours a paw pushes something out from behind the edge: a button, a feather,
 somebody's key. **Click it to keep it.** If you don't, the paw waits a while and takes it
 back. There are eight to find, and they come sooner the more you pet, feed and play with
-the cat. Your collection is in the Diary.
+the cat. Your collection is in the Diary. With Reduce Motion on, they only come after
+you have been petting.
 
 ### Touching the cat
 

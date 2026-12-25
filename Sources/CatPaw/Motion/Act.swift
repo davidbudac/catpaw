@@ -47,6 +47,7 @@ enum Act: Hashable {
         switch self {
         case .face: FaceArtist.halfWidth + 6
         case .tail: TailPlayer.halfWidth
+        case .yarn: Yarn.halfWidth
         default: nil
         }
     }

@@ -40,14 +40,9 @@ final class PlayTests: XCTestCase {
 
     // MARK: Yarn
 
-    private func yarn(toward cursor: CGPoint = CGPoint(x: 80, y: 220), seed: UInt64 = 1) -> YarnPlayer {
-        var rng = SeededGenerator(seed: seed)
-        return YarnPlayer(room: room, toward: cursor, temperament: .feline, using: &rng)
-    }
-
     func testTheBallStaysInTheRoomAndGoesHome() {
         for seed in 1...8 as ClosedRange<UInt64> {
-            var player = yarn(seed: seed)
+            var player = yarn(in: room, seed: seed)
             var happenings: [Happening] = []
             while !player.hasLeft, player.time < 90 {
                 player.advance(1.0 / 60, cursor: away)
@@ -64,7 +59,7 @@ final class PlayTests: XCTestCase {
     }
 
     func testTheBallCanBeThrownAndIsReeledIn() {
-        var player = yarn()
+        var player = yarn(in: room)
         while player.time < 0.7 { player.advance(1.0 / 60, cursor: away) }
         func ball() -> CGPoint { CGPoint(x: player.yarn.ball.x, y: player.yarn.ball.y) }
         XCTAssertFalse(player.catchesClick(at: CGPoint(x: ball().x + 80, y: ball().y)))
@@ -89,25 +84,13 @@ final class PlayTests: XCTestCase {
     }
 
     func testTheBallCannotBeHeldForever() {
-        var player = yarn()
+        var player = yarn(in: room)
         while player.time < 0.7 { player.advance(1.0 / 60, cursor: away) }
         let ball = CGPoint(x: player.yarn.ball.x, y: player.yarn.ball.y)
         player.poke(at: ball)
         // Out of the paw's reach, and out of the room besides.
         while !player.hasLeft, player.time < 90 { player.advance(1.0 / 60, cursor: CGPoint(x: 5000, y: 5000)) }
         XCTAssertLessThan(player.time, 60)
-    }
-
-    /// The thread must not show beside the ball's own way out of the notch.
-    func testTheThreadLeavesThroughTheNotch() {
-        var player = yarn()
-        while !player.hasLeft, player.time < 40 {
-            player.advance(1.0 / 60, cursor: away)
-            for (a, b) in zip(player.yarn.thread, player.yarn.thread.dropFirst()) where (a.y < 0) != (b.y < 0) {
-                let x = a.x + (b.x - a.x) * (0 - a.y) / (b.y - a.y)
-                XCTAssertLessThan(abs(x), 60)
-            }
-        }
     }
 
     func testRoomsHaveTheRightShape() {
@@ -123,4 +106,53 @@ final class PlayTests: XCTestCase {
         // Under the notch, what is beside it doesn't count.
         check(room(.top, 600, 920), CGRect(x: -250, y: 0, width: 750, height: 435))
     }
+}
+
+/// Apart from the others, so that they can run side by side.
+final class YarnTests: XCTestCase {
+    private let room = CGRect(x: -700, y: 0, width: 1400, height: 850)
+
+    /// However it is thrown, the game has to end: nothing else can come out until then.
+    func testAwkwardThrowsStillEnd() {
+        let cursors = [(400, 10), (-400, 10), (900, 0), (-900, 0), (0, 0), (60, -30), (690, 840)].map { CGPoint(x: $0.0, y: $0.1) }
+        for cursor in cursors {
+            var player = yarn(in: room, toward: cursor)
+            while !player.hasLeft, player.time < 90 { player.advance(1.0 / 60, cursor: cursor) }
+            XCTAssertLessThan(player.time, 50, "rolled out toward \(cursor)")
+        }
+        // Dropped right by the edge, over and over.
+        var player = yarn(in: room)
+        while !player.hasLeft, player.time < 90 {
+            let ball = CGPoint(x: player.yarn.ball.x, y: player.yarn.ball.y), spot = CGPoint(x: 300, y: 0)
+            if player.time > 1, !player.isHeld, player.time < 26 { player.poke(at: ball) }
+            if hypot(ball.x - spot.x, ball.y - Yarn.radius) < 8 { player.release() }
+            player.advance(1.0 / 60, cursor: spot)
+        }
+        XCTAssertLessThan(player.time, 60, "dropped by the edge")
+    }
+
+    /// Where they cross the bottom of the notch, ball and thread may be no wider than what hides them.
+    func testYarnComesStraightOutOfTheNotch() {
+        for x in [-900.0, 900] {
+            for isDragged in [false, true] {
+                var player = yarn(in: room, toward: CGPoint(x: x, y: 0)), widest = 0.0
+                while !player.hasLeft, player.time < 45 {
+                    if isDragged, player.time > 1, !player.isHeld { player.poke(at: CGPoint(x: player.yarn.ball.x, y: player.yarn.ball.y)) }
+                    player.advance(1.0 / 60, cursor: CGPoint(x: x, y: 0))
+                    // All but the paw, which is on top.
+                    for shape in player.drawings(Look(coat: .ginger, style: .jelly), in: .identity).dropLast().flatMap(\.shapes) {
+                        guard shape.path.boundingBoxOfPath.minY < 0.5 else { continue }
+                        let slice = shape.path.intersection(CGPath(rect: CGRect(x: -1000, y: 0, width: 2000, height: 0.5), transform: nil))
+                        if !slice.isEmpty { widest = max(widest, -slice.boundingBoxOfPath.minX, slice.boundingBoxOfPath.maxX) }
+                    }
+                }
+                XCTAssertLessThanOrEqual(widest, Act.yarn.halfWidth!, "toward \(x), dragged: \(isDragged)")
+            }
+        }
+    }
+}
+
+private func yarn(in room: CGRect, toward cursor: CGPoint = CGPoint(x: 80, y: 220), seed: UInt64 = 1) -> YarnPlayer {
+    var rng = SeededGenerator(seed: seed)
+    return YarnPlayer(room: room, toward: cursor, temperament: .feline, using: &rng)
 }

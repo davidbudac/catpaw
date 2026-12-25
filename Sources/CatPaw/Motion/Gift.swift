@@ -89,7 +89,7 @@ struct GiftPlayer: Visitor {
         let palm = paw.body.pose.palm
         switch paw.index {
         case Choreography.offerLetGo..<Choreography.offerTakeBack: grip = nil
-        case Choreography.offerTakeBack...: grip = PawPlayer.tuck(grip ?? SIMD2(spot.x - palm.x, spot.y - palm.y), dt)
+        case Choreography.offerTakeBack...: grip = paw.tuck(grip ?? SIMD2(spot.x - palm.x, spot.y - palm.y))
         default: break
         }
         if let grip { spot = CGPoint(x: palm.x + grip.x, y: palm.y + grip.y) }

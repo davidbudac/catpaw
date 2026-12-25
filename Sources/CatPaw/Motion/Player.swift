@@ -132,11 +132,11 @@ struct PawPlayer {
     /// Whether it is on its way down onto something, or there already.
     var isTapping: Bool { beats[index].isTap }
 
-    /// Draws what it is dragging home in under the palm, so that nothing is
-    /// left showing when the paw has gone.
-    static func tuck(_ grip: SIMD2<Double>, _ dt: Double) -> SIMD2<Double> {
-        let length = (grip * grip).sum().squareRoot(), snug = 20.0
-        return length > snug ? grip * max(1 - 5 * dt, snug / length) : grip
+    /// Draws what it is dragging home in under the palm as it nears the edge,
+    /// so that nothing is left showing when the paw has gone.
+    func tuck(_ grip: SIMD2<Double>) -> SIMD2<Double> {
+        let length = (grip * grip).sum().squareRoot(), room = 20 + max(body.pose.y + 35, 0) * 0.7
+        return length > room ? grip * (room / length) : grip
     }
 
     /// Where the toes are.

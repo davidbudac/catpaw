@@ -30,7 +30,7 @@ struct TreatPlayer: Visitor {
         let hadLeft = paw.hasLeft
         paw.advance(dt, cursor: grip.map { CGPoint(x: lying.x - $0.x, y: lying.y - $0.y) } ?? lying)
         let palm = paw.paws[0].body.pose.palm
-        if let held = grip.map({ PawPlayer.tuck($0, min(max(dt, 0), 0.1)) }) {
+        if let held = grip.map(paw.paws[0].tuck) {
             grip = held
             fish = CGPoint(x: palm.x + held.x, y: palm.y + held.y)
         } else if paw.paws[0].index >= Choreography.fetchPull {
