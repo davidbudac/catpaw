@@ -1,0 +1,36 @@
+import Foundation
+
+/// Where a beat wants the palm to be.
+enum Aim: Equatable {
+    /// Behind the edge, out of sight.
+    case hidden
+    /// Loitering near the edge, independent of the cursor.
+    case edge(x: Double, depth: Double)
+    /// Toward the live cursor: 0 is at the edge, 1 rests the toes on it.
+    /// `side` and `short` shift the palm sideways and back toward the edge.
+    case cursor(closeness: Double, side: Double = 0, short: Double = 0)
+}
+
+/// One intention within a move: hold these targets for a while and let the
+/// springs work out how to get there.
+struct Beat: Equatable {
+    var hold: Double
+    var aim: Aim
+    var wrist = 0.0
+    var bow = 0.0
+    var splay = 0.0
+    var squash = 1.0
+    var lift = 0.0
+    var spring = Spring.easy
+}
+
+/// A move in progress for one or two paws, each with its own beats.
+struct Performance: Equatable {
+    struct Part: Equatable {
+        /// Offset of this paw's shoulder along the edge.
+        var shoulder = 0.0
+        var beats: [Beat]
+    }
+    var move: Move
+    var parts: [Part]
+}

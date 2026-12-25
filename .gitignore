@@ -3,6 +3,9 @@
 .swiftpm/
 Package.resolved
 
+# scripts/make-app.sh output
+build/
+
 # macOS
 .DS_Store
 

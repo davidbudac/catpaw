@@ -1,0 +1,66 @@
+import Foundation
+
+/// The cat's repertoire. `Choreography` turns each case into beats.
+enum Move: String, CaseIterable, Identifiable {
+    case boop, bap, chase, wave, investigate, peek, toes, knead, stretch
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .boop: "Boop"
+        case .bap: "Bap Bap Bap"
+        case .chase: "Chase the Cursor"
+        case .wave: "Wave Hello"
+        case .investigate: "Investigate"
+        case .peek: "Shy Peek"
+        case .toes: "Just the Toes"
+        case .knead: "Make Biscuits"
+        case .stretch: "Big Stretch"
+        }
+    }
+
+    /// How often a double-click provokes this move, relative to the others.
+    var reactionWeight: Double {
+        switch self {
+        case .boop: 22
+        case .bap: 22
+        case .chase: 14
+        case .wave: 14
+        case .investigate: 12
+        case .peek: 8
+        case .toes: 5
+        case .knead: 3
+        case .stretch: 0
+        }
+    }
+
+    /// Whether the move goes for the cursor or stays by the edge.
+    var isAtCursor: Bool {
+        switch self {
+        case .boop, .bap, .chase, .investigate: true
+        case .wave, .peek, .toes, .knead, .stretch: false
+        }
+    }
+
+    /// Moves the cat does unprompted, away from the cursor.
+    static let idle: [Move] = [.stretch, .knead, .toes, .peek]
+
+    /// Small moves that stay by the edge, used when Reduce Motion is on.
+    static let calm: [Move] = [.toes, .peek, .wave]
+
+    /// For when the cursor is too far away to bother.
+    static let outOfReach = allCases.filter { !$0.isAtCursor }
+
+    /// Picks a weighted reaction, never the same one twice in a row.
+    static func reaction(after last: Move?, from pool: [Move] = allCases,
+                         using rng: inout some RandomNumberGenerator) -> Move {
+        let options = pool.filter { $0 != last && $0.reactionWeight > 0 }
+        var roll = Double.random(in: 0..<options.reduce(0) { $0 + $1.reactionWeight }, using: &rng)
+        for move in options {
+            roll -= move.reactionWeight
+            if roll < 0 { return move }
+        }
+        return options.last ?? .boop
+    }
+}

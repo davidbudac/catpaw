@@ -1,101 +1,81 @@
 # 🐾 CatPaw
 
-A tiny macOS proof-of-concept: a cat paw lives *behind* the notch. Runs as a
-menu-bar background agent (no Dock icon). When you **double-click anywhere**,
-there's a **~40% chance** the paw reacts — and it has moods:
+A cat lives behind the edge of your screen. Now and then, when you
+double-click, a paw comes out and bats at your cursor.
 
-- **Snatch** (~30%) — winds up, lunges with claws out, clenches, and *yoinks*
-  back behind the notch.
-- **Blitz** (~15%) — no wind-up at all; out and back in a third of a second.
-- **Sneak** (~20%) — creeps out slowly like it thinks you can't see it,
-  freezes… then either explodes into a pounce or slinks back, never mind.
-- **Double bap** (~20%) — soft paw, no claws; bats at your cursor twice like
-  it's a toy.
-- **Shy peek** (~8%) — pokes out partway, sways curiously… and chickens out.
-- **Hint** (~7%) — just the toes tip out of the notch for a moment. Did you
-  see it? Maybe not.
+![A paw waving, batting at the cursor, chasing it, and making biscuits](docs/demo.gif)
 
-Every move also plays at a randomized tempo, so no two ever look quite the
-same.
+It comes from behind the notch if your screen has one, and otherwise from the
+nearest edge. If you are too far away to reach, it just waves. It follows the cursor while it plays, and if you click on the paw
+it pulls back. No permissions needed, no Dock icon, and no CPU use while the cat
+is hiding.
 
-## Styles & flavors
+## Install
 
-Pick the cat's look and motion personality with env vars:
+Needs macOS 14 and Xcode (or its command line tools).
 
 ```sh
-CATPAW_STYLE=socks CATPAW_FLAVOR=feline swift run
+./scripts/make-app.sh
+open build/CatPaw.app        # or drag it to /Applications first
 ```
 
-- `CATPAW_STYLE` — **socks** (default; charcoal arm, white paw — tuxedo
-  vibes), **lilac** (warm lilac-gray tabby), **ginger** (creamsicle tabby).
-- `CATPAW_FLAVOR` — **feline** (default; lazy wind-ups, lightning strikes,
-  supple bowing limb), **arcade** (crisp video-game timing), **toon**
-  (rubber-hose cartoon: huge stretch, wild overshoot).
+Look for the paw print in the menu bar. If the icon is hidden behind the notch,
+open the app a second time to get Settings.
 
-The rest of the time it stays hidden — so it's a little surprise, not a
-nuisance. A short cooldown stops rapid clicks from retriggering it. And every
-few minutes (4–9 min, randomized) the paw does a slow sleepy stretch on its
-own, because cats do what they want. Disable that with `CATPAW_IDLE=0`.
+## What it does
 
-## Run
+| Trick | |
+| --- | --- |
+| **Boop** | Sneaks up, hesitates, one soft tap |
+| **Bap Bap Bap** | Two to four quick taps from alternating sides |
+| **Chase the Cursor** | Follows you around for a few seconds, taking swipes |
+| **Wave Hello** | Peeks out and waves with its toes spread |
+| **Investigate** | Creeps over, feels around, loses interest |
+| **Shy Peek** | Looks both ways, chickens out |
+| **Just the Toes** | Did you see it? |
+| **Make Biscuits** | Both paws, kneading |
+| **Big Stretch** | Only when it feels like it |
+
+Every 4–9 minutes it may also do something small on its own, unless you have
+been away from the computer.
+
+## Settings
+
+- **Coat:** Charcoal, Ginger, Peach, Tan, Lilac, Silver, Tuxedo, Snow, Siamese
+  or Midnight.
+- **Reacts to double-clicks:** how likely it is to come out (40% by default).
+- **Temperament:** Gentle, Snappy or Bouncy.
+- **Hides behind:** the notch if it can reach you from there, the top edge, or whichever edge
+  is nearest.
+- **Paw size, unprompted visits, open at login.**
+
+**Nap for an Hour** in the menu gives you some peace. With Reduce Motion turned
+on in System Settings, the cat keeps to small moves by the edge.
+
+## Development
 
 ```sh
-swift run
+swift run CatPaw                           # run from source
+swift run CatPaw -coat ginger -chance 1    # override settings for one launch
+swift run CatPaw play chase                # one trick at the cursor, then quit
+swift run CatPaw play boop 900 400         # …or at a fixed point (y goes up)
+swift run CatPaw render previews           # every coat and trick as images
+swift test
 ```
 
-- Look for the **🐾** in the menu bar.
-- **Test pounce now** (menu) fires a random move on demand at your cursor —
-  handy for testing without waiting on the 40% roll.
-- **Quit** from the same menu.
+`render` is the quickest way to judge a change to the art or the motion: it draws
+each trick as a strip of frames.
 
-Want a guaranteed snatch on every double-click while trying it out:
+### How it fits together
 
-```sh
-CATPAW_CHANCE=1 swift run     # 0.0–1.0; default 0.4
-```
-
-## How it works
-
-- **The illusion** — the notch is an opaque hardware cutout, so nothing renders
-  there. A transparent, click-through window floats *above* the menu bar; the
-  paw's shoulder is tucked up inside the notch region (hidden), and only the
-  reaching arm + paw emerge below it.
-- **Double-click anywhere** — `NSEvent.addGlobalMonitorForEvents(.leftMouseDown)`
-  with `clickCount == 2`. Global **mouse** monitoring needs **no** Accessibility
-  or Input-Monitoring permission (only *key* monitoring does), so this is
-  permission-free.
-- **The moves** — each move is a list of `(pose, duration, ease)` keyframe
-  segments played back by a tiny interpolator: anticipation wind-up before the
-  lunge (`outBack` pop), a fast accelerating "yoink" retreat (`inCubic`), and
-  area-preserving squash-and-stretch throughout. The arm aims directly at the
-  cursor via `atan2`, clamped to a downward reach, with a little random
-  overshoot each time so no two snatches look identical.
-- **The limb** — the arm is a ribbon swept along a cubic-bezier spine, tapered
-  shoulder→wrist, with an animated `bow` (it coils before a strike, goes taut
-  during it, and slinks back curved) and a `wrist` joint so the paw cocks and
-  flicks with follow-through instead of moving like a stick.
-- **Art** — pure vector drawing, no image assets: gradient-shaded fur with a
-  plush dark outline, tabby rings that ride the curved spine, a fluffy
-  scalloped wrist cuff, a heart-shaped center bean with a sparkle, and claws
-  that slide out over the toes only on the grab.
-- **Agent** — `setActivationPolicy(.accessory)` → menu-bar only, no Dock icon.
-
-### Notch geometry
-`NSScreen.safeAreaInsets` + `auxiliaryTopLeft/RightArea`. Falls back to a faked
-notch on non-notch Macs so it demos anywhere.
-
-## Dev
-
-Render the paw poses to a PNG without launching the GUI (art check):
-
-```sh
-CATPAW_SNAPSHOT=1 swift run              # writes paw_poses.png to $TMPDIR
-CATPAW_SNAPSHOT=/path/out.png swift run  # or to an explicit path
-```
-
-## Not done yet (natural phase 2)
-
-- **Snatch real UI elements** instead of just the cursor point — needs the
-  **Accessibility API** (`AXUIElement`) + user permission.
-- Sound, more paw personalities (angry flurry? slow creep?), a settings UI for
-  the chance & cooldown.
+- **`Motion/`** — A `Move` is written as a list of `Beat`s ("hover near the
+  cursor with the paw raised", "tap"). Beats only set targets; a spring simulation
+  moves the paw toward them, so momentum carries from one beat to the next and the
+  paw can follow a moving cursor. It is deterministic given a random seed.
+- **`Stage/`** — `Perch` picks where the paw comes from. The window is
+  click-through, sits above the menu bar, and exists only while a paw is out,
+  drawing at the display's refresh rate.
+- **`Art/`** — `PawArtist` turns a pose into flat vector shapes. The arm and paw
+  share one centreline, so the wrist bends without a seam. A raised paw grows
+  slightly and its shadow softens, which is what makes a tap look like a tap.
+- **`App/`** — `Cat` decides when to come out; the rest is menu and settings.

@@ -1,0 +1,162 @@
+import AppKit
+import ImageIO
+import UniformTypeIdentifiers
+
+/// Developer previews: `CatPaw render <folder>` draws the art and every move
+/// without opening a window, so motion can be reviewed as still images.
+enum PreviewRenderer {
+    static func render(to folder: URL) throws {
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try write(coatSheet(), to: folder.appending(path: "coats.png"))
+        for move in Move.allCases {
+            try write(filmstrip(move), to: folder.appending(path: "move-\(move.rawValue).png"))
+        }
+        try writeDemo(to: folder.appending(path: "demo.gif"))
+    }
+
+    // MARK: Stills
+
+    private static func coatSheet() -> CGImage {
+        let poses = [
+            Pose(y: 44, splay: -0.4),
+            Pose(x: 20, y: 105, wrist: 0.42, bow: 0.3, splay: 0.9, lift: 0.8),
+            Pose(x: -70, y: 170, wrist: -0.12, bow: 0.5, splay: 0.4, lift: 1),
+            Pose(x: 80, y: 170, wrist: 0.2, bow: -0.5, splay: -0.6, squash: 0.86),
+        ]
+        let cell = CGSize(width: 230, height: 250)
+        let coats = Coat.allCases
+        let size = CGSize(width: cell.width * CGFloat(poses.count) * 2, height: cell.height * CGFloat((coats.count + 1) / 2))
+        return PawRenderer.image(size: size, pixelScale: 1) { context in
+            for (i, coat) in coats.enumerated() {
+                let left = CGFloat(i % 2) * cell.width * CGFloat(poses.count), top = CGFloat(i / 2) * cell.height
+                let row = CGRect(x: left, y: top, width: cell.width * CGFloat(poses.count), height: cell.height)
+                context.setFillColor(CGColor(gray: (i / 2 + i % 2).isMultiple(of: 2) ? 0.97 : 0.86, alpha: 1))
+                context.fill(row)
+                for (j, pose) in poses.enumerated() {
+                    context.saveGState()
+                    context.clip(to: row)
+                    let transform = CGAffineTransform(translationX: left + (CGFloat(j) + 0.5) * cell.width, y: top)
+                    PawRenderer.draw(PawArtist.shapes(for: pose, coat: coat, transform: transform), in: context,
+                                     lift: pose.lift)
+                    context.restoreGState()
+                }
+            }
+        }
+    }
+
+    /// Where the pretend cursor is; it wanders during a chase.
+    private static func cursor(for move: Move, at time: Double) -> CGPoint {
+        guard move == .chase else { return CGPoint(x: 90, y: 230) }
+        return CGPoint(x: 10 + 120 * sin(time * 1.5), y: 215 + 45 * cos(time * 2.3))
+    }
+
+    private static func player(_ move: Move) -> PerformancePlayer {
+        var rng = SeededGenerator(seed: 11)
+        return PerformancePlayer(Choreography.perform(move, using: &rng), temperament: .feline)
+    }
+
+    static func duration(of move: Move) -> Double {
+        var player = player(move)
+        while !player.isFinished, player.time < 30 {
+            player.advance(1.0 / 60, cursor: cursor(for: move, at: player.time))
+        }
+        return player.time
+    }
+
+    private static func filmstrip(_ move: Move) -> CGImage {
+        let frames = 24, columns = 12
+        let cell = CGSize(width: 300, height: 320), shrink = 0.5
+        let step = duration(of: move) / Double(frames)
+        let size = CGSize(width: cell.width * shrink * CGFloat(columns), height: cell.height * shrink * CGFloat(frames / columns))
+        return PawRenderer.image(size: size, pixelScale: 1) { context in
+            var player = player(move)
+            context.scaleBy(x: shrink, y: shrink)
+            for frame in 0..<frames {
+                while player.time < Double(frame) * step {
+                    player.advance(1.0 / 240, cursor: cursor(for: move, at: player.time))
+                }
+                let tile = CGRect(x: CGFloat(frame % columns) * cell.width, y: CGFloat(frame / columns) * cell.height,
+                                  width: cell.width, height: cell.height)
+                context.saveGState()
+                context.clip(to: tile)
+                context.setFillColor(CGColor(gray: frame.isMultiple(of: 2) ? 0.95 : 0.9, alpha: 1))
+                context.fill(tile)
+                draw(player, coat: .ginger, origin: CGPoint(x: tile.midX, y: tile.minY),
+                     cursor: move.isAtCursor ? cursor(for: move, at: player.time) : nil, scale: 1, in: context)
+                context.restoreGState()
+            }
+        }
+    }
+
+    private static func draw(_ player: PerformancePlayer, coat: Coat, origin: CGPoint, cursor: CGPoint?,
+                             scale: CGFloat, in context: CGContext) {
+        let transform = CGAffineTransform(translationX: origin.x, y: origin.y).scaledBy(x: scale, y: scale)
+        for paw in player.paws where !paw.isFinished {
+            PawRenderer.draw(PawArtist.shapes(for: paw.pose, shoulder: paw.shoulder, coat: coat, transform: transform),
+                             in: context, lift: paw.pose.lift, scale: scale)
+        }
+        guard let cursor else { return }
+        let arrow = CGMutablePath()
+        arrow.addLines(between: [CGPoint(x: 0, y: 0), CGPoint(x: 0, y: 17), CGPoint(x: 4, y: 13.2), CGPoint(x: 7, y: 20),
+                                 CGPoint(x: 9.7, y: 18.8), CGPoint(x: 6.8, y: 12.2), CGPoint(x: 12, y: 12)])
+        arrow.closeSubpath()
+        context.saveGState()
+        context.translateBy(x: origin.x + cursor.x * scale, y: origin.y + cursor.y * scale)
+        context.addPath(arrow)
+        context.setFillColor(CGColor(gray: 0, alpha: 1))
+        context.setStrokeColor(CGColor(gray: 1, alpha: 1))
+        context.setLineWidth(1.4)
+        context.drawPath(using: .fillStroke)
+        context.restoreGState()
+    }
+
+    // MARK: Animated demo
+
+    private static func writeDemo(to url: URL) throws {
+        let size = CGSize(width: 480, height: 300)
+        let rate = 25.0
+        var images: [CGImage] = []
+        for (move, coat) in [(Move.wave, Coat.ginger), (.bap, .tuxedo), (.chase, .socks), (.knead, .peach)] {
+            var player = player(move)
+            while !player.isFinished, player.time < 12 {
+                images.append(PawRenderer.image(size: size, pixelScale: 1) { context in
+                    context.setFillColor(Tint(0xE9EDF2).cgColor)
+                    context.fill(CGRect(origin: .zero, size: size))
+                    draw(player, coat: coat, origin: CGPoint(x: 240, y: 0),
+                         cursor: move.isAtCursor ? cursor(for: move, at: player.time) : nil, scale: 1, in: context)
+                })
+                player.advance(1 / rate, cursor: cursor(for: move, at: player.time))
+            }
+        }
+        guard let file = CGImageDestinationCreateWithURL(url as CFURL, UTType.gif.identifier as CFString, images.count, nil)
+        else { throw CocoaError(.fileWriteUnknown) }
+        CGImageDestinationSetProperties(file, [kCGImagePropertyGIFDictionary: [kCGImagePropertyGIFLoopCount: 0]] as CFDictionary)
+        for image in images {
+            CGImageDestinationAddImage(file, image, [kCGImagePropertyGIFDictionary: [kCGImagePropertyGIFDelayTime: 1 / rate]] as CFDictionary)
+        }
+        guard CGImageDestinationFinalize(file) else { throw CocoaError(.fileWriteUnknown) }
+    }
+
+    // MARK: App icon
+
+    static func icon(pixels: Int) -> CGImage {
+        PawRenderer.image(size: CGSize(width: 1024, height: 1024), pixelScale: CGFloat(pixels) / 1024) { context in
+            let plate = CGPath(roundedRect: CGRect(x: 100, y: 100, width: 824, height: 824),
+                               cornerWidth: 185, cornerHeight: 185, transform: nil)
+            context.addPath(plate)
+            context.clip()
+            context.setFillColor(Tint(0x2F6F73).cgColor)
+            context.fill(CGRect(x: 0, y: 0, width: 1024, height: 1024))
+            let transform = CGAffineTransform(translationX: 490, y: 100).scaledBy(x: 6.4, y: 6.4)
+            PawRenderer.draw(PawArtist.shapes(for: Pose(x: 6, y: 66, wrist: 0.1, splay: 0.5), coat: .ginger, transform: transform),
+                             in: context, scale: CGFloat(pixels) / 1024 * 6)
+        }
+    }
+
+    static func write(_ image: CGImage, to url: URL) throws {
+        guard let file = CGImageDestinationCreateWithURL(url as CFURL, UTType.png.identifier as CFString, 1, nil)
+        else { throw CocoaError(.fileWriteUnknown) }
+        CGImageDestinationAddImage(file, image, nil)
+        guard CGImageDestinationFinalize(file) else { throw CocoaError(.fileWriteUnknown) }
+    }
+}

@@ -1,0 +1,99 @@
+import AppKit
+import SwiftUI
+
+final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
+    private let cat = Cat()
+    private var statusItem: NSStatusItem!
+    private var settings: NSWindow?
+
+    /// Set by `CatPaw play <move> [x y]`: perform once, then quit.
+    var encore: (move: Move, target: CGPoint?)?
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        Preferences.registerDefaults()
+        if let encore {
+            cat.onFinish = { NSApp.terminate(nil) }
+            return cat.perform(encore.move, at: encore.target)
+        }
+        statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
+        statusItem.button?.image = NSImage(systemSymbolName: "pawprint.fill", accessibilityDescription: "CatPaw")
+        let menu = NSMenu()
+        menu.delegate = self
+        statusItem.menu = menu
+        cat.onNapChange = { [weak self] in
+            guard let self else { return }
+            statusItem.button?.appearsDisabled = cat.isNapping
+        }
+        cat.start()
+    }
+
+    /// Opening the app again shows Settings, in case the menu-bar icon is
+    /// hidden behind the notch.
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
+        openSettings()
+        return false
+    }
+
+    // MARK: Menu
+
+    /// Rebuilt on every open so checkmarks and titles are always current.
+    func menuNeedsUpdate(_ menu: NSMenu) {
+        menu.removeAllItems()
+        menu.addItem(item("Come Out and Play", #selector(playAnything), key: "p"))
+
+        let moves = NSMenu()
+        for move in Move.allCases {
+            let item = item(move.title, #selector(playMove))
+            item.representedObject = move
+            moves.addItem(item)
+        }
+        menu.addItem(withTitle: "Tricks", action: nil, keyEquivalent: "").submenu = moves
+
+        let coats = NSMenu()
+        for coat in Coat.allCases {
+            let item = item(coat.title, #selector(pickCoat))
+            item.representedObject = coat
+            item.state = coat == Preferences.coat ? .on : .off
+            coats.addItem(item)
+        }
+        menu.addItem(withTitle: "Coat", action: nil, keyEquivalent: "").submenu = coats
+
+        menu.addItem(.separator())
+        menu.addItem(item(cat.isNapping ? "Wake Up" : "Nap for an Hour", #selector(toggleNap)))
+        menu.addItem(item("Settings…", #selector(openSettings), key: ","))
+        menu.addItem(.separator())
+        menu.addItem(NSMenuItem(title: "Quit CatPaw", action: #selector(NSApplication.terminate), keyEquivalent: "q"))
+    }
+
+    private func item(_ title: String, _ action: Selector, key: String = "") -> NSMenuItem {
+        let item = NSMenuItem(title: title, action: action, keyEquivalent: key)
+        item.target = self
+        return item
+    }
+
+    @objc private func playAnything() { cat.perform() }
+
+    @objc private func playMove(_ sender: NSMenuItem) { cat.perform(sender.representedObject as? Move) }
+
+    @objc private func pickCoat(_ sender: NSMenuItem) {
+        if let coat = sender.representedObject as? Coat { Preferences.coat = coat }
+    }
+
+    @objc private func toggleNap() {
+        cat.toggleNap()
+    }
+
+    @objc private func openSettings() {
+        if settings == nil {
+            let host = NSHostingController(rootView: SettingsView(showMe: { [cat] in cat.perform() }))
+            let window = NSWindow(contentViewController: host)
+            window.title = "CatPaw Settings"
+            window.styleMask = [.titled, .closable]
+            window.isReleasedWhenClosed = false
+            window.center()
+            settings = window
+        }
+        NSApp.activate()
+        settings?.makeKeyAndOrderFront(nil)
+    }
+}
