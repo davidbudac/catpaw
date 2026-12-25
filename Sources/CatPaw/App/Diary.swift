@@ -18,6 +18,39 @@ struct Diary {
         if movedIn == nil { store.set(date, forKey: Self.movedInKey) }
     }
 
+    // MARK: Gifts
+
+    private static let lastGiftKey = "diary.lastGift"
+    private func key(_ gift: Gift) -> String { "diary.gift." + gift.rawValue }
+
+    /// How many of these you have kept.
+    func count(_ gift: Gift) -> Int { store.integer(forKey: key(gift)) }
+
+    func keep(_ gift: Gift) { store.set(count(gift) + 1, forKey: key(gift)) }
+
+    /// Whether you took it or not, it was a lot of work to find.
+    func offered(on date: Date = Date()) { store.set(date, forKey: Self.lastGiftKey) }
+
+    /// The fonder it is of you, the sooner it finds you something: after four
+    /// hours at first, and eventually after one.
+    var timeBetweenGifts: TimeInterval {
+        let fondness = [.petted, .highFive, .treat, .yarn].reduce(0) { $0 + count($1) } - 2 * count(.tailPull)
+        return max(4 * 60 - 5 * Double(max(fondness, 0)), 60) * 60
+    }
+
+    func isGiftDue(on date: Date = Date()) -> Bool {
+        guard let last = store.object(forKey: Self.lastGiftKey) as? Date ?? movedIn else { return false }
+        return date.timeIntervalSince(last) >= timeBetweenGifts
+    }
+
+    /// Something you don't have yet, while there is such a thing.
+    func nextGift(using rng: inout some RandomNumberGenerator) -> Gift {
+        let new = Gift.allCases.filter { count($0) == 0 }
+        return (new.isEmpty ? Gift.allCases : new).randomElement(using: &rng)!
+    }
+
+    // MARK: Reading it
+
     /// One line per kind of memory it has.
     var lines: [String] {
         let since = movedIn.map { ["Moved in on \($0.formatted(date: .long, time: .omitted))"] } ?? []
@@ -30,6 +63,8 @@ struct Diary {
             case .highFive: times("Gave a high five", "high fives")
             case .noseBoop: times("Had its nose booped", "nose boops")
             case .treat: times("Ate a fish", "fish eaten")
+            case .yarn: times("Played with a ball of yarn", "balls of yarn played with")
+            case .gift: n == 1 ? "Brought you a gift" : "Brought you \(n) gifts"
             case .tailPull: times("Had its tail pulled. Rude.", "tail pulls. Rude.")
             }
         }

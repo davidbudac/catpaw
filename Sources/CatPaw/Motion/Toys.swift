@@ -6,7 +6,8 @@ struct TreatPlayer: Visitor {
     private var paw: PerformancePlayer
     /// Where the fish is; it lands where the cursor first was.
     private(set) var fish: CGPoint?
-    private var grip: CGVector?
+    /// From the palm to the fish, once the paw has it.
+    private var grip: SIMD2<Double>?
     private(set) var time = 0.0
     private var happenings: [Happening] = []
 
@@ -27,12 +28,13 @@ struct TreatPlayer: Visitor {
         let lying = fish ?? Self.landing(near: cursor)
         fish = lying
         let hadLeft = paw.hasLeft
-        paw.advance(dt, cursor: grip == nil ? lying : CGPoint(x: lying.x - grip!.dx, y: lying.y - grip!.dy))
+        paw.advance(dt, cursor: grip.map { CGPoint(x: lying.x - $0.x, y: lying.y - $0.y) } ?? lying)
         let palm = paw.paws[0].body.pose.palm
-        if let grip {
-            fish = CGPoint(x: palm.x + grip.dx, y: palm.y + grip.dy)
+        if let held = grip.map({ PawPlayer.tuck($0, min(max(dt, 0), 0.1)) }) {
+            grip = held
+            fish = CGPoint(x: palm.x + held.x, y: palm.y + held.y)
         } else if paw.paws[0].index >= Choreography.fetchPull {
-            grip = CGVector(dx: lying.x - palm.x, dy: lying.y - palm.y)
+            grip = SIMD2(lying.x - palm.x, lying.y - palm.y)
         }
         if !hadLeft, paw.hasLeft { happenings.append(.treat) }
     }

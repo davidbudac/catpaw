@@ -1,0 +1,282 @@
+import CoreGraphics
+import simd
+
+/// A ball of yarn on a flat floor, and the thread that runs from it back
+/// behind the edge, where the cat has the other end.
+struct Yarn {
+    static let radius = 26.0
+
+    /// The part of the screen it can roll in, in the perch's frame.
+    let room: CGRect
+    private(set) var ball: SIMD2<Double>
+    var velocity: SIMD2<Double>
+    private(set) var turn = simd_quatd(angle: 0.6, axis: simd_normalize(SIMD3(1, 1, 0.3)))
+    private(set) var thread: [SIMD2<Double>]
+    /// It starts behind the edge, which only counts as a wall once it is out.
+    private var isOut = false
+    private var length = 0.0
+    private var steps = 0
+
+    private static let home = SIMD2(0.0, -14)
+    private static let friction = 2.2
+
+    init(room: CGRect, rollingTo target: SIMD2<Double>) {
+        self.room = room
+        ball = SIMD2(0, -40)
+        velocity = (target - ball) * Self.friction
+        thread = Array(repeating: Self.home, count: 36)
+    }
+
+    /// Sends it so that friction alone stops it at `target`.
+    mutating func roll(to target: SIMD2<Double>) { velocity = (target - ball) * Self.friction }
+
+    mutating func step(_ dt: Double, friction: Double = 1) {
+        velocity *= exp(-Self.friction * friction * dt)
+        move(to: ball + velocity * dt)
+        let r = Self.radius
+        isOut = isOut || ball.y > r
+        if isOut { ball.y = bounce(ball.y, 1, Double(room.minY) + r, Double(room.maxY) - r) }
+        ball.x = bounce(ball.x, 0, Double(room.minX) + r, Double(room.maxX) - r)
+        follow(isTaut: false)
+    }
+
+    /// In someone's hand, or under a paw.
+    mutating func carry(to point: SIMD2<Double>, _ dt: Double, isTaut: Bool = false) {
+        velocity = (point - ball) / dt
+        move(to: point)
+        follow(isTaut: isTaut)
+    }
+
+    private mutating func move(to point: SIMD2<Double>) {
+        let way = point - ball, distance = simd_length(way)
+        ball = point
+        guard distance > 1e-6 else { return }
+        // Rolls without slipping, about the axis across its path.
+        let axis = SIMD3(-way.y, way.x, 0) / distance
+        turn = simd_normalize(simd_quatd(angle: distance / Self.radius, axis: axis) * turn)
+    }
+
+    private mutating func bounce(_ x: Double, _ i: Int, _ low: Double, _ high: Double) -> Double {
+        if x < low {
+            velocity[i] = abs(velocity[i]) * 0.72
+            return low
+        }
+        if x > high {
+            velocity[i] = -abs(velocity[i]) * 0.72
+            return high
+        }
+        return x
+    }
+
+    /// Thread can be pulled but not pushed: slack stays where it lies.
+    private mutating func follow(isTaut: Bool) {
+        steps += 1
+        guard steps.isMultiple(of: 4) else { return }
+        let distance = simd_distance(ball, Self.home), last = thread.count - 1
+        length = isTaut ? min(length, distance * 1.01) : max(length, distance * 1.1)
+        let rest = length / Double(last)
+        // It has some stiffness: corners round themselves off.
+        for i in 1..<last { thread[i] += ((thread[i - 1] + thread[i + 1]) / 2 - thread[i]) * 0.06 }
+        if isTaut {
+            // Hauled in: the loops straighten out.
+            for i in 1..<last { thread[i] += (simd_mix(Self.home, ball, SIMD2(repeating: Double(i) / Double(last))) - thread[i]) * 0.1 }
+        }
+        for _ in 0..<12 {
+            thread[0] = Self.home
+            thread[last] = ball
+            for i in 0..<last {
+                let gap = thread[i + 1] - thread[i], stretch = simd_length(gap)
+                guard stretch > rest else { continue }
+                let fix = gap * ((stretch - rest) / stretch / 2)
+                if i > 0 { thread[i] += fix }
+                if i + 1 < last { thread[i + 1] -= fix }
+            }
+        }
+    }
+}
+
+/// A ball of yarn to throw around. The cat bats at it, reels it in when it
+/// has rolled too far, and takes it home in the end.
+struct YarnPlayer: Visitor {
+    private(set) var yarn: Yarn
+    private(set) var paw: PawPlayer
+    private(set) var time = 0.0
+    /// How often the cat hit it.
+    private(set) var hits = 0
+    /// Of the four colours it comes in.
+    let color: Int
+
+    private enum Game { case waiting, batting, reeling, fetching }
+    private var game = Game.waiting
+    private var sinceGame = 0.0
+    private var held: Double?
+    private var hand = SIMD2<Double>(repeating: 0)
+    private var isAboutToHit = false
+    private var grip: SIMD2<Double>?
+    private var remainder = 0.0
+    private var happenings: [Happening] = []
+    private let side: Double
+    private var rng: SeededGenerator
+
+    /// When the cat has had enough.
+    var playtime = 24.0
+    private static let longestHold = 12.0
+    /// Paws reach further than this, but a cat wouldn't get up for it.
+    private static let interest = 440.0
+
+    init(room: CGRect, toward cursor: CGPoint, temperament: Temperament, using rng: inout some RandomNumberGenerator) {
+        self.rng = SeededGenerator(seed: rng.next())
+        side = Bool.random(using: &rng) ? 1 : -1
+        color = .random(in: 0..<4, using: &rng)
+        let away = SIMD2(Double(cursor.x), max(Double(cursor.y), 0))
+        let target = simd_length(away) < 1 ? SIMD2(0, 200) : simd_normalize(away) * min(max(simd_length(away), 170), 340)
+        yarn = Yarn(room: room, rollingTo: target)
+        paw = PawPlayer(.init(beats: [Beat(hold: 1, aim: .hidden)]), temperament: temperament)
+        paw.interrupt(with: Choreography.lurk(side), repeats: true)
+    }
+
+    var hasLeft: Bool { paw.isFinished }
+    var isFinished: Bool { hasLeft }
+    var isPurring: Bool { false }
+    var needsWholeScreen: Bool { true }
+    var isHeld: Bool { held != nil }
+
+    private var ball: CGPoint { CGPoint(x: yarn.ball.x, y: yarn.ball.y) }
+
+    private func isOnBall(_ point: CGPoint) -> Bool {
+        game != .fetching && yarn.ball.y > 0 && hypot(point.x - ball.x, point.y - ball.y) < Yarn.radius + 12
+    }
+
+    func catchesClick(at point: CGPoint) -> Bool { isHeld || isOnBall(point) }
+
+    /// Takes the ball. It can be thrown, too.
+    mutating func poke(at point: CGPoint) {
+        guard !hasLeft, isOnBall(point) else { return }
+        held = 0
+        hand = SIMD2(point.x, point.y)
+    }
+
+    mutating func release() {
+        guard isHeld else { return }
+        held = nil
+        let speed = simd_length(yarn.velocity)
+        if speed > 2600 { yarn.velocity *= 2600 / speed }
+    }
+
+    mutating func collectHappenings() -> [Happening] {
+        defer { happenings = [] }
+        return happenings
+    }
+
+    mutating func advance(_ dt: Double, cursor: CGPoint) {
+        remainder += min(max(dt, 0), 0.1)
+        while remainder >= PerformancePlayer.timeStep, !hasLeft {
+            remainder -= PerformancePlayer.timeStep
+            step(PerformancePlayer.timeStep, cursor: SIMD2(cursor.x, cursor.y))
+        }
+    }
+
+    private mutating func step(_ dt: Double, cursor: SIMD2<Double>) {
+        time += dt
+        sinceGame += dt
+        decide()
+        paw.step(dt, cursor: ball)
+        roll(dt, cursor: cursor)
+        if game == .batting { bat() }
+    }
+
+    // MARK: The cat
+
+    private mutating func decide() {
+        guard game != .fetching else { return }
+        let distance = hypot(ball.x, ball.y)
+        let isClose = distance < Self.interest && yarn.ball.y > Yarn.radius && Reach.covers(ball)
+        switch game {
+        case _ where time > playtime && isClose && !isHeld:
+            play(.fetching)
+            paw.interrupt(with: Choreography.fetch(side))
+        case .waiting where isClose && time > 0.5, .reeling where isClose && (distance < 330 || isHeld):
+            play(.batting)
+            paw.interrupt(with: Choreography.bat(side, using: &rng), repeats: true)
+        case .batting where !isClose && sinceGame > 0.4:
+            play(.waiting)
+            paw.interrupt(with: Choreography.lurk(side), repeats: true)
+        // It knows how to get it back.
+        case .waiting where !isClose && !isHeld && sinceGame > 1.6 && simd_length(yarn.velocity) < 60:
+            play(.reeling)
+            paw.interrupt(with: Choreography.reel(side), repeats: true)
+        case .reeling where isHeld:
+            play(.waiting)
+            paw.interrupt(with: Choreography.lurk(side), repeats: true)
+        default:
+            break
+        }
+    }
+
+    private mutating func play(_ next: Game) {
+        game = next
+        sinceGame = 0
+        isAboutToHit = false
+    }
+
+    private mutating func bat() {
+        guard paw.isTapping else {
+            isAboutToHit = true
+            return
+        }
+        guard isAboutToHit, !isHeld, paw.body.pose.lift < 0.4,
+              hypot(paw.toes.x - ball.x, paw.toes.y - ball.y) < Yarn.radius + 20 else { return }
+        isAboutToHit = false
+        hits += 1
+        if hits == 1 { happenings.append(.yarn) }
+        // Now and then it doesn't know its own strength.
+        let isWild = Double.random(in: 0..<1, using: &rng) < 0.18
+        var target = yarn.ball
+        for _ in 0..<12 {
+            let angle = Double.random(in: -1.05...1.05, using: &rng)
+            let distance = Double.random(in: isWild ? 560...800 : 130...400, using: &rng)
+            target = SIMD2(sin(angle), cos(angle)) * distance
+            if simd_distance(target, yarn.ball) > 130 { break }
+        }
+        yarn.roll(to: target)
+    }
+
+    // MARK: The ball
+
+    private mutating func roll(_ dt: Double, cursor: SIMD2<Double>) {
+        let palm = SIMD2(paw.body.pose.x, paw.body.pose.y)
+        if game == .fetching, paw.index >= Choreography.fetchPull {
+            // Tucked under the paw, closer and closer.
+            let hold = PawPlayer.tuck(grip ?? yarn.ball - palm, dt)
+            grip = hold
+            yarn.carry(to: palm + hold, dt, isTaut: true)
+        } else if let seconds = held {
+            held = seconds + dt
+            // Follows the hand with a little weight, which is also what throws it.
+            hand += (cursor - hand) * min(dt * 26, 1)
+            let r = Yarn.radius, room = yarn.room
+            let low = SIMD2(Double(room.minX) + r, Double(room.minY) + r), high = SIMD2(Double(room.maxX) - r, Double(room.maxY) - r)
+            let reachable = simd_clamp(hand, low, simd_max(low, high))
+            yarn.carry(to: yarn.ball + (reachable - yarn.ball) * min(dt * 40, 1), dt)
+            // A button that never comes up doesn't stop the game.
+            if seconds > Self.longestHold { release() }
+        } else {
+            if game == .reeling, paw.index == Choreography.reelPull {
+                let home = -yarn.ball / max(simd_length(yarn.ball), 1)
+                yarn.velocity += (home * 900 - yarn.velocity) * min(dt * 9, 1)
+            }
+            yarn.step(dt, friction: game == .fetching ? 4 : 1)
+        }
+    }
+
+    func drawings(_ look: Look, in transform: CGAffineTransform) -> [Drawing] {
+        guard !hasLeft else { return [] }
+        let tint = YarnArtist.tints[color]
+        return [
+            Drawing(shapes: YarnArtist.thread(yarn.thread, tint: tint, transform: transform), lift: nil),
+            Drawing(shapes: YarnArtist.ball(at: ball, radius: Yarn.radius * (isHeld ? 1.08 : 1), turn: yarn.turn, tint: tint, transform: transform),
+                    lift: isHeld ? 0.9 : 0.15),
+            paw.drawing(look, in: transform),
+        ]
+    }
+}

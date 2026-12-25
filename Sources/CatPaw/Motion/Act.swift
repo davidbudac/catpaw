@@ -4,17 +4,22 @@ import Foundation
 enum Act: Hashable {
     case move(Move)
     case face(FaceMood)
-    case tail, treat, laser
+    case tail, treat, laser, yarn
+    case gift(Gift)
 
     /// What it does of its own accord, for the menu.
-    static let tricks: [Act] = Move.allCases.map(Act.move) + [.face(.curious), .tail]
+    static let tricks: [Act] = Move.allCases.map(Act.move) + [.face(.curious), .face(.sleepy), .tail]
+    static let toys: [Act] = [.treat, .yarn, .laser]
 
-    /// For the command line: a move, `peekaboo`, `tail`, `treat` or `laser`.
-    static let names = Move.allCases.map(\.rawValue) + ["peekaboo", "tail", "treat", "laser"]
+    /// For the command line: a move, or one of the others.
+    static let names = Move.allCases.map(\.rawValue) + ["peekaboo", "yawn", "tail", "treat", "yarn", "laser", "gift"]
 
     init?(name: String) {
         switch name {
         case "peekaboo": self = .face(.curious)
+        case "yawn": self = .face(.sleepy)
+        case "gift": self = .gift(.allCases.randomElement()!)
+        case "yarn": self = .yarn
         case "tail": self = .tail
         case "treat": self = .treat
         case "laser": self = .laser
@@ -27,10 +32,13 @@ enum Act: Hashable {
     var title: String {
         switch self {
         case let .move(move): move.title
+        case .face(.sleepy): "Big Yawn"
         case .face: "Peekaboo"
         case .tail: "Swish Tail"
         case .treat: "Give a Treat"
+        case .yarn: "Ball of Yarn"
         case .laser: "Laser Pointer"
+        case let .gift(gift): gift.title
         }
     }
 
@@ -48,7 +56,7 @@ enum Act: Hashable {
         switch happening {
         case .treat: .face(.happy)
         case .tailPull: .face(.grumpy)
-        case .petted, .highFive, .noseBoop: nil
+        case .petted, .highFive, .noseBoop, .yarn, .gift: nil
         }
     }
 
@@ -66,15 +74,23 @@ enum Act: Hashable {
         return acts.filter { $0 != last }.randomElement(using: &rng)
     }
 
+    /// Late at night a face that just wants a look turns out to be tired.
+    func at(hour: Int) -> Act {
+        self == .face(.curious) && (hour >= 23 || hour < 5) ? .face(.sleepy) : self
+    }
+
     private var asMove: Move? { if case let .move(move) = self { move } else { nil } }
 
-    func visitor(from edge: Edge, temperament: Temperament, using rng: inout some RandomNumberGenerator) -> any Visitor {
+    /// `room` is the screen in the perch's frame, and `cursor` where the mouse is in it.
+    func visitor(from edge: Edge, in room: CGRect, toward cursor: CGPoint, temperament: Temperament, using rng: inout some RandomNumberGenerator) -> any Visitor {
         switch self {
         case let .move(move): PerformancePlayer(Choreography.perform(move, using: &rng), temperament: temperament)
         case let .face(mood): FacePlayer(mood, edge: edge, temperament: temperament, using: &rng)
         case .tail: TailPlayer(temperament: temperament, using: &rng)
         case .treat: TreatPlayer(edge: edge, temperament: temperament, using: &rng)
+        case .yarn: YarnPlayer(room: room, toward: cursor, temperament: temperament, using: &rng)
         case .laser: LaserPlayer(temperament: temperament, using: &rng)
+        case let .gift(gift): GiftPlayer(gift, edge: edge, temperament: temperament, using: &rng)
         }
     }
 }

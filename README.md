@@ -4,7 +4,7 @@ A cat lives behind the edge of your screen. Now and then, when you
 double-click, a paw comes out and bats at your cursor. Or a face, to see what
 you're up to.
 
-![A paw waving, chasing the cursor and stealing a fish, then a happy face, a swishing tail, and a calico being petted](docs/demo.gif)
+![A paw waving, batting a ball of yarn, bringing a key and stealing a fish, then a happy face, a swishing tail, and a calico being petted](docs/demo.gif)
 
 The paw itself changes from visit to visit: chubby, jelly-beaned, mochi-round or
 fluffy. Or pick your favorite and it stays that way.
@@ -44,6 +44,7 @@ open the app a second time to get Settings.
 | **Make Biscuits** | Both paws, kneading |
 | **Big Stretch** | Only when it feels like it |
 | **Peekaboo** | The whole face, watching your cursor. A slow blink means it likes you |
+| **Big Yawn** | What a face turns into after eleven at night |
 | **Swish Tail** | Please don't pull it |
 
 A tap leaves a paw print that fades after a moment.
@@ -54,11 +55,20 @@ five minutes or more, it waves hello.
 
 ### Toys
 
-Both are in the menu.
+All three are in the menu.
 
 - **Give a Treat** drops a fish at your cursor. It won't be there for long.
+- **Ball of Yarn** rolls out on its thread. Grab it and throw it. If it goes too far,
+  the cat reels it back in, and after half a minute it takes it home.
 - **Laser Pointer** turns the cursor into a red dot for a while. Click to switch
   it off.
+
+### Gifts
+
+Every few hours a paw pushes something out from behind the edge: a button, a feather,
+somebody's key. **Click it to keep it.** If you don't, the paw waits a while and takes it
+back. There are eight to find, and they come sooner the more you pet, feed and play with
+the cat. Your collection is in the Diary.
 
 ### Touching the cat
 
@@ -78,7 +88,8 @@ It writes the important things down in its **Diary**, in the menu.
 - **Name:** whatever it will answer to. Nothing, probably.
 - **Coat:** Charcoal, Ginger, Peach, Tan, Lilac, Silver, Tuxedo, Snow, Siamese,
   Midnight, Marmalade or Calico.
-- **Dresses up for the holidays:** in December, at Halloween and at New Year.
+- **Dresses up for the holidays:** in December, at Halloween, at New Year, and
+  once a year on the day it moved in.
 - **Paw:** Chubby, Jelly Beans, Mochi or Fluffy, or a different one every visit.
 - **Reacts to double-clicks:** how likely it is to come out (40% by default).
 - **Temperament:** Gentle, Snappy or Bouncy.
@@ -87,7 +98,7 @@ It writes the important things down in its **Diary**, in the menu.
 - **Purrs through the trackpad** while you pet it, if yours has haptic feedback.
 - **Paw size, unprompted visits (hellos included), open at login.**
 
-**Nap for an Hour** in the menu gives you some peace. With Reduce Motion turned
+**Nap for an Hour** in the menu gives you some peace. Wake it early and it yawns at you. With Reduce Motion turned
 on in System Settings, the cat keeps to small moves by the edge.
 
 ## Development
@@ -97,7 +108,7 @@ swift run CatPaw                           # run from source
 swift run CatPaw -coat ginger -chance 1    # override settings for one launch
 swift run CatPaw play chase                # one trick at the cursor, then quit
 swift run CatPaw play boop 900 400         # …or at a fixed point (y goes up)
-swift run CatPaw play peekaboo             # also: tail, treat, laser
+swift run CatPaw play peekaboo             # also: yawn, tail, treat, yarn, laser, gift
 swift run CatPaw render previews           # every coat, trick and touch as images
 swift test
 ```
@@ -124,7 +135,7 @@ needs a Developer ID Application certificate and a login saved with
   face, the tail and the toys work the same way; each is a `Visitor`, and an `Act`
   names everything that can happen.
 - **`Stage/`** — `Perch` picks where the paw comes from. The window is
-  click-through except right on a face, a tail or a waving paw. It sits above the
+  click-through except right on a face, a tail, a waving paw, a gift or the yarn. It sits above the
   menu bar and exists only while the cat is out, drawing at the display's refresh
   rate.
 - **`Art/`** — `PawArtist` turns a pose into flat vector shapes. The arm and paw

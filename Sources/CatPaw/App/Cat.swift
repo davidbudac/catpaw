@@ -32,8 +32,7 @@ final class Cat {
             self?.playSequel()
         }
         stage.onHappening = { [weak self] happening in
-            self?.diary.record(happening)
-            self?.sequel = .sequel(to: happening)
+            self?.remember(happening)
         }
         stage.onPurr = { [weak self] in
             if Preferences.purr { self?.purr.hum() }
@@ -72,7 +71,13 @@ final class Cat {
                                        scale: Preferences.size, using: &rng) else { return }
         let pool = perch.reaches(cursor, scale: Preferences.size)
             ? repertoire : repertoire.filter(Move.outOfReach.contains)
-        play(act ?? .reaction(after: lastAct, from: pool, isCalm: isCalm, using: &rng), from: perch)
+        play(act ?? .reaction(after: lastAct, from: pool, isCalm: isCalm, using: &rng).at(hour: Self.hour), from: perch)
+    }
+
+    /// Anyone would yawn, woken up in the middle of a nap.
+    func wakeUp() {
+        toggleNap()
+        perform(.face(.sleepy))
     }
 
     func toggleNap() {
@@ -109,11 +114,24 @@ final class Cat {
         lastStyle = style
         lastPerch = perch
         sequel = nil
+        if case .gift = act { diary.offered() }
         let place = act.halfWidth.map { perch.fitting(halfWidth: $0, scale: Preferences.size) } ?? (perch, Preferences.size)
-        stage.play(act.visitor(from: perch.edge, temperament: Preferences.temperament, using: &rng), from: place.perch,
-                   look: Look(coat: Preferences.coat, style: style, costume: Preferences.costumes ? .worn(on: Date()) : nil),
-                   scale: place.scale)
+        let mouse = place.perch.local(stage.cursor())
+        let visitor = act.visitor(from: perch.edge, in: place.perch.room(scale: place.scale),
+                                  toward: CGPoint(x: mouse.x / place.scale, y: mouse.y / place.scale),
+                                  temperament: Preferences.temperament, using: &rng)
+        let costume = Preferences.costumes ? Costume.worn(on: Date(), movedIn: diary.movedIn) : nil
+        stage.play(visitor, from: place.perch, look: Look(coat: Preferences.coat, style: style, costume: costume), scale: place.scale)
     }
+
+    private func remember(_ happening: Happening) {
+        diary.record(happening)
+        if happening == .gift, case let .gift(gift) = lastAct { diary.keep(gift) }
+        // Petting is a good moment to remember it had something for you.
+        sequel = happening == .petted && diary.isGiftDue() ? .gift(diary.nextGift(using: &rng)) : .sequel(to: happening)
+    }
+
+    private static var hour: Int { Calendar.current.component(.hour, from: Date()) }
 
     /// Some things have consequences: the cat comes back to where it just was.
     private func playSequel() {
@@ -141,9 +159,10 @@ final class Cat {
         guard Preferences.idle, !isNapping, !stage.isPlaying, Self.isSomeoneWatching,
               let perch = Perch.idle(near: NSEvent.mouseLocation, displays: NSScreen.screens.map(Display.init),
                                      spot: Preferences.hidingSpot, scale: Preferences.size, using: &rng),
-              let act = Act.idle(after: lastAct, from: repertoire, isCalm: isCalm, using: &rng)
+              let act = diary.isGiftDue() ? .gift(diary.nextGift(using: &rng))
+                  : Act.idle(after: lastAct, from: repertoire, isCalm: isCalm, using: &rng)
         else { return }
-        play(act, from: perch)
+        play(act.at(hour: Self.hour), from: perch)
     }
 
     /// No point showing off to an empty chair.

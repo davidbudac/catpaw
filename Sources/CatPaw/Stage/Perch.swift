@@ -151,6 +151,15 @@ struct Perch: Equatable {
         return Reach.covers(CGPoint(x: local.x / scale, y: local.y / scale))
     }
 
+    /// The visible part of the display in the local frame, in paw units.
+    func room(scale: CGFloat) -> CGRect {
+        let a = local(CGPoint(x: display.minX, y: display.minY)), b = local(CGPoint(x: display.maxX, y: display.maxY))
+        let all = CGRect(x: min(a.x, b.x), y: min(a.y, b.y), width: abs(a.x - b.x), height: abs(a.y - b.y))
+        // Beside the notch there is a little more screen, but no stage.
+        return all.intersection(CGRect(x: all.minX, y: 0, width: all.width, height: all.height))
+            .applying(CGAffineTransform(scaleX: 1 / scale, y: 1 / scale))
+    }
+
     /// Converts local paw units into the y-down coordinates of a window at `frame`.
     func transform(into frame: CGRect, scale: CGFloat) -> CGAffineTransform {
         CGAffineTransform(translationX: origin.x - frame.minX, y: frame.maxY - origin.y)

@@ -14,42 +14,8 @@ final class VisitorTests: XCTestCase {
         return TailPlayer(temperament: .feline, using: &rng)
     }
 
-    private func bounds(_ visitor: any Visitor, _ costume: Costume? = nil) -> CGRect {
-        visitor.drawings(Look(coat: .calico, style: .jelly, costume: costume), in: .identity).flatMap(\.shapes)
-            .reduce(.null) { $0.union($1.path.boundingBoxOfPath) }
-    }
-
     /// A point given in the head's upright frame.
     private func on(_ face: FacePlayer, _ x: Double, _ y: Double) -> CGPoint { CGPoint(x: x, y: y).applying(face.headTransform) }
-
-    // MARK: Everything
-
-    func testEveryActStartsAndEndsOutOfSight() {
-        let acts = Act.tricks + FaceMood.allCases.map(Act.face) + [.treat, .laser]
-        for act in acts {
-            // Only the face and the fish know which way is up.
-            let isUpright = if case .face = act { true } else { act == .treat }
-            for edge in isUpright ? Edge.allCases : [.top] {
-                for temperament in Temperament.allCases {
-                    var rng = SeededGenerator(seed: 2)
-                    var visitor = act.visitor(from: edge, temperament: temperament, using: &rng)
-                    for costume in Costume.allCases + [nil] where act != .treat && act != .laser {
-                        XCTAssertLessThanOrEqual(bounds(visitor, costume).maxY, 0.5, "\(act) \(edge) starts in view")
-                    }
-                    var last = CGRect.null, deepest = -CGFloat.infinity
-                    while !visitor.hasLeft, visitor.time < 40 {
-                        last = bounds(visitor, .witch)
-                        deepest = max(deepest, last.maxY)
-                        visitor.advance(1.0 / 60, cursor: away)
-                    }
-                    XCTAssertTrue(visitor.hasLeft, "\(act) \(edge) \(temperament) never left")
-                    XCTAssertGreaterThan(deepest, 20, "\(act) never showed")
-                    if case .face = act { XCTAssertLessThan(last.maxY, 6, "\(act) \(edge) \(temperament) popped out of view") }
-                    if act == .tail { XCTAssertLessThan(last.maxY, 6, "tail popped out of view") }
-                }
-            }
-        }
-    }
 
     // MARK: Face
 

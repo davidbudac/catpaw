@@ -33,6 +33,8 @@ enum FaceMood: String, CaseIterable {
     case happy
     /// Would like to know who did that.
     case grumpy
+    /// Thinks it is late.
+    case sleepy
 }
 
 struct FaceBeat: Equatable {
@@ -49,6 +51,8 @@ struct FaceBeat: Equatable {
     /// Shut eyes curve up when content and down when merely blinking.
     var isContent = false
     var showsTongue = false
+    /// Mouth wide open.
+    var isYawning = false
     var spring = Spring.easy
 }
 
@@ -71,10 +75,14 @@ struct FacePlayer: Visitor {
     let edge: Edge
     private(set) var pose: FacePose
     private(set) var hearts: [Heart] = []
+    /// How far the mouth is open; 1 is a proper yawn.
+    var yawn: Double { jaw[0] }
     private(set) var time = 0.0
     private(set) var hasLeft = false
 
     private var velocity = SIMD8<Double>(repeating: 0)
+    private var jaw = SIMD8<Double>(repeating: 0)
+    private var jawVelocity = SIMD8<Double>(repeating: 0)
     private var beats: [FaceBeat]
     private var index = 0
     private var elapsed = 0.0
@@ -153,6 +161,19 @@ struct FacePlayer: Visitor {
                 FaceBeat(hold: 1.2, depth: .full, open: 0.42, pupil: 0.55, ears: -1, tilt: 0.05 * s),
                 FaceBeat(hold: 0.7, depth: .full, open: 0.24, pupil: 0.5, ears: -1, tilt: 0.05 * s),
                 away,
+            ]
+        case .sleepy:
+            let slow = Spring(response: 0.75, damping: 0.95)
+            return [
+                FaceBeat(hold: 1.2, depth: .full, open: 0.5, ears: 0.3, tilt: 0.04 * s, spring: slow),
+                FaceBeat(hold: 0.5, depth: .full, open: 0.3, ears: 0.2, tilt: 0.04 * s, spring: slow),
+                FaceBeat(hold: 1.5, depth: .full, open: 0, ears: -0.7, tilt: -0.14 * s, isYawning: true, spring: slow),
+                FaceBeat(hold: 0.5, depth: .full, open: 0, ears: 0.2, tilt: 0),
+                // Did it just fall asleep?
+                FaceBeat(hold: 1.0, depth: .full, open: 0.45, ears: 0.4, tilt: 0.06 * s, spring: slow),
+                FaceBeat(hold: 0.9, depth: .full, open: 0, ears: 0.1, tilt: 0.2 * s, spring: Spring(response: 1.2, damping: 1)),
+                FaceBeat(hold: 0.6, depth: .full, open: 0.6, ears: 0.6, spring: .brisk),
+                FaceBeat(hold: 0.6, depth: .hidden, open: 0.3, ears: 0.2, spring: .lazy),
             ]
         }
     }
@@ -295,9 +316,13 @@ struct FacePlayer: Visitor {
         }
         // Leans its cheek into the hand.
         let slide = state == .basking ? min(max(cursor.x - pose.slide, -60), 60) * 0.2 : 0
-        let target = FacePose(depth: Self.depth(beat.depth, edge), slide: slide, tilt: beat.tilt, gaze: gaze, open: open,
+        // From below, the mouth would open out of sight.
+        let stretch = beat.isYawning && edge == .bottom ? 10.0 : 0
+        let target = FacePose(depth: Self.depth(beat.depth, edge) + stretch, slide: slide, tilt: beat.tilt, gaze: gaze, open: open,
                               pupil: beat.pupil, ears: beat.ears)
         temperament.tune(beat.spring).step(&pose.channels, &velocity, toward: target.channels, agility: Self.agility, dt: dt)
+        Spring(response: 0.5, damping: 1).step(&jaw, &jawVelocity, toward: SIMD8(repeating: beat.isYawning ? 1 : 0),
+                                               agility: SIMD8(repeating: 1), dt: dt)
 
         if state == .basking, time >= nextHeart {
             let side: Double = Bool.random(using: &rng) ? 1 : -1

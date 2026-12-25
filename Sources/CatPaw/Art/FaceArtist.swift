@@ -5,7 +5,7 @@ enum FaceArtist {
     /// Half the width of the widest part that could show beside a hiding place.
     static let halfWidth: CGFloat = 76
 
-    static func shapes(for pose: FacePose, isContent: Bool, showsTongue: Bool, hangs: Bool, coat: Coat,
+    static func shapes(for pose: FacePose, isContent: Bool, showsTongue: Bool, yawn: CGFloat = 0, hangs: Bool, coat: Coat,
                        costume: Costume?, transform: CGAffineTransform) -> [PawShape] {
         let palette = coat.palette
         // A dark mitten goes with a dark mask and ears; a white one with a white muzzle.
@@ -51,8 +51,24 @@ enum FaceArtist {
 
         for side in [CGFloat(-1), 1] { eye(side, pose, isContent: isContent, iris: palette.eyes, line: line, add) }
 
-        if showsTongue { add(tongue, Tint(0xF2788F)) }
-        add(stroke(smile, 2.6), mouth)
+        if yawn > 0.04 {
+            // The jaw drops below the head, and everything in it shows.
+            let drop = min(yawn, 1.1)
+            add(ellipse(0, 34 + 13 * drop, 27, 18 + 5 * drop), snout)
+            let gape = ellipse(0, 31 + 14 * drop, 6 + 11 * drop, 2 + 15 * drop)
+            add(gape, Tint(0x7A2F45))
+            add(ellipse(0, 33 + 26 * drop, 4 + 8 * drop, 1 + 13 * drop).intersection(gape), Tint(0xF2788F))
+            for side in [CGFloat(-1), 1] where drop > 0.35 {
+                let top = 31 - drop * 0.6, x = 7.5 * drop * side
+                let fang = CGMutablePath()
+                fang.addLines(between: [CGPoint(x: x - 3, y: top), CGPoint(x: x + 3, y: top), CGPoint(x: x, y: top + 9 * drop)])
+                fang.closeSubpath()
+                add(fang.intersection(gape), Tint(0xFFFFFF))
+            }
+        } else {
+            if showsTongue { add(tongue, Tint(0xF2788F)) }
+            add(stroke(smile, 2.6), mouth)
+        }
         add(nose, palette.beans.darkened(by: 0.12))
         let whisker = base.isDark ? Tint(0xD9D4D8) : palette.fur.darkened(by: 0.38)
         for side in [CGFloat(-1), 1] {
@@ -226,7 +242,7 @@ extension FacePlayer {
     func drawings(_ look: Look, in transform: CGAffineTransform) -> [Drawing] {
         var drawings: [Drawing] = []
         if !hasLeft {
-            drawings.append(Drawing(shapes: FaceArtist.shapes(for: pose, isContent: beat.isContent, showsTongue: beat.showsTongue,
+            drawings.append(Drawing(shapes: FaceArtist.shapes(for: pose, isContent: beat.isContent, showsTongue: beat.showsTongue, yawn: yawn,
                                                               hangs: edge == .top, coat: look.coat, costume: look.costume,
                                                               transform: headTransform.concatenating(transform)),
                                     lift: 0.5))

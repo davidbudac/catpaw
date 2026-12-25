@@ -12,6 +12,7 @@ enum PreviewRenderer {
         for move in Move.allCases {
             try write(filmstrip(Scene(.move(move))), to: folder.appending(path: "move-\(move.rawValue).png"))
         }
+        try write(giftSheet(), to: folder.appending(path: "gifts.png"))
         try write(wardrobe(), to: folder.appending(path: "wardrobe.png"))
         for (name, scene) in touches { try write(filmstrip(scene), to: folder.appending(path: "touch-\(name).png")) }
         try writeDemo(to: folder.appending(path: "demo.gif"))
@@ -98,6 +99,12 @@ enum PreviewRenderer {
                                 clicks: [1.8], release: 2.9)),
             ("treat", Scene(.treat)),
             ("laser", Scene(.laser)),
+            ("yarn", Scene(.yarn, hand: { _ in CGPoint(x: 130, y: 290) })),
+            ("yarn-throw", Scene(.yarn, hand: { CGPoint(x: 70 - min(max($0 - 1.6, 0), 0.3) * 500, y: 200 + min(max($0 - 1.6, 0), 0.3) * 200) },
+                                 clicks: [1.2], release: 1.85)),
+            ("gift", Scene(.gift(.mouse), hand: { _ in CGPoint(x: 90, y: 260) })),
+            ("gift-kept", Scene(.gift(.feather), hand: { _ in CGPoint(x: 6, y: 164) }, clicks: [2.6])),
+            ("yawn", Scene(.face(.sleepy))),
             ("santa", Scene(.move(.chase), costume: .santa)),
             ("nose-boop", Scene(.face(.curious), hand: { _ in CGPoint(x: 6, y: 108) }, clicks: [2.6])),
         ]
@@ -109,7 +116,8 @@ enum PreviewRenderer {
         let edges: [Edge] = [.top, .bottom, .left, .right]
         // Mood, when to look, and whether it is being petted.
         let moments: [(FaceMood, Double, Bool)] = [(.curious, 0.7, false), (.curious, 2.6, false), (.curious, 2.6, true),
-                                                   (.happy, 0.8, false), (.happy, 2.4, false), (.grumpy, 1.9, false)]
+                                                   (.happy, 0.8, false), (.happy, 2.4, false), (.grumpy, 1.9, false),
+                                                   (.sleepy, 1.4, false), (.sleepy, 3.1, false)]
         return PawRenderer.image(size: CGSize(width: cell.width * CGFloat(moments.count), height: cell.height * 5), pixelScale: 1) { context in
             for row in 0..<5 {
                 for (column, (mood, time, isPetted)) in moments.enumerated() {
@@ -142,6 +150,22 @@ enum PreviewRenderer {
                         PawRenderer.draw(drawing, in: context)
                     }
                     context.restoreGState()
+                }
+            }
+        }
+    }
+
+    /// Every gift, large, and as it looks in the diary.
+    private static func giftSheet() -> CGImage {
+        let cell = 150.0
+        return PawRenderer.image(size: CGSize(width: cell * CGFloat(Gift.allCases.count), height: cell * 1.4), pixelScale: 1) { context in
+            context.setFillColor(CGColor(gray: 0.9, alpha: 1))
+            context.fill(CGRect(x: 0, y: 0, width: 2000, height: 400))
+            for (i, gift) in Gift.allCases.enumerated() {
+                let x = (CGFloat(i) + 0.5) * cell
+                for (y, size) in [(cell / 2, 2.6), (cell * 1.2, 0.8)] as [(CGFloat, CGFloat)] {
+                    PawRenderer.draw(GiftArtist.shapes(gift, transform: CGAffineTransform(translationX: x, y: y).scaledBy(x: size, y: size)),
+                                     in: context, lift: 0.1)
                 }
             }
         }
@@ -182,9 +206,12 @@ enum PreviewRenderer {
         return CGPoint(x: 10 + 120 * sin(time * 1.5), y: 215 + 45 * cos(time * 2.3))
     }
 
+    /// Walls for the yarn, as big as a tile of a filmstrip.
+    private static let room = CGRect(x: -150, y: 0, width: 300, height: 320)
+
     private static func player(_ act: Act) -> any Visitor {
         var rng = SeededGenerator(seed: 11)
-        return act.visitor(from: .top, temperament: .feline, using: &rng)
+        return act.visitor(from: .top, in: room, toward: CGPoint(x: 70, y: 200), temperament: .feline, using: &rng)
     }
 
     private static func duration(of scene: Scene) -> Double {
@@ -249,7 +276,9 @@ enum PreviewRenderer {
         let rub: (Double) -> CGPoint = { CGPoint(x: $0 < 3.4 ? 26 * sin($0 * 12) : 150, y: $0 < 3.4 ? 66 : 230) }
         let scenes: [(Scene, Look)] = [
             (Scene(.move(.wave)), Look(coat: .ginger, style: .fluffy)),
-            (Scene(.move(.chase)), Look(coat: .socks, style: .chubby)),
+            (Scene(.yarn, hand: { _ in CGPoint(x: 205, y: 262) }), Look(coat: .socks, style: .chubby)),
+            (Scene(.gift(.key), hand: { CGPoint(x: max(150 - max($0 - 1.5, 0) * 130, 6), y: 230 - min(max($0 - 1.5, 0), 1) * 50) }, clicks: [3.4]),
+             Look(coat: .lilac, style: .mochi)),
             (Scene(.treat), Look(coat: .marmalade, style: .jelly)),
             (Scene(.face(.happy)), Look(coat: .marmalade, style: .jelly)),
             (Scene(.tail), Look(coat: .tuxedo, style: .jelly)),
@@ -257,6 +286,10 @@ enum PreviewRenderer {
         ]
         for (scene, look) in scenes {
             var player = player(scene.act)
+            if var yarn = player as? YarnPlayer {
+                yarn.playtime = 4.5
+                player = yarn
+            }
             while !player.isFinished, player.time < 9 {
                 images.append(PawRenderer.image(size: size, pixelScale: 1) { context in
                     context.setFillColor(Tint(0xE9EDF2).cgColor)

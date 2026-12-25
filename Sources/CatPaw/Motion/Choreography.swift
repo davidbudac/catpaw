@@ -197,6 +197,75 @@ enum Choreography {
         return beats
     }
 
+    // MARK: Gifts
+
+    /// Pushes something out, waits with its toes showing, then takes it back.
+    static func offer(_ s: Double) -> [Beat] {
+        var beats = [
+            Beat(hold: 1.0, aim: .edge(x: 0, depth: 112), wrist: 0.06 * s, bow: 0.5 * s, splay: -0.6, lift: 0.05,
+                 spring: Spring(response: 0.8, damping: 0.95)),
+            Beat(hold: 0.3, aim: .edge(x: 0, depth: 128), bow: 0.3 * s, splay: 0.5, lift: 0.05, spring: .brisk),
+            Beat(hold: 0.4, aim: .edge(x: 0, depth: 62), bow: 0.5 * s, splay: 0.2, lift: 0.5),
+        ]
+        for i in 0..<8 {
+            let k: Double = i.isMultiple(of: 2) ? 1 : -1
+            beats.append(Beat(hold: i % 3 == 2 ? 0.7 : 1.4, aim: .edge(x: 0, depth: -6 + 4 * k), wrist: 0.08 * k, splay: 0.5 * k,
+                              lift: 0.1, spring: .easy))
+        }
+        return beats + [
+            Beat(hold: 0.6, aim: .cursor(closeness: 0.95, short: 20), wrist: -0.16 * s, bow: 0.6 * s, splay: 0.6, lift: 0.9),
+            Beat(hold: 0.3, aim: .cursor(closeness: 1, short: 6), bow: 0.4 * s, splay: -0.5, squash: 0.92, spring: .brisk),
+            Beat(hold: 0.4, aim: .edge(x: 0, depth: 60), bow: 0.6 * s, splay: -0.8, lift: 0.05),
+            Beat(hold: 0.5, aim: .hidden, bow: 0.5 * s, splay: -0.8, lift: 0.05, spring: .lazy),
+        ]
+    }
+    /// The beats on which `offer` lets go, and on which it changes its mind.
+    static let offerLetGo = 2, offerTakeBack = 13
+
+    /// You took it! Makes happy little fists and goes.
+    static func pleased(_ s: Double) -> [Beat] {
+        (0..<4).map { i in
+            let k = i.isMultiple(of: 2) ? s : -s
+            return Beat(hold: 0.24, aim: .edge(x: 8 * k, depth: 42), wrist: 0.2 * k, bow: 0.3 * k, splay: i.isMultiple(of: 2) ? 1 : -0.7,
+                        lift: 0.5, spring: .brisk)
+        } + [leave(s)]
+    }
+
+    // MARK: Yarn. These repeat until the game changes.
+
+    /// Keeps an eye on something out of reach.
+    static func lurk(_ s: Double) -> [Beat] {
+        [
+            Beat(hold: 0.6, aim: .edge(x: 8 * s, depth: 40), wrist: 0.16 * s, bow: 0.4 * s, splay: 0.4, lift: 0.4),
+            Beat(hold: 0.45, aim: .edge(x: -6 * s, depth: 48), wrist: -0.14 * s, bow: 0.3 * s, splay: -0.4, lift: 0.3),
+        ]
+    }
+
+    /// Winds up, whacks it, watches it go.
+    static func bat(_ s: Double, using rng: inout some RandomNumberGenerator) -> [Beat] {
+        var beats: [Beat] = []
+        var k = s
+        for _ in 0..<6 {
+            beats.append(Beat(hold: .random(in: 0.35...0.95, using: &rng), aim: .cursor(closeness: 0.93, side: 22 * k, short: 26),
+                              wrist: 0.3 * k, bow: 0.5 * s, splay: 0.6, lift: 1.1, spring: Spring(response: 0.3, damping: 0.75)))
+            beats.append(Beat(hold: 0.18, aim: .cursor(closeness: 1, side: -6 * k), wrist: -0.25 * k, bow: 0.3 * s, splay: 0.1,
+                              squash: 0.88, spring: .quick))
+            k = -k
+        }
+        return beats
+    }
+
+    /// Hooks the thread with a claw and hauls it in, tug by tug.
+    static func reel(_ s: Double) -> [Beat] {
+        [
+            Beat(hold: 0.3, aim: .edge(x: 0, depth: 104), wrist: 0.1 * s, bow: 0.3 * s, splay: 0.7, lift: 0.4, claws: 1, spring: .brisk),
+            Beat(hold: 0.42, aim: .edge(x: 0, depth: 26), wrist: -0.1 * s, bow: 0.6 * s, splay: -0.8, lift: 0.05, claws: 1,
+                 spring: Spring(response: 0.3, damping: 0.9)),
+        ]
+    }
+    /// The beat on which `reel` pulls.
+    static let reelPull = 1
+
     // MARK: Moves by the edge
 
     private static func wave(_ s: Double, count: Int) -> [Beat] {

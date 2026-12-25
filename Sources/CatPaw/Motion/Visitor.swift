@@ -34,7 +34,7 @@ extension Visitor {
 
 /// Things a cat would remember.
 enum Happening: String, CaseIterable {
-    case petted, highFive, noseBoop, treat, tailPull
+    case petted, highFive, noseBoop, treat, yarn, gift, tailPull
 }
 
 /// Tells a cursor that rubs from one that rests or just passes by.

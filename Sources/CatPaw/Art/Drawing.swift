@@ -21,11 +21,15 @@ extension PerformancePlayer: Visitor {
             Drawing(shapes: PawArtist.print(for: print.pose, shoulder: print.shoulder, coat: look.coat, style: look.style,
                                             transform: transform),
                     lift: nil, opacity: print.opacity * PawArtist.printStrength)
-        } + paws.filter { !$0.isFinished }.map { paw in
-            let pose = paw.pose
-            return Drawing(shapes: PawArtist.shapes(for: pose, shoulder: paw.shoulder, coat: look.coat, style: look.style, costume: look.costume,
-                                                    transform: transform),
-                           lift: pose.lift)
-        }
+        } + paws.filter { !$0.isFinished }.map { $0.drawing(look, in: transform) }
+    }
+}
+
+extension PawPlayer {
+    func drawing(_ look: Look, in transform: CGAffineTransform) -> Drawing {
+        let pose = pose
+        return Drawing(shapes: PawArtist.shapes(for: pose, shoulder: shoulder, coat: look.coat, style: look.style, costume: look.costume,
+                                                transform: transform),
+                       lift: pose.lift)
     }
 }

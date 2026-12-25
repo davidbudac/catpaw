@@ -40,7 +40,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     func menuNeedsUpdate(_ menu: NSMenu) {
         menu.removeAllItems()
         menu.addItem(item("Come Out and Play", #selector(playAnything), key: "p"))
-        for act in [Act.treat, .laser] { menu.addItem(item(act)) }
+        for act in Act.toys { menu.addItem(item(act)) }
         menu.addItem(.separator())
 
         let moves = NSMenu()
@@ -58,6 +58,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
         let diary = NSMenu()
         for line in Diary().lines { diary.addItem(withTitle: line, action: nil, keyEquivalent: "") }
+        let gifts = Gift.allCases.filter { Diary().count($0) > 0 }
+        if !gifts.isEmpty {
+            diary.addItem(.sectionHeader(title: "Gifts, \(gifts.count) of \(Gift.allCases.count)"))
+            for gift in gifts {
+                let n = Diary().count(gift)
+                let item = diary.addItem(withTitle: n == 1 ? gift.title : "\(gift.title) × \(n)", action: nil, keyEquivalent: "")
+                item.image = GiftArtist.icon(gift)
+            }
+        }
         menu.addItem(withTitle: Preferences.name.map { "\($0)’s Diary" } ?? "Diary", action: nil, keyEquivalent: "").submenu = diary
 
         menu.addItem(.separator())
@@ -88,7 +97,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     @objc private func toggleNap() {
-        cat.toggleNap()
+        cat.isNapping ? cat.wakeUp() : cat.toggleNap()
     }
 
     @objc private func openSettings() {

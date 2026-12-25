@@ -1,0 +1,126 @@
+import XCTest
+@testable import CatPaw
+
+final class PlayTests: XCTestCase {
+    private let away = CGPoint(x: 400, y: 500)
+    private let room = CGRect(x: -700, y: 0, width: 1400, height: 850)
+
+    // MARK: Gifts
+
+    private func gift(_ edge: Edge = .top) -> GiftPlayer {
+        var rng = SeededGenerator(seed: 1)
+        return GiftPlayer(.key, edge: edge, temperament: .feline, using: &rng)
+    }
+
+    func testAGiftCanBeKept() {
+        var player = gift()
+        while player.time < 4 { player.advance(1.0 / 60, cursor: away) }
+        let spot = player.spot
+        XCTAssertGreaterThan(spot.y, 100)
+        XCTAssertFalse(player.catchesClick(at: CGPoint(x: spot.x + 60, y: spot.y)))
+        player.poke(at: CGPoint(x: spot.x + 60, y: spot.y))
+        XCTAssertEqual(player.collectHappenings(), [])
+        XCTAssertTrue(player.catchesClick(at: spot))
+        player.poke(at: spot)
+        player.poke(at: spot)
+        XCTAssertEqual(player.collectHappenings(), [.gift], "one gift, however often you click it")
+        XCTAssertFalse(player.catchesClick(at: spot), "it is yours now")
+        while !player.isFinished, player.time < 20 { player.advance(1.0 / 60, cursor: away) }
+        XCTAssertLessThan(player.time, 7)
+    }
+
+    func testAnIgnoredGiftGoesHome() {
+        var player = gift()
+        while !player.isFinished, player.time < 40 { player.advance(1.0 / 60, cursor: away) }
+        XCTAssertTrue((10...22).contains(player.time), "took \(player.time)")
+        XCTAssertLessThan(player.spot.y, -20)
+        XCTAssertNil(player.kept)
+        XCTAssertEqual(player.collectHappenings(), [])
+    }
+
+    // MARK: Yarn
+
+    private func yarn(toward cursor: CGPoint = CGPoint(x: 80, y: 220), seed: UInt64 = 1) -> YarnPlayer {
+        var rng = SeededGenerator(seed: seed)
+        return YarnPlayer(room: room, toward: cursor, temperament: .feline, using: &rng)
+    }
+
+    func testTheBallStaysInTheRoomAndGoesHome() {
+        for seed in 1...8 as ClosedRange<UInt64> {
+            var player = yarn(seed: seed)
+            var happenings: [Happening] = []
+            while !player.hasLeft, player.time < 90 {
+                player.advance(1.0 / 60, cursor: away)
+                happenings += player.collectHappenings()
+                let ball = player.yarn.ball
+                XCTAssert(ball.x.isFinite && ball.y.isFinite)
+                XCTAssert(abs(ball.x) <= 700 && ball.y <= 850, "\(ball) is outside")
+            }
+            XCTAssertTrue(player.hasLeft, "seed \(seed) never ended")
+            XCTAssertLessThan(player.yarn.ball.y, -Yarn.radius + 8, "seed \(seed) left the ball behind")
+            XCTAssertGreaterThan(player.hits, 3)
+            XCTAssertEqual(happenings, [.yarn])
+        }
+    }
+
+    func testTheBallCanBeThrownAndIsReeledIn() {
+        var player = yarn()
+        while player.time < 0.7 { player.advance(1.0 / 60, cursor: away) }
+        func ball() -> CGPoint { CGPoint(x: player.yarn.ball.x, y: player.yarn.ball.y) }
+        XCTAssertFalse(player.catchesClick(at: CGPoint(x: ball().x + 80, y: ball().y)))
+        XCTAssertTrue(player.catchesClick(at: ball()))
+        player.poke(at: ball())
+        XCTAssertTrue(player.isHeld)
+        let start = ball()
+        while player.time < 1.1 {
+            player.advance(1.0 / 60, cursor: CGPoint(x: start.x + (player.time - 0.7) * 1400, y: start.y + (player.time - 0.7) * 700))
+        }
+        XCTAssertGreaterThan(hypot(ball().x - start.x, ball().y - start.y), 300, "it should follow the hand")
+        let thrown = ball()
+        player.release()
+        while player.time < 1.17 { player.advance(1.0 / 60, cursor: away) }
+        XCTAssertGreaterThan(ball().x, thrown.x + 40, "it should keep going")
+        var nearest = Double.infinity
+        while player.time < 12 {
+            player.advance(1.0 / 60, cursor: away)
+            nearest = min(nearest, hypot(ball().x, ball().y))
+        }
+        XCTAssertLessThan(nearest, 440, "the cat should have pulled it back")
+    }
+
+    func testTheBallCannotBeHeldForever() {
+        var player = yarn()
+        while player.time < 0.7 { player.advance(1.0 / 60, cursor: away) }
+        let ball = CGPoint(x: player.yarn.ball.x, y: player.yarn.ball.y)
+        player.poke(at: ball)
+        // Out of the paw's reach, and out of the room besides.
+        while !player.hasLeft, player.time < 90 { player.advance(1.0 / 60, cursor: CGPoint(x: 5000, y: 5000)) }
+        XCTAssertLessThan(player.time, 60)
+    }
+
+    /// The thread must not show beside the ball's own way out of the notch.
+    func testTheThreadLeavesThroughTheNotch() {
+        var player = yarn()
+        while !player.hasLeft, player.time < 40 {
+            player.advance(1.0 / 60, cursor: away)
+            for (a, b) in zip(player.yarn.thread, player.yarn.thread.dropFirst()) where (a.y < 0) != (b.y < 0) {
+                let x = a.x + (b.x - a.x) * (0 - a.y) / (b.y - a.y)
+                XCTAssertLessThan(abs(x), 60)
+            }
+        }
+    }
+
+    func testRoomsHaveTheRightShape() {
+        let display = CGRect(x: 100, y: 50, width: 1500, height: 900)
+        func room(_ edge: Edge, _ x: CGFloat, _ y: CGFloat) -> CGRect { Perch(edge: edge, origin: CGPoint(x: x, y: y), display: display).room(scale: 2) }
+        func check(_ a: CGRect, _ b: CGRect, line: UInt = #line) {
+            for (p, q) in [(a.minX, b.minX), (a.minY, b.minY), (a.width, b.width), (a.height, b.height)] { XCTAssertEqual(p, q, accuracy: 0.001, line: line) }
+        }
+        check(room(.top, 600, 950), CGRect(x: -250, y: 0, width: 750, height: 450))
+        check(room(.bottom, 600, 50), CGRect(x: -500, y: 0, width: 750, height: 450))
+        check(room(.left, 100, 350), CGRect(x: -150, y: 0, width: 450, height: 750))
+        check(room(.right, 1600, 350), CGRect(x: -300, y: 0, width: 450, height: 750))
+        // Under the notch, what is beside it doesn't count.
+        check(room(.top, 600, 920), CGRect(x: -250, y: 0, width: 750, height: 435))
+    }
+}
