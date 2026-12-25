@@ -5,22 +5,39 @@ final class ArtTests: XCTestCase {
     /// The old art had see-through crescents around every toe bean.
     func testPawHasNoHoles() throws {
         let size = CGSize(width: 260, height: 300)
-        for coat in Coat.allCases {
-            for (wrist, splay) in [(0.0, -1.0), (0.4, 0.0), (-0.4, 1.0)] {
+        // One plain coat and one with a mitten cover every way of drawing the limb.
+        for (coat, style) in PawStyle.allCases.flatMap({ [(Coat.ginger, $0), (.tuxedo, $0)] }) {
+            for (wrist, splay) in [(0.0, -1.0), (0.4, 0.0), (-0.4, 1.0), (0.2, 1.3)] {
                 let pose = Pose(x: 20, y: 180, wrist: wrist, bow: 0.5, splay: splay)
                 let image = PawRenderer.image(size: size, pixelScale: 1) { context in
-                    PawRenderer.draw(PawArtist.shapes(for: pose, coat: coat, transform: .init(translationX: 130, y: 0)),
+                    PawRenderer.draw(PawArtist.shapes(for: pose, coat: coat, style: style, transform: .init(translationX: 130, y: 0)),
                                      in: context, shadow: false)
                 }
-                XCTAssertEqual(try enclosedTransparentPixels(image), 0, "\(coat) wrist \(wrist) splay \(splay)")
+                XCTAssertEqual(try enclosedTransparentPixels(image), 0, "\(coat) \(style) wrist \(wrist) splay \(splay)")
             }
         }
     }
 
     func testHiddenPawIsOffStage() {
-        for shape in PawArtist.shapes(for: Pose(y: Pose.hiddenDepth, splay: 1, lift: 1.2), coat: .tuxedo, transform: .identity) {
-            XCTAssertLessThanOrEqual(shape.path.boundingBoxOfPath.maxY, 0)
+        for style in PawStyle.allCases {
+            let pose = Pose(y: Pose.hiddenDepth, splay: 1, lift: 1.2)
+            for shape in PawArtist.shapes(for: pose, coat: .tuxedo, style: style, transform: .identity) {
+                XCTAssertLessThanOrEqual(shape.path.boundingBoxOfPath.maxY, 0, "\(style)")
+            }
         }
+    }
+
+    func testStylesRotateWithoutRepeating() {
+        var rng = SeededGenerator(seed: 5)
+        var last: PawStyle?
+        var counts: [PawStyle: Int] = [:]
+        for _ in 0..<400 {
+            let style = PawStyle.next(after: last, using: &rng)
+            XCTAssertNotEqual(style, last)
+            counts[style, default: 0] += 1
+            last = style
+        }
+        for style in PawStyle.allCases { XCTAssertGreaterThan(counts[style, default: 0], 70, "\(style)") }
     }
 
     /// Clear pixels that can't be reached from the image border.

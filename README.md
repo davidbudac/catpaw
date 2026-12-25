@@ -5,6 +5,9 @@ double-click, a paw comes out and bats at your cursor.
 
 ![A paw waving, batting at the cursor, chasing it, and making biscuits](docs/demo.gif)
 
+The paw itself changes from visit to visit: chubby, jelly-beaned, mochi-round or
+fluffy.
+
 It comes from behind the notch if your screen has one, and otherwise from the
 nearest edge. If you are too far away to reach, it just waves. It follows the cursor while it plays, and if you click on the paw
 it pulls back. No permissions needed, no Dock icon, and no CPU use while the cat
@@ -76,6 +79,7 @@ each trick as a strip of frames.
   click-through, sits above the menu bar, and exists only while a paw is out,
   drawing at the display's refresh rate.
 - **`Art/`** — `PawArtist` turns a pose into flat vector shapes. The arm and paw
-  share one centreline, so the wrist bends without a seam. A raised paw grows
+  share one centreline, so the wrist bends without a seam. `PawStyle` holds the
+  proportions of each of the four paws. A raised paw grows
   slightly and its shadow softens, which is what makes a tap look like a tap.
 - **`App/`** — `Cat` decides when to come out; the rest is menu and settings.

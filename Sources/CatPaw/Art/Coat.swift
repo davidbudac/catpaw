@@ -9,6 +9,14 @@ struct Tint: Equatable {
         b = CGFloat(hex & 0xFF) / 255
     }
 
+    func lightened(by amount: CGFloat) -> Tint {
+        var tint = self
+        tint.r += (1 - r) * amount
+        tint.g += (1 - g) * amount
+        tint.b += (1 - b) * amount
+        return tint
+    }
+
     var cgColor: CGColor { CGColor(srgbRed: r, green: g, blue: b, alpha: 1) }
 }
 

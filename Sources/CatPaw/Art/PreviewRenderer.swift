@@ -32,11 +32,11 @@ enum PreviewRenderer {
                 let row = CGRect(x: left, y: top, width: cell.width * CGFloat(poses.count), height: cell.height)
                 context.setFillColor(CGColor(gray: (i / 2 + i % 2).isMultiple(of: 2) ? 0.97 : 0.86, alpha: 1))
                 context.fill(row)
-                for (j, pose) in poses.enumerated() {
+                for (j, (pose, style)) in zip(poses, PawStyle.allCases).enumerated() {
                     context.saveGState()
                     context.clip(to: row)
                     let transform = CGAffineTransform(translationX: left + (CGFloat(j) + 0.5) * cell.width, y: top)
-                    PawRenderer.draw(PawArtist.shapes(for: pose, coat: coat, transform: transform), in: context,
+                    PawRenderer.draw(PawArtist.shapes(for: pose, coat: coat, style: style, transform: transform), in: context,
                                      lift: pose.lift)
                     context.restoreGState()
                 }
@@ -81,18 +81,19 @@ enum PreviewRenderer {
                 context.clip(to: tile)
                 context.setFillColor(CGColor(gray: frame.isMultiple(of: 2) ? 0.95 : 0.9, alpha: 1))
                 context.fill(tile)
-                draw(player, coat: .ginger, origin: CGPoint(x: tile.midX, y: tile.minY),
+                draw(player, coat: .ginger, style: .chubby, origin: CGPoint(x: tile.midX, y: tile.minY),
                      cursor: move.isAtCursor ? cursor(for: move, at: player.time) : nil, scale: 1, in: context)
                 context.restoreGState()
             }
         }
     }
 
-    private static func draw(_ player: PerformancePlayer, coat: Coat, origin: CGPoint, cursor: CGPoint?,
+    private static func draw(_ player: PerformancePlayer, coat: Coat, style: PawStyle, origin: CGPoint, cursor: CGPoint?,
                              scale: CGFloat, in context: CGContext) {
         let transform = CGAffineTransform(translationX: origin.x, y: origin.y).scaledBy(x: scale, y: scale)
         for paw in player.paws where !paw.isFinished {
-            PawRenderer.draw(PawArtist.shapes(for: paw.pose, shoulder: paw.shoulder, coat: coat, transform: transform),
+            PawRenderer.draw(PawArtist.shapes(for: paw.pose, shoulder: paw.shoulder, coat: coat, style: style,
+                                             transform: transform),
                              in: context, lift: paw.pose.lift, scale: scale)
         }
         guard let cursor else { return }
@@ -116,13 +117,14 @@ enum PreviewRenderer {
         let size = CGSize(width: 480, height: 300)
         let rate = 25.0
         var images: [CGImage] = []
-        for (move, coat) in [(Move.wave, Coat.ginger), (.bap, .tuxedo), (.chase, .socks), (.knead, .peach)] {
+        for (move, coat, style) in [(Move.wave, Coat.ginger, PawStyle.fluffy), (.bap, .tuxedo, .jelly),
+                                    (.chase, .socks, .chubby), (.knead, .peach, .mochi)] {
             var player = player(move)
             while !player.isFinished, player.time < 12 {
                 images.append(PawRenderer.image(size: size, pixelScale: 1) { context in
                     context.setFillColor(Tint(0xE9EDF2).cgColor)
                     context.fill(CGRect(origin: .zero, size: size))
-                    draw(player, coat: coat, origin: CGPoint(x: 240, y: 0),
+                    draw(player, coat: coat, style: style, origin: CGPoint(x: 240, y: 0),
                          cursor: move.isAtCursor ? cursor(for: move, at: player.time) : nil, scale: 1, in: context)
                 })
                 player.advance(1 / rate, cursor: cursor(for: move, at: player.time))
@@ -148,7 +150,7 @@ enum PreviewRenderer {
             context.setFillColor(Tint(0x2F6F73).cgColor)
             context.fill(CGRect(x: 0, y: 0, width: 1024, height: 1024))
             let transform = CGAffineTransform(translationX: 490, y: 100).scaledBy(x: 6.4, y: 6.4)
-            PawRenderer.draw(PawArtist.shapes(for: Pose(x: 6, y: 66, wrist: 0.1, splay: 0.5), coat: .ginger, transform: transform),
+            PawRenderer.draw(PawArtist.shapes(for: Pose(x: 6, y: 66, wrist: 0.1, splay: 0.5), coat: .ginger, style: .jelly, transform: transform),
                              in: context, scale: CGFloat(pixels) / 1024 * 6)
         }
     }

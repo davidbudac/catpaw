@@ -7,6 +7,7 @@ final class Stage: NSObject {
         var player: PerformancePlayer
         var perch: Perch
         var coat: Coat
+        var style: PawStyle
         var scale: CGFloat
         var transform: CGAffineTransform
     }
@@ -24,11 +25,12 @@ final class Stage: NSObject {
 
     var isPlaying: Bool { show != nil }
 
-    func play(_ performance: Performance, from perch: Perch, coat: Coat, temperament: Temperament, scale: CGFloat) {
+    func play(_ performance: Performance, from perch: Perch, coat: Coat, style: PawStyle,
+              temperament: Temperament, scale: CGFloat) {
         guard show == nil else { return }
         let frame = perch.stageFrame(scale: scale)
         window.setFrame(frame, display: false)
-        show = Show(player: PerformancePlayer(performance, temperament: temperament), perch: perch, coat: coat,
+        show = Show(player: PerformancePlayer(performance, temperament: temperament), perch: perch, coat: coat, style: style,
                     scale: scale, transform: perch.transform(into: frame, scale: scale))
         window.stage.show([], scale: scale)
         window.orderFrontRegardless()
@@ -63,7 +65,7 @@ final class Stage: NSObject {
         guard !show.player.isFinished else { return clear() }
         window.stage.show(show.player.paws.filter { !$0.isFinished }.map { paw in
             let pose = paw.pose
-            return .init(shapes: PawArtist.shapes(for: pose, shoulder: paw.shoulder, coat: show.coat,
+            return .init(shapes: PawArtist.shapes(for: pose, shoulder: paw.shoulder, coat: show.coat, style: show.style,
                                                   transform: show.transform),
                          lift: pose.lift)
         }, scale: show.scale)

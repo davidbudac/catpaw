@@ -8,6 +8,7 @@ final class Cat {
     private var napTimer: Timer?
     private var restingUntil = Date.distantPast
     private var lastMove: Move?
+    private var lastStyle: PawStyle?
     private var rng = SystemRandomNumberGenerator()
 
     /// Quiet time after a move, so rapid clicking doesn't summon it again.
@@ -79,8 +80,10 @@ final class Cat {
     }
 
     private func play(_ move: Move, from perch: Perch) {
+        let style = PawStyle.next(after: lastStyle, using: &rng)
         lastMove = move
-        stage.play(Choreography.perform(move, using: &rng), from: perch, coat: Preferences.coat,
+        lastStyle = style
+        stage.play(Choreography.perform(move, using: &rng), from: perch, coat: Preferences.coat, style: style,
                    temperament: Preferences.temperament, scale: Preferences.size)
     }
 

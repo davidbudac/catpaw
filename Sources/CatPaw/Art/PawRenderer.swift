@@ -36,7 +36,7 @@ enum PawRenderer {
         image(size: size) { context in
             let pose = Pose(x: 3, y: 86, wrist: 0.12, splay: 0.45)
             let transform = CGAffineTransform(translationX: size.width / 2 - 1, y: -7).scaledBy(x: 0.54, y: 0.54)
-            draw(PawArtist.shapes(for: pose, coat: coat, transform: transform), in: context)
+            draw(PawArtist.shapes(for: pose, coat: coat, style: .jelly, transform: transform), in: context)
         }
     }
 }

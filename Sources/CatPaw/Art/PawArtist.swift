@@ -12,11 +12,12 @@ struct PawShape {
 /// Arm and paw share one centreline, so the wrist bends like a joint and the
 /// limb widens into the palm with no seam.
 enum PawArtist {
-    static func shapes(for pose: Pose, shoulder: Double = 0, coat: Coat,
+    static func shapes(for pose: Pose, shoulder: Double = 0, coat: Coat, style: PawStyle,
                        transform: CGAffineTransform) -> [PawShape] {
         let palette = coat.palette
         let pawTint = palette.mitten ?? palette.fur
-        let limb = Limb(pose: pose, shoulder: shoulder)
+        let metrics = style.metrics
+        let limb = Limb(pose: pose, shoulder: shoulder, metrics: metrics)
         var shapes: [PawShape] = []
         func add(_ path: CGPath, _ tint: Tint, _ local: CGAffineTransform = .identity) {
             var full = local.concatenating(transform)
@@ -31,47 +32,78 @@ enum PawArtist {
 
         let splay = CGFloat(min(max(pose.splay, -1.2), 1.3))
         let paw = limb.pawTransform(pose)
-        add(palm, pawTint, paw)
-        let toes = (0..<4).map { toe($0, splay: splay) }
-        for toe in toes { add(ellipse(27, 32), pawTint, toe.concatenating(paw)) }
-        for i in 0..<3 { add(crease(between: i, splay: splay), palette.crease, paw) }
-        let beanLength = 16.5 + 1.5 * splay
-        for toe in toes {
-            add(ellipse(12, beanLength), palette.beans,
-                CGAffineTransform(translationX: 0, y: 1.5).concatenating(toe).concatenating(paw))
+        let toes = (0..<4).map { toe($0, splay: splay, metrics) }
+        if metrics.hasFluff { add(fluff(metrics), pawTint, paw) }
+        add(palm(metrics), pawTint, paw)
+        for toe in toes { add(ellipse(metrics.toe), pawTint, toe.concatenating(paw)) }
+        if metrics.hasCreases {
+            for i in 0..<3 { add(crease(between: i, splay: splay, metrics), palette.crease, paw) }
         }
-        add(pad, palette.beans, paw)
+
+        let bean = CGSize(width: metrics.bean.width, height: metrics.bean.height + 1.5 * splay)
+        for toe in toes {
+            add(ellipse(bean), palette.beans,
+                CGAffineTransform(translationX: 0, y: metrics.beanShift).concatenating(toe).concatenating(paw))
+        }
+        add(metrics.hasHeartPad ? heart : pad, palette.beans,
+            CGAffineTransform(translationX: 0, y: metrics.padShift)
+                .scaledBy(x: metrics.padScale, y: metrics.padScale).concatenating(paw))
+
+        if metrics.hasShine {
+            let shine = palette.beans.lightened(by: 0.62)
+            for toe in toes {
+                // Light falls on the same side of every bean, however the toe points.
+                let center = CGPoint(x: 0, y: metrics.beanShift).applying(toe)
+                add(ellipse(CGSize(width: 3.6, height: 5)), shine,
+                    CGAffineTransform(translationX: center.x - 2.4, y: center.y - 3.2).rotated(by: 0.5).concatenating(paw))
+            }
+            add(ellipse(CGSize(width: 5.2, height: 9)), shine,
+                CGAffineTransform(translationX: -13.6, y: -12.8).rotated(by: 0.75).concatenating(paw))
+        }
         return shapes
     }
 
     // MARK: Paw parts, with the palm's centre at the origin and toes toward +y
 
-    private static func toeAngle(_ i: Int, splay: CGFloat) -> CGFloat {
-        [-0.92, -0.31, 0.31, 0.92][i] * (1 + 0.17 * splay)
+    private static func toeAngle(_ i: Int, splay: CGFloat, _ m: PawStyle.Metrics) -> CGFloat {
+        [-m.outerAngle, -m.innerAngle, m.innerAngle, m.outerAngle][i] * (1 + 0.15 * splay)
     }
 
-    private static func toe(_ i: Int, splay: CGFloat) -> CGAffineTransform {
-        let angle = toeAngle(i, splay: splay)
-        let isMiddle = i == 1 || i == 2
-        let distance = (isMiddle ? 33 : 30) + 4.5 * splay
+    private static func toe(_ i: Int, splay: CGFloat, _ m: PawStyle.Metrics) -> CGAffineTransform {
+        let angle = toeAngle(i, splay: splay, m)
+        let distance = (i == 1 || i == 2 ? m.innerDistance : m.outerDistance) + 4 * splay
         return CGAffineTransform(translationX: sin(angle) * distance, y: cos(angle) * distance)
             .rotated(by: -angle * 0.72)
     }
 
-    private static func ellipse(_ width: CGFloat, _ height: CGFloat) -> CGPath {
-        CGPath(ellipseIn: CGRect(x: -width / 2, y: -height / 2, width: width, height: height), transform: nil)
+    private static func ellipse(_ size: CGSize) -> CGPath {
+        CGPath(ellipseIn: CGRect(x: -size.width / 2, y: -size.height / 2, width: size.width, height: size.height),
+               transform: nil)
     }
 
-    private static let palm: CGPath = {
+    private static func palm(_ m: PawStyle.Metrics) -> CGPath {
+        let w = m.palm, top = -m.palmTop
         let path = CGMutablePath()
-        path.move(to: CGPoint(x: 0, y: -31))
-        path.addCurve(to: CGPoint(x: 34, y: 6), control1: CGPoint(x: 18, y: -31), control2: CGPoint(x: 32, y: -15))
-        path.addCurve(to: CGPoint(x: 0, y: 32), control1: CGPoint(x: 36, y: 24), control2: CGPoint(x: 20, y: 32))
-        path.addCurve(to: CGPoint(x: -34, y: 6), control1: CGPoint(x: -20, y: 32), control2: CGPoint(x: -36, y: 24))
-        path.addCurve(to: CGPoint(x: 0, y: -31), control1: CGPoint(x: -32, y: -15), control2: CGPoint(x: -18, y: -31))
+        path.move(to: CGPoint(x: 0, y: top))
+        path.addCurve(to: CGPoint(x: w, y: 4), control1: CGPoint(x: w * m.cheek, y: top), control2: CGPoint(x: w, y: -16))
+        path.addCurve(to: CGPoint(x: 0, y: 32), control1: CGPoint(x: w, y: 23), control2: CGPoint(x: w * 0.6, y: 32))
+        path.addCurve(to: CGPoint(x: -w, y: 4), control1: CGPoint(x: -w * 0.6, y: 32), control2: CGPoint(x: -w, y: 23))
+        path.addCurve(to: CGPoint(x: 0, y: top), control1: CGPoint(x: -w, y: -16), control2: CGPoint(x: -w * m.cheek, y: top))
         path.closeSubpath()
         return path
-    }()
+    }
+
+    /// Rounded puffs along both cheeks, like the edge of a cloud.
+    private static func fluff(_ m: PawStyle.Metrics) -> CGPath {
+        let path = CGMutablePath()
+        for side in [CGFloat(-1), 1] {
+            for (inset, y, radius) in [(9, 1, 13), (12, -14, 13), (19, -28, 12)] as [(CGFloat, CGFloat, CGFloat)] {
+                path.addEllipse(in: CGRect(x: side * (m.palm - inset) - radius, y: y - radius,
+                                           width: radius * 2, height: radius * 2))
+            }
+        }
+        return path
+    }
 
     /// The big bean: a soft triangle with three lobes along its base.
     private static let pad: CGPath = {
@@ -86,13 +118,26 @@ enum PawArtist {
         return path
     }()
 
-    private static func crease(between i: Int, splay: CGFloat) -> CGPath {
-        let angle = (toeAngle(i, splay: splay) + toeAngle(i + 1, splay: splay)) / 2
-        let outer = (i == 1 ? 41.5 : 39.5) + 3 * splay
+    /// Points toward the toes, so it is upright when the paw hangs down.
+    private static let heart: CGPath = {
         let path = CGMutablePath()
-        path.move(to: CGPoint(x: sin(angle) * (outer - 11), y: cos(angle) * (outer - 11)))
+        path.move(to: CGPoint(x: 0, y: 12))
+        path.addCurve(to: CGPoint(x: 20, y: -8), control1: CGPoint(x: 5, y: 11), control2: CGPoint(x: 20, y: 3))
+        path.addCurve(to: CGPoint(x: 0, y: -12), control1: CGPoint(x: 20, y: -21), control2: CGPoint(x: 5, y: -23))
+        path.addCurve(to: CGPoint(x: -20, y: -8), control1: CGPoint(x: -5, y: -23), control2: CGPoint(x: -20, y: -21))
+        path.addCurve(to: CGPoint(x: 0, y: 12), control1: CGPoint(x: -20, y: 3), control2: CGPoint(x: -5, y: 11))
+        path.closeSubpath()
+        return path
+    }()
+
+    private static func crease(between i: Int, splay: CGFloat, _ m: PawStyle.Metrics) -> CGPath {
+        let angle = (toeAngle(i, splay: splay, m) + toeAngle(i + 1, splay: splay, m)) / 2
+        // The gap between toes hardly moves as they spread; stay just inside it.
+        let outer: CGFloat = i == 1 ? 38.5 : 37.5
+        let path = CGMutablePath()
+        path.move(to: CGPoint(x: sin(angle) * (outer - 7), y: cos(angle) * (outer - 7)))
         path.addLine(to: CGPoint(x: sin(angle) * outer, y: cos(angle) * outer))
-        return path.copy(strokingWithWidth: 1.8, lineCap: .round, lineJoin: .round, miterLimit: 1)
+        return path.copy(strokingWithWidth: 2.2, lineCap: .round, lineJoin: .round, miterLimit: 1)
     }
 }
 
@@ -107,12 +152,14 @@ private struct Limb {
     }
 
     private var joints: [Joint] = []
+    private let metrics: PawStyle.Metrics
 
     private static let pawLength: CGFloat = 40
     /// How far above the wrist a mitten ends.
     private static let cuff: CGFloat = 20
 
-    init(pose: Pose, shoulder: Double) {
+    init(pose: Pose, shoulder: Double, metrics: PawStyle.Metrics) {
+        self.metrics = metrics
         let palm = CGPoint(x: pose.x + shoulder, y: pose.y)
         let root = CGPoint(x: shoulder, y: min(-Reach.shoulderDepth, palm.y - Self.pawLength - 30))
         let swing = atan2(palm.x - root.x, palm.y - root.y)
@@ -164,14 +211,14 @@ private struct Limb {
     }
 
     /// Slim at the wrist, fuller toward the shoulder and into the palm.
-    private static func halfWidth(at distance: CGFloat) -> CGFloat {
+    private func halfWidth(at distance: CGFloat) -> CGFloat {
         if distance >= 0 {
             let t = min(distance / 340, 1)
-            return 18.5 + 14 * t * (2 - t)
+            return metrics.wrist + metrics.shoulderGain * t * (2 - t)
         }
         // Meets the outline of the palm, so the two shapes blend.
-        let t = min(-distance / (pawLength * 0.8), 1)
-        return 18.5 + 11 * t * t * (3 - 2 * t)
+        let t = min(-distance / (Self.pawLength * 0.8), 1)
+        return metrics.wrist + metrics.palmGain * t * t * (3 - 2 * t)
     }
 
     func pawTransform(_ pose: Pose) -> CGAffineTransform {
@@ -185,7 +232,7 @@ private struct Limb {
 
     /// `across` runs from -1 (one side) to 1 (the other).
     private func surface(_ joint: Joint, across: CGFloat) -> CGPoint {
-        let half = Self.halfWidth(at: joint.distance) * across
+        let half = halfWidth(at: joint.distance) * across
         return CGPoint(x: joint.point.x + cos(joint.angle) * half, y: joint.point.y - sin(joint.angle) * half)
     }
 

@@ -55,7 +55,7 @@ struct Perch: Equatable {
 
         if let notch = display.notch, spot != .anyEdge {
             // Keep the paw under the notch, not beside it.
-            let room = max(notch.width / 2 - 36 * scale, 0)
+            let room = max(notch.width / 2 - 46 * scale, 0)
             let x = min(max(cursor.x, notch.midX - room), notch.midX + room)
             let perch = Perch(edge: .top, origin: CGPoint(x: x, y: notch.minY), display: frame)
             if spot == .top || perch.reaches(cursor, scale: scale) { return perch }

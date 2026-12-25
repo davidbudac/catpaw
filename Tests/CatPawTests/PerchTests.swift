@@ -26,7 +26,7 @@ final class PerchTests: XCTestCase {
             XCTAssertEqual(perch.stageFrame(scale: 1).maxY, 950)
             XCTAssertEqual(perch.edge, .top)
             XCTAssertEqual(perch.origin.y, 950)
-            XCTAssert((663 + 36...849 - 36).contains(perch.origin.x))
+            XCTAssert((663 + 46...849 - 46).contains(perch.origin.x))
         }
         // A paw wider than the notch comes from its centre.
         XCTAssertEqual(choose(.zero, [notched], scale: 3).origin.x, 756)
