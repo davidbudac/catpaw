@@ -5,6 +5,7 @@ struct SettingsView: View {
     let showMe: () -> Void
 
     @AppStorage(Preferences.Key.coat) private var coat = Preferences.Default.coat
+    @AppStorage(Preferences.Key.pawStyle) private var pawStyle: PawStyle?
     @AppStorage(Preferences.Key.temperament) private var temperament = Preferences.Default.temperament
     @AppStorage(Preferences.Key.hidingSpot) private var hidingSpot = Preferences.Default.hidingSpot
     @AppStorage(Preferences.Key.chance) private var chance = Preferences.Default.chance
@@ -13,11 +14,16 @@ struct SettingsView: View {
 
     var body: some View {
         Form {
-            Section("Coat") {
+            Section("Looks") {
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 5), spacing: 8) {
-                    ForEach(Coat.allCases) { CoatButton(coat: $0, selection: $coat) }
+                    ForEach(Coat.allCases) { CoatButton(coat: $0, style: pawStyle ?? .jelly, selection: $coat) }
                 }
                 .padding(.vertical, 4)
+                Picker("Paw", selection: $pawStyle) {
+                    Text("Different every visit").tag(PawStyle?.none)
+                    Divider()
+                    ForEach(PawStyle.allCases) { Text($0.title).tag(PawStyle?.some($0)) }
+                }
             }
             Section("Behavior") {
                 LabeledContent("Reacts to double-clicks") {
@@ -59,15 +65,18 @@ struct SettingsView: View {
 
 private struct CoatButton: View {
     let coat: Coat
+    let style: PawStyle
     @Binding var selection: Coat
 
-    private static let thumbnails = Dictionary(uniqueKeysWithValues: Coat.allCases.map { ($0, PawRenderer.thumbnail($0)) })
+    private static let thumbnails = Dictionary(uniqueKeysWithValues: PawStyle.allCases.map { style in
+        (style, Dictionary(uniqueKeysWithValues: Coat.allCases.map { ($0, PawRenderer.thumbnail($0, style: style)) }))
+    })
 
     var body: some View {
         let isSelected = coat == selection
         Button { selection = coat } label: {
             VStack(spacing: 4) {
-                Image(Self.thumbnails[coat]!, scale: 2, label: Text(coat.title))
+                Image(Self.thumbnails[style]![coat]!, scale: 2, label: Text(coat.title))
                     .frame(maxWidth: .infinity)
                     .background(Color(white: 0.72), in: .rect(cornerRadius: 8))
                     .overlay {

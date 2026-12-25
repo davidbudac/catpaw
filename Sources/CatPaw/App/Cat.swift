@@ -80,7 +80,7 @@ final class Cat {
     }
 
     private func play(_ move: Move, from perch: Perch) {
-        let style = PawStyle.next(after: lastStyle, using: &rng)
+        let style = Preferences.pawStyle ?? PawStyle.next(after: lastStyle, using: &rng)
         lastMove = move
         lastStyle = style
         stage.play(Choreography.perform(move, using: &rng), from: perch, coat: Preferences.coat, style: style,
@@ -102,11 +102,11 @@ final class Cat {
     private func idle() {
         defer { scheduleIdle() }
         guard Preferences.idle, !isNapping, !stage.isPlaying, Self.isSomeoneWatching,
-              !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion,
-              let screen = NSScreen.screens.first(where: { $0.frame.contains(NSEvent.mouseLocation) }) ?? .main,
-              let move = Move.idle.filter({ $0 != lastMove }).randomElement(using: &rng)
+              let perch = Perch.idle(near: NSEvent.mouseLocation, displays: NSScreen.screens.map(Display.init),
+                                     spot: Preferences.hidingSpot, scale: Preferences.size, using: &rng),
+              let move = Move.idle.filter({ $0 != lastMove && repertoire.contains($0) }).randomElement(using: &rng)
         else { return }
-        play(move, from: .idle(on: Display(screen), spot: Preferences.hidingSpot, scale: Preferences.size, using: &rng))
+        play(move, from: perch)
     }
 
     /// No point showing off to an empty chair.

@@ -5,6 +5,7 @@ import Foundation
 enum Preferences {
     enum Key {
         static let coat = "coat"
+        static let pawStyle = "pawStyle"
         static let temperament = "temperament"
         static let hidingSpot = "hidingSpot"
         static let chance = "chance"
@@ -35,6 +36,9 @@ enum Preferences {
         get { store.string(forKey: Key.coat).flatMap(Coat.init) ?? Default.coat }
         set { store.set(newValue.rawValue, forKey: Key.coat) }
     }
+
+    /// The paw the cat always has, or `nil` for a different one each visit.
+    static var pawStyle: PawStyle? { store.string(forKey: Key.pawStyle).flatMap(PawStyle.init) }
 
     static var temperament: Temperament {
         store.string(forKey: Key.temperament).flatMap(Temperament.init) ?? Default.temperament

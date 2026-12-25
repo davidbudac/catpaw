@@ -32,6 +32,55 @@ enum Choreography {
              spring: Spring(response: 0.2, damping: 0.9)),
     ]
 
+    // MARK: Being touched
+
+    /// Melts under your hand, slowly working its toes. Repeats while stroked.
+    static func bask(_ s: Double) -> [Beat] {
+        let melt = Spring(response: 0.6, damping: 0.95)
+        return [
+            Beat(hold: 0.55, aim: .nuzzle, wrist: 0.07 * s, bow: 0.4 * s, splay: 1, squash: 1.05, lift: 0.25, spring: melt),
+            Beat(hold: 0.55, aim: .nuzzle, wrist: -0.05 * s, bow: 0.25 * s, splay: 0, squash: 0.96, spring: melt),
+        ]
+    }
+
+    /// The petting stopped: wait for more, then wander off.
+    static func contented(_ s: Double) -> [Beat] {
+        [
+            Beat(hold: 0.6, aim: .edge(x: 0, depth: 78), bow: 0.3 * s, splay: 0.9, lift: 0.2, spring: .lazy),
+            Beat(hold: 0.5, aim: .hidden, bow: 0.5 * s, splay: -0.3, lift: 0.3, spring: .lazy),
+        ]
+    }
+
+    /// Winds up and claps its palm onto the spot that was clicked.
+    static func highFive(_ s: Double) -> [Beat] {
+        [
+            Beat(hold: 0.17, aim: .cursor(closeness: 1, short: 6), wrist: -0.1 * s, bow: 0.5 * s, splay: 1,
+                 squash: 1.05, lift: 1.3, spring: .brisk),
+            Beat(hold: 0.14, aim: .cursor(closeness: 1, short: -Reach.toes), bow: 0.2 * s, splay: 1.2,
+                 squash: 0.84, lift: 0, spring: .quick),
+            Beat(hold: 0.26, aim: .cursor(closeness: 1, short: -Reach.toes), bow: 0.2 * s, splay: 1,
+                 squash: 0.95, lift: 0),
+            Beat(hold: 0.34, aim: .edge(x: 0, depth: 78), bow: 0.3 * s, splay: 0.9, lift: 0.6),
+            leave(s),
+        ]
+    }
+
+    /// That was one poke too many.
+    static func swat(_ s: Double) -> [Beat] {
+        var beats = [
+            Beat(hold: 0.2, aim: .cursor(closeness: 1, side: 26 * s, short: 18), wrist: 0.35 * s, bow: 0.6 * s,
+                 splay: 1.2, lift: 1.3, spring: .brisk),
+        ]
+        for tap in 0..<3 {
+            let k = tap.isMultiple(of: 2) ? s : -s
+            beats.append(Beat(hold: 0.09, aim: .cursor(closeness: 1, side: -10 * k), wrist: -0.25 * k, bow: 0.3 * s,
+                              squash: 0.84, lift: 0, spring: Spring(response: 0.11, damping: 0.8)))
+            beats.append(Beat(hold: 0.1, aim: .cursor(closeness: 1, side: -22 * k, short: 14), wrist: -0.35 * k,
+                              bow: 0.5 * s, splay: 0.8, lift: 1, spring: Spring(response: 0.13, damping: 0.78)))
+        }
+        return beats + flinch
+    }
+
     // MARK: Moves at the cursor
 
     /// Sneaks up, hesitates with a raised paw, then one soft tap.

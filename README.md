@@ -6,11 +6,11 @@ double-click, a paw comes out and bats at your cursor.
 ![A paw waving, batting at the cursor, chasing it, and making biscuits](docs/demo.gif)
 
 The paw itself changes from visit to visit: chubby, jelly-beaned, mochi-round or
-fluffy.
+fluffy. Or pick your favorite and it stays that way.
 
 It comes from behind the notch if your screen has one, and otherwise from the
-nearest edge. If you are too far away to reach, it just waves. It follows the cursor while it plays, and if you click on the paw
-it pulls back. No permissions needed, no Dock icon, and no CPU use while the cat
+nearest edge. If you are too far away to reach, it just waves. It follows the cursor while it plays, and it notices when you
+[touch it](#touching-the-paw). No permissions needed, no Dock icon, and no CPU use while the cat
 is hiding.
 
 ## Install
@@ -46,10 +46,20 @@ open the app a second time to get Settings.
 Every 4–9 minutes it may also do something small on its own, unless you have
 been away from the computer.
 
+### Touching the paw
+
+- **Pet it.** Rub the cursor over a paw that is waving, kneading, stretching or
+  showing its toes. It leans in, works its toes and stays for as long as you keep
+  going. It also waits a moment before leaving if your cursor is close.
+- **High five.** Click a waving paw and it claps back. The third click gets you
+  swatted.
+- **Click any other paw** and it pulls back.
+
 ## Settings
 
 - **Coat:** Charcoal, Ginger, Peach, Tan, Lilac, Silver, Tuxedo, Snow, Siamese
   or Midnight.
+- **Paw:** Chubby, Jelly Beans, Mochi or Fluffy, or a different one every visit.
 - **Reacts to double-clicks:** how likely it is to come out (40% by default).
 - **Temperament:** Gentle, Snappy or Bouncy.
 - **Hides behind:** the notch if it can reach you from there, the top edge, or whichever edge
@@ -66,12 +76,12 @@ swift run CatPaw                           # run from source
 swift run CatPaw -coat ginger -chance 1    # override settings for one launch
 swift run CatPaw play chase                # one trick at the cursor, then quit
 swift run CatPaw play boop 900 400         # …or at a fixed point (y goes up)
-swift run CatPaw render previews           # every coat and trick as images
+swift run CatPaw render previews           # every coat, trick and touch as images
 swift test
 ```
 
 `render` is the quickest way to judge a change to the art or the motion: it draws
-each trick as a strip of frames.
+each trick as a strip of frames, along with some petting and poking.
 
 ### Releasing
 

@@ -39,10 +39,10 @@ final class Stage: NSObject {
         link?.add(to: .main, forMode: .common)    // keep moving while a menu is open
     }
 
-    /// A click at a global point; the cat pulls back if it was hit.
+    /// A click at a global point; the cat reacts if it was hit.
     func poke(at point: CGPoint) {
-        guard let show, show.player.isTouching(localUnits(point, in: show)) else { return }
-        self.show?.player.flinch()
+        guard let show else { return }
+        self.show?.player.poke(at: localUnits(point, in: show))
     }
 
     func clear() {

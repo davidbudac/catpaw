@@ -54,6 +54,27 @@ final class PerchTests: XCTestCase {
         }
     }
 
+    private func idle(_ cursor: CGPoint, _ displays: [Display], _ spot: HidingSpot, seed: UInt64 = 1) -> Perch {
+        var rng = SeededGenerator(seed: seed)
+        return Perch.idle(near: cursor, displays: displays, spot: spot, scale: 1, using: &rng)!
+    }
+
+    func testUnpromptedVisitsRespectTheHidingSpot() {
+        let low = CGPoint(x: 700, y: 60)
+        XCTAssertEqual(idle(low, [plain], .automatic).edge, .bottom)
+        XCTAssertEqual(idle(low, [plain], .top).edge, .top)
+        XCTAssertEqual(idle(low, [notched], .automatic).origin, CGPoint(x: 756, y: 950))
+        XCTAssertEqual(idle(low, [notched], .top).origin, CGPoint(x: 756, y: 950))
+        XCTAssertEqual(idle(low, [notched], .anyEdge).edge, .bottom)
+    }
+
+    func testUnpromptedVisitsAvoidSharedEdges() {
+        let below = Display(frame: CGRect(x: 0, y: -1080, width: 3840, height: 1080))
+        for seed in 1...20 as ClosedRange<UInt64> {
+            XCTAssertNotEqual(idle(CGPoint(x: 1900, y: 60), [plain, below], .anyEdge, seed: seed).edge, .bottom)
+        }
+    }
+
     func testAvoidsEdgeSharedWithAnotherDisplay() {
         let right = Display(frame: CGRect(x: 3840, y: 0, width: 1920, height: 1080))
         XCTAssertNotEqual(choose(CGPoint(x: 3800, y: 800), [plain, right]).edge, .right)

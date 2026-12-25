@@ -32,11 +32,11 @@ enum PawRenderer {
     }
 
     /// A paw waving from the top of a small tile, for the coat picker.
-    static func thumbnail(_ coat: Coat, size: CGSize = CGSize(width: 64, height: 72)) -> CGImage {
+    static func thumbnail(_ coat: Coat, style: PawStyle, size: CGSize = CGSize(width: 64, height: 72)) -> CGImage {
         image(size: size) { context in
             let pose = Pose(x: 3, y: 86, wrist: 0.12, splay: 0.45)
             let transform = CGAffineTransform(translationX: size.width / 2 - 1, y: -7).scaledBy(x: 0.54, y: 0.54)
-            draw(PawArtist.shapes(for: pose, coat: coat, style: .jelly, transform: transform), in: context)
+            draw(PawArtist.shapes(for: pose, coat: coat, style: style, transform: transform), in: context)
         }
     }
 }

@@ -1,8 +1,20 @@
 import CoreGraphics
 
-/// Different drawings of the paw. The cat wears a random one on each visit.
-enum PawStyle: CaseIterable {
+/// Different drawings of the paw. Unless one is picked in Settings, the cat
+/// wears a random one on each visit.
+enum PawStyle: String, CaseIterable, Identifiable {
     case chubby, jelly, mochi, fluffy
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .chubby: "Chubby"
+        case .jelly: "Jelly Beans"
+        case .mochi: "Mochi"
+        case .fluffy: "Fluffy"
+        }
+    }
 
     /// Lengths in paw units, angles in radians.
     struct Metrics {

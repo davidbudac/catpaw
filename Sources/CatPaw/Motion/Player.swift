@@ -36,6 +36,10 @@ struct PawPlayer {
     private var index = 0
     private var elapsed = 0.0
     private let temperament: Temperament
+    /// Start over after the last beat instead of leaving.
+    private var repeats = false
+    /// Stands in for the cursor, for beats aimed at one particular spot.
+    private var focus: CGPoint?
 
     init(_ part: Performance.Part, temperament: Temperament) {
         shoulder = part.shoulder
@@ -56,27 +60,53 @@ struct PawPlayer {
         return pose
     }
 
-    /// `cursor` is in this perch's local frame, in paw units.
-    mutating func step(_ dt: Double, cursor: CGPoint) {
+    /// `cursor` is in this perch's local frame, in paw units. A paw told to
+    /// stay does everything but leave.
+    mutating func step(_ dt: Double, cursor: CGPoint, stay: Bool = false) {
         guard !isFinished else { return }
         elapsed += dt
-        while index < beats.count - 1, elapsed >= beats[index].hold * temperament.pace {
+        while repeats || index < beats.count - 1, elapsed >= beats[index].hold * temperament.pace {
+            if stay, isAboutToLeave {
+                elapsed = beats[index].hold * temperament.pace
+                break
+            }
             elapsed -= beats[index].hold * temperament.pace
-            index += 1
+            index = (index + 1) % beats.count
         }
         let beat = beats[index]
-        body.step(toward: target(for: beat, cursor: cursor), spring: temperament.tune(beat.spring), dt: dt)
+        body.step(toward: target(for: beat, cursor: focus ?? cursor), spring: temperament.tune(beat.spring), dt: dt)
 
         // The last beat always leaves; done as soon as nothing shows.
-        if index == beats.count - 1, body.pose.y < Pose.hiddenDepth { isFinished = true }
+        if !repeats, index == beats.count - 1, body.pose.y < Pose.hiddenDepth { isFinished = true }
     }
 
     /// Drops whatever it was doing and bolts, keeping its momentum.
     mutating func flinch() {
-        guard index < beats.count - 1 else { return }
-        beats = Choreography.flinch
-        index = 0
+        guard repeats || index < beats.count - 1 else { return }
+        interrupt(with: Choreography.flinch)
+    }
+
+    /// Swaps in new beats, keeping its momentum.
+    mutating func interrupt(with beats: [Beat], startingAt index: Int = 0, repeats: Bool = false, focus: CGPoint? = nil) {
+        self.beats = beats
+        self.index = index
+        self.repeats = repeats
+        self.focus = focus
         elapsed = 0
+    }
+
+    /// On its last visible beat, with nothing left to do but go.
+    var isAboutToLeave: Bool {
+        !isFinished && !repeats && index == beats.count - 2 && elapsed >= beats[index].hold * temperament.pace
+    }
+
+    /// Which way the elbow currently flares.
+    var side: Double { body.pose.bow < 0 ? -1 : 1 }
+
+    /// How far a point is from the palm; infinite when there is no paw to see.
+    func distance(to point: CGPoint) -> Double {
+        guard !isFinished, body.pose.y > -30 else { return .infinity }
+        return hypot(point.x - shoulder - body.pose.x, point.y - body.pose.y)
     }
 
     private func target(for beat: Beat, cursor: CGPoint) -> Pose {
@@ -96,6 +126,10 @@ struct PawPlayer {
             let near = 30.0
             pose.x = palm.x * closeness - direction.dx * short + direction.dy * side
             pose.y = near + (palm.y - near) * closeness - direction.dy * short - direction.dx * side
+        case .nuzzle:
+            // Stays under the hand, and reaches after it a little when it goes.
+            pose.x = min(max((cursor.x - shoulder) * 0.35, -18), 18)
+            pose.y = min(max(84 + (cursor.y - 84) * 0.6, 62), 150)
         }
         return pose
     }
@@ -109,7 +143,22 @@ struct PerformancePlayer {
     private(set) var time = 0.0
     private var remainder = 0.0
 
+    private enum Mood { case playing, basking, upset }
+    private var mood = Mood.playing
+    private var pokes = 0
+    /// Seconds of stroking so far; fades when the hand stops or leaves.
+    private var warmth = 0.0
+    private var lastCursor: CGPoint?
+    private var sinceCursorMoved = Double.infinity
+    private var sinceStroke = 0.0
+    /// How much longer it will put off leaving for a cursor close by.
+    private var patience = Self.fullPatience
+
     static let timeStep = 1.0 / 480
+    private static let fullPatience = 1.5
+    /// Long enough that a cursor just passing over doesn't count as petting.
+    private static let warmUp = 0.35
+    private static let pokeLimit = 3
 
     init(_ performance: Performance, temperament: Temperament) {
         move = performance.move
@@ -119,23 +168,81 @@ struct PerformancePlayer {
     var isFinished: Bool { paws.allSatisfy(\.isFinished) }
 
     mutating func advance(_ dt: Double, cursor: CGPoint) {
-        remainder += min(max(dt, 0), 0.1)   // don't fast-forward after a stall
+        let dt = min(max(dt, 0), 0.1)   // don't fast-forward after a stall
+        feel(cursor, dt)
+        let hasCompany = mood == .playing && move.enjoysCompany && distance(to: cursor) < 140
+        remainder += dt
         while remainder >= Self.timeStep {
             remainder -= Self.timeStep
             time += Self.timeStep
-            for i in paws.indices { paws[i].step(Self.timeStep, cursor: cursor) }
+            let stay = hasCompany && patience > 0
+            if stay, paws.contains(where: \.isAboutToLeave) { patience -= Self.timeStep }
+            for i in paws.indices { paws[i].step(Self.timeStep, cursor: cursor, stay: stay) }
         }
     }
 
+    /// Notices a cursor rubbing the paw, as opposed to resting on it.
+    private mutating func feel(_ cursor: CGPoint, _ dt: Double) {
+        // The mouse may report less often than the display refreshes.
+        let moved = lastCursor.map { hypot(cursor.x - $0.x, cursor.y - $0.y) > 0.1 } ?? false
+        lastCursor = cursor
+        sinceCursorMoved = moved ? 0 : sinceCursorMoved + dt
+        guard move.enjoysCompany, mood != .upset else { return }
+
+        let isStroking = sinceCursorMoved < 0.1 && distance(to: cursor) < (mood == .basking ? 80 : Self.touch)
+        warmth = max(warmth + (isStroking ? dt : -dt), 0)
+        sinceStroke = isStroking ? 0 : sinceStroke + dt
+        if mood == .playing, warmth >= Self.warmUp {
+            mood = .basking
+            for i in paws.indices {
+                // Two paws take turns.
+                paws[i].interrupt(with: Choreography.bask(paws[i].side), startingAt: i % 2, repeats: true)
+            }
+        } else if mood == .basking, sinceStroke > 0.9 {
+            calmDown()
+            for i in paws.indices { paws[i].interrupt(with: Choreography.contented(paws[i].side)) }
+        }
+    }
+
+    private mutating func calmDown() {
+        mood = .playing
+        warmth = 0
+        patience = Self.fullPatience
+    }
+
+    /// A click at `point` (local, paw units). A waving paw takes it as a high
+    /// five, up to a point; any other paw bolts.
+    mutating func poke(at point: CGPoint) {
+        guard mood != .upset, isTouching(point) else { return }
+        guard move == .wave else { return flinch() }
+        pokes += 1
+        if pokes >= Self.pokeLimit {
+            mood = .upset
+            for i in paws.indices { paws[i].interrupt(with: Choreography.swat(paws[i].side), focus: point) }
+        } else if !isClapping {
+            calmDown()
+            clapStarted = time
+            for i in paws.indices { paws[i].interrupt(with: Choreography.highFive(paws[i].side), focus: point) }
+        }
+    }
+
+    /// So that a double-click is one high five, not one and a half.
+    private var clapStarted = -Double.infinity
+    private var isClapping: Bool { time - clapStarted < 0.5 }
+
     mutating func flinch() {
+        mood = .upset
         for i in paws.indices { paws[i].flinch() }
     }
 
     /// Whether `point` (local, paw units) is on a visible paw.
     func isTouching(_ point: CGPoint) -> Bool {
-        paws.contains { paw in
-            !paw.isFinished && paw.body.pose.y > -30
-                && hypot(point.x - paw.shoulder - paw.body.pose.x, point.y - paw.body.pose.y) < 52
-        }
+        distance(to: point) < Self.touch
+    }
+
+    private static let touch = 52.0
+
+    private func distance(to point: CGPoint) -> Double {
+        paws.map { $0.distance(to: point) }.min() ?? .infinity
     }
 }

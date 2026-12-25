@@ -48,9 +48,7 @@ struct Perch: Equatable {
     /// Picks a hiding place for a reaction at `cursor`.
     static func choose(for cursor: CGPoint, displays: [Display], spot: HidingSpot, scale: CGFloat,
                        using rng: inout some RandomNumberGenerator) -> Perch? {
-        guard let display = displays.first(where: { $0.frame.contains(cursor) })
-            ?? displays.min(by: { $0.frame.distance(to: cursor) < $1.frame.distance(to: cursor) })
-        else { return nil }
+        guard let display = nearest(to: cursor, of: displays) else { return nil }
         let frame = display.frame
 
         if let notch = display.notch, spot != .anyEdge {
@@ -79,14 +77,32 @@ struct Perch: Equatable {
         return Perch(on: edge, of: frame, along: (edge.isHorizontal ? cursor.x : cursor.y) + lean, scale: scale)
     }
 
-    /// Picks a hiding place for something the cat does on its own.
-    static func idle(on display: Display, spot: HidingSpot, scale: CGFloat,
-                     using rng: inout some RandomNumberGenerator) -> Perch {
+    /// Picks a hiding place for something the cat does on its own: the same
+    /// edges as for a reaction, but anywhere along them.
+    static func idle(near cursor: CGPoint, displays: [Display], spot: HidingSpot, scale: CGFloat,
+                     using rng: inout some RandomNumberGenerator) -> Perch? {
+        guard let display = nearest(to: cursor, of: displays) else { return nil }
+        let frame = display.frame
         if let notch = display.notch, spot != .anyEdge {
-            return Perch(edge: .top, origin: CGPoint(x: notch.midX, y: notch.minY), display: display.frame)
+            return Perch(edge: .top, origin: CGPoint(x: notch.midX, y: notch.minY), display: frame)
         }
-        let x = display.frame.minX + display.frame.width * .random(in: 0.2...0.8, using: &rng)
-        return Perch(on: .top, of: display.frame, along: x, scale: scale)
+        let fraction = CGFloat.random(in: 0.2...0.8, using: &rng)
+        func perch(on edge: Edge) -> Perch {
+            let along = edge.isHorizontal ? frame.minX + frame.width * fraction : frame.minY + frame.height * fraction
+            return Perch(on: edge, of: frame, along: along, scale: scale)
+        }
+        guard spot != .top else { return perch(on: .top) }
+        let open = Edge.allCases.map(perch).filter { perch in
+            let outside = frame.pointBeyond(perch.edge, near: perch.origin)
+            return !displays.contains { $0.frame.contains(outside) }
+        }
+        return open.min { frame.distance(to: $0.edge, from: cursor) < frame.distance(to: $1.edge, from: cursor) }
+            ?? perch(on: .top)
+    }
+
+    private static func nearest(to cursor: CGPoint, of displays: [Display]) -> Display? {
+        displays.first { $0.frame.contains(cursor) }
+            ?? displays.min { $0.frame.distance(to: cursor) < $1.frame.distance(to: cursor) }
     }
 
     init(edge: Edge, origin: CGPoint, display: CGRect) {

@@ -9,8 +9,9 @@ enum PreviewRenderer {
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         try write(coatSheet(), to: folder.appending(path: "coats.png"))
         for move in Move.allCases {
-            try write(filmstrip(move), to: folder.appending(path: "move-\(move.rawValue).png"))
+            try write(filmstrip(.init(move: move)), to: folder.appending(path: "move-\(move.rawValue).png"))
         }
+        for (name, scene) in touches { try write(filmstrip(scene), to: folder.appending(path: "touch-\(name).png")) }
         try writeDemo(to: folder.appending(path: "demo.gif"))
     }
 
@@ -44,6 +45,35 @@ enum PreviewRenderer {
         }
     }
 
+    /// A move with someone pretending to use the mouse.
+    private struct Scene {
+        var move: Move
+        /// Where the hand is, if it does something other than sit there.
+        var hand: ((Double) -> CGPoint)?
+        var clicks: [Double] = []
+
+        func cursor(at time: Double) -> CGPoint { hand?(time) ?? PreviewRenderer.cursor(for: move, at: time) }
+
+        func advance(_ player: inout PerformancePlayer, _ dt: Double) {
+            let before = player.time
+            player.advance(dt, cursor: cursor(at: before))
+            for click in clicks where click >= before && click < player.time { player.poke(at: cursor(at: click)) }
+        }
+    }
+
+    private static let touches: [(String, Scene)] = {
+        // Rubs until three seconds in, then lets go.
+        func rub(_ x: Double, _ y: Double) -> (Double) -> CGPoint {
+            { $0 < 3 ? CGPoint(x: x + 24 * sin($0 * 13), y: y + 8 * cos($0 * 13)) : CGPoint(x: 130, y: 250) }
+        }
+        return [
+            ("pet-wave", Scene(move: .wave, hand: rub(8, 84))),
+            ("pet-biscuits", Scene(move: .knead, hand: rub(46, 76))),
+            ("high-five", Scene(move: .wave, hand: { _ in CGPoint(x: 10, y: 96) }, clicks: [1])),
+            ("swat", Scene(move: .wave, hand: { _ in CGPoint(x: 10, y: 96) }, clicks: [0.9, 1.6, 1.9])),
+        ]
+    }()
+
     /// Where the pretend cursor is; it wanders during a chase.
     private static func cursor(for move: Move, at time: Double) -> CGPoint {
         guard move == .chase else { return CGPoint(x: 90, y: 230) }
@@ -55,25 +85,23 @@ enum PreviewRenderer {
         return PerformancePlayer(Choreography.perform(move, using: &rng), temperament: .feline)
     }
 
-    static func duration(of move: Move) -> Double {
-        var player = player(move)
-        while !player.isFinished, player.time < 30 {
-            player.advance(1.0 / 60, cursor: cursor(for: move, at: player.time))
-        }
+    private static func duration(of scene: Scene) -> Double {
+        var player = player(scene.move)
+        while !player.isFinished, player.time < 30 { scene.advance(&player, 1.0 / 60) }
         return player.time
     }
 
-    private static func filmstrip(_ move: Move) -> CGImage {
+    private static func filmstrip(_ scene: Scene) -> CGImage {
         let frames = 24, columns = 12
         let cell = CGSize(width: 300, height: 320), shrink = 0.5
-        let step = duration(of: move) / Double(frames)
+        let step = duration(of: scene) / Double(frames)
         let size = CGSize(width: cell.width * shrink * CGFloat(columns), height: cell.height * shrink * CGFloat(frames / columns))
         return PawRenderer.image(size: size, pixelScale: 1) { context in
-            var player = player(move)
+            var player = player(scene.move)
             context.scaleBy(x: shrink, y: shrink)
             for frame in 0..<frames {
                 while player.time < Double(frame) * step {
-                    player.advance(1.0 / 240, cursor: cursor(for: move, at: player.time))
+                    scene.advance(&player, 1.0 / 240)
                 }
                 let tile = CGRect(x: CGFloat(frame % columns) * cell.width, y: CGFloat(frame / columns) * cell.height,
                                   width: cell.width, height: cell.height)
@@ -82,7 +110,8 @@ enum PreviewRenderer {
                 context.setFillColor(CGColor(gray: frame.isMultiple(of: 2) ? 0.95 : 0.9, alpha: 1))
                 context.fill(tile)
                 draw(player, coat: .ginger, style: .chubby, origin: CGPoint(x: tile.midX, y: tile.minY),
-                     cursor: move.isAtCursor ? cursor(for: move, at: player.time) : nil, scale: 1, in: context)
+                     cursor: scene.move.isAtCursor || scene.hand != nil ? scene.cursor(at: player.time) : nil,
+                     scale: 1, in: context)
                 context.restoreGState()
             }
         }
