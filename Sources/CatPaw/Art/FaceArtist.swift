@@ -261,7 +261,8 @@ extension FacePlayer {
             // Nobody covers their mouth.
             let s = sneeze / 0.55, nose = headTransform.concatenating(transform)
             let drops = (0..<7).compactMap { i -> PawShape? in
-                let angle = (Double(i) - 3) * 0.3, far = 18 + (46 + Double(i * 5 % 4) * 9) * (1 - pow(1 - s, 2))
+                // From below there is only room on either side.
+                let fan = Double(i) - 3, angle = edge == .bottom ? 1.55 * (fan < 0 ? -1 : 1) + fan * 0.12 : fan * 0.3, far = (edge == .bottom ? 62 : 18) + (46 + Double(i * 5 % 4) * 9) * (1 - pow(1 - s, 2))
                 let size = 2.4 + Double(i * 3 % 4) * 0.7
                 var place = CGAffineTransform(translationX: sin(angle) * far, y: 24 + cos(angle) * far).concatenating(nose)
                 return CGPath(ellipseIn: CGRect(x: -size, y: -size, width: size * 2, height: size * 2), transform: nil).copy(using: &place)

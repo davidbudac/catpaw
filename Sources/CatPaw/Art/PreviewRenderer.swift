@@ -176,16 +176,16 @@ enum PreviewRenderer {
         }
     }
 
-    /// Washing and stalking, from every edge.
+    /// Washing, stalking and sneezing, from every edge.
     private static func washSheet() -> CGImage {
         let cell = CGSize(width: 260, height: 240), times = [0.5, 1.2, 1.9, 2.1, 2.3, 4.9]
-        return PawRenderer.image(size: CGSize(width: cell.width * CGFloat(times.count + 2), height: cell.height * 4), pixelScale: 1) { context in
+        return PawRenderer.image(size: CGSize(width: cell.width * CGFloat(times.count + 4), height: cell.height * 4), pixelScale: 1) { context in
             for (row, edge) in Edge.allCases.enumerated() {
-                for column in 0..<times.count + 2 {
+                for column in 0..<times.count + 4 {
                     let tile = CGRect(x: CGFloat(column) * cell.width, y: CGFloat(row) * cell.height, width: cell.width, height: cell.height)
                     let isWash = column < times.count
-                    var player = player(isWash ? .wash : .hunt, from: edge)
-                    while player.time < (isWash ? times[column] : [0.6, 1.6][column - times.count]) {
+                    var player = player(isWash ? .wash : column < times.count + 2 ? .hunt : .face(.sneezy), from: edge)
+                    while player.time < (isWash ? times[column] : [0.6, 1.6, 2.65, 2.95][column - times.count]) {
                         player.advance(1.0 / 60, cursor: CGPoint(x: 100, y: 200))
                     }
                     let origin = switch edge {

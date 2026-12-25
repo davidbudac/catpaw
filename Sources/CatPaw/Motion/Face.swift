@@ -370,9 +370,9 @@ struct FacePlayer: Visitor {
         // Leans its cheek into the hand.
         var slide = state == .basking ? min(max(cursor.x - pose.slide, -60), 60) * 0.2 : 0
         if beat.isWiggling { slide += 6 * sin(time * 2 * .pi * 3.4) }
-        // From below, the mouth would open out of sight.
-        let stretch = beat.gape == 1 && edge == .bottom ? 10.0 : 0
-        let nod = CGPoint(x: 0, y: beat.nod).applying(CGAffineTransform(rotationAngle: -edge.angle))
+        // From below, the mouth would open out of sight, or the head sink out of it.
+        let stretch = edge != .bottom ? 0 : beat.gape == 1 ? 10.0 : beat.gape > 0 || beat.isSneezing ? 14 : 0
+        let nod = CGPoint(x: 0, y: edge == .bottom ? beat.nod * 0.6 : beat.nod).applying(CGAffineTransform(rotationAngle: -edge.angle))
         let target = FacePose(depth: Self.depth(beat.depth, edge) + stretch + nod.y, slide: slide + nod.x, tilt: beat.tilt, gaze: gaze, open: open,
                               pupil: beat.pupil, ears: beat.ears)
         temperament.tune(beat.spring).step(&pose.channels, &velocity, toward: target.channels, agility: Self.agility, dt: dt)
