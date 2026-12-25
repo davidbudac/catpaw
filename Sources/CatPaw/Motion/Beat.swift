@@ -24,6 +24,11 @@ struct Beat: Equatable {
     var squash = 1.0
     var lift = 0.0
     var spring = Spring.easy
+
+    /// Whether the paw is pressed down on something it went for.
+    var isTap: Bool {
+        if case .cursor = aim { lift == 0 } else { false }
+    }
 }
 
 /// A move in progress for one or two paws, each with its own beats.

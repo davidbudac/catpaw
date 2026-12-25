@@ -21,9 +21,12 @@ final class Stage: NSObject {
     var cursor: () -> CGPoint = { NSEvent.mouseLocation }
 
     /// Called when the last paw has left, or the show was cut short.
+    var onLeave: () -> Void = {}
+    /// Called when nothing is left to see, prints included.
     var onFinish: () -> Void = {}
 
-    var isPlaying: Bool { show != nil }
+    /// Whether a paw is out. Prints left behind don't keep the next one away.
+    var isPlaying: Bool { show.map { !$0.player.hasLeft } ?? false }
 
     override init() {
         super.init()
@@ -33,7 +36,8 @@ final class Stage: NSObject {
 
     func play(_ performance: Performance, from perch: Perch, coat: Coat, style: PawStyle,
               temperament: Temperament, scale: CGFloat) {
-        guard show == nil else { return }
+        guard !isPlaying else { return }
+        strike()
         let frame = perch.stageFrame(scale: scale)
         window.setFrame(frame, display: false)
         show = Show(player: PerformancePlayer(performance, temperament: temperament), perch: perch, coat: coat, style: style,
@@ -53,13 +57,20 @@ final class Stage: NSObject {
 
     func clear() {
         guard show != nil else { return }
+        let wasPlaying = isPlaying
+        strike()
+        if wasPlaying { onLeave() }
+        onFinish()
+    }
+
+    /// Takes everything off the screen.
+    private func strike() {
         link?.invalidate()
         link = nil
         show = nil
         window.stage.show([], scale: 1)
         window.orderOut(nil)
         window.ignoresMouseEvents = true
-        onFinish()
     }
 
     @objc private func tick(_ link: CADisplayLink) {
@@ -67,11 +78,18 @@ final class Stage: NSObject {
         let elapsed = link.timestamp - (lastFrame ?? link.timestamp)
         lastFrame = link.timestamp
         show.player.advance(elapsed, cursor: localUnits(cursor(), in: show))
+        let isLeaving = isPlaying && show.player.hasLeft
         self.show = show
         catchClicks(in: show)
+        if isLeaving { onLeave() }
 
         guard !show.player.isFinished else { return clear() }
-        window.stage.show(show.player.paws.filter { !$0.isFinished }.map { paw in
+        let prints = show.player.prints.map { print in
+            StageView.Drawing(shapes: PawArtist.print(for: print.pose, shoulder: print.shoulder, coat: show.coat,
+                                                      style: show.style, transform: show.transform),
+                              lift: nil, opacity: print.opacity * PawArtist.printStrength)
+        }
+        window.stage.show(prints + show.player.paws.filter { !$0.isFinished }.map { paw in
             let pose = paw.pose
             return .init(shapes: PawArtist.shapes(for: pose, shoulder: paw.shoulder, coat: show.coat, style: show.style,
                                                   transform: show.transform),

@@ -30,7 +30,7 @@ final class StageWindow: NSPanel {
     override func constrainFrameRect(_ frameRect: NSRect, to screen: NSScreen?) -> NSRect { frameRect }
 }
 
-/// Hosts one group of shape layers per paw. Nothing is rasterised into a
+/// Hosts one group of shape layers per paw or print. Nothing is rasterised into a
 /// screen-sized bitmap; Core Animation only touches the paw itself.
 final class StageView: NSView {
     private var paws: [PawLayer] = []
@@ -60,7 +60,9 @@ final class StageView: NSView {
 
     struct Drawing {
         var shapes: [PawShape]
-        var lift: CGFloat
+        /// `nil` lies flat and casts no shadow.
+        var lift: CGFloat?
+        var opacity: CGFloat = 1
     }
 
     func show(_ drawings: [Drawing], scale: CGFloat) {
@@ -90,12 +92,13 @@ private final class PawLayer {
 
     init() {
         container.shadowColor = .black
-        container.shadowOpacity = 0.26
     }
 
     /// The higher the paw, the softer and further away its shadow.
     func update(_ drawing: StageView.Drawing, scale: CGFloat, contentsScale: CGFloat) {
-        let lift = max(drawing.lift, 0)
+        container.opacity = Float(drawing.opacity)
+        container.shadowOpacity = drawing.lift == nil ? 0 : 0.26
+        let lift = max(drawing.lift ?? 0, 0)
         container.shadowOffset = CGSize(width: 0, height: (2 + 7 * lift) * scale)
         container.shadowRadius = (4 + 7 * lift) * scale
         while pool.count < drawing.shapes.count {

@@ -3,6 +3,7 @@ import AppKit
 /// Decides when the paw comes out and what it does.
 final class Cat {
     private let stage = Stage()
+    private let homecoming = Homecoming()
     private var clicks: Any?
     private var idleTimer: Timer?
     private var napTimer: Timer?
@@ -20,11 +21,11 @@ final class Cat {
     var onFinish: () -> Void = {}
 
     init() {
-        stage.onFinish = { [weak self] in
+        stage.onLeave = { [weak self] in
             self?.restingUntil = Date(timeIntervalSinceNow: Self.rest)
             self?.scheduleIdle()
-            self?.onFinish()
         }
+        stage.onFinish = { [weak self] in self?.onFinish() }
     }
 
     func start() {
@@ -36,6 +37,12 @@ final class Cat {
                                                object: nil, queue: .main) { [weak self] _ in
             self?.stage.clear()
         }
+        homecoming.onWake = { [weak self] in self?.scheduleIdle() }    // one hello is enough
+        homecoming.onReturn = { [weak self] in
+            guard let self, Preferences.idle, !isNapping else { return }
+            perform(.wave)
+        }
+        homecoming.watch()
         scheduleIdle()
     }
 

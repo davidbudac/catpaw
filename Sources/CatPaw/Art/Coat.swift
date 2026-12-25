@@ -17,6 +17,14 @@ struct Tint: Equatable {
         return tint
     }
 
+    func darkened(by amount: CGFloat) -> Tint {
+        var tint = self
+        tint.r *= 1 - amount
+        tint.g *= 1 - amount
+        tint.b *= 1 - amount
+        return tint
+    }
+
     var cgColor: CGColor { CGColor(srgbRed: r, green: g, blue: b, alpha: 1) }
 }
 

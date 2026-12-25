@@ -26,6 +26,19 @@ enum Reach {
     }
 }
 
+/// The mark a tap leaves behind.
+struct PawPrint: Equatable {
+    var pose: Pose
+    var shoulder: Double
+    var age = 0.0
+
+    private static let fresh = 0.7, fade = 1.3
+    static let lifetime = fresh + fade
+
+    var spot: CGPoint { CGPoint(x: pose.x + shoulder, y: pose.y) }
+    var opacity: Double { min(max((Self.lifetime - age) / Self.fade, 0), 1) }
+}
+
 /// Plays one paw's beats through the spring simulation.
 struct PawPlayer {
     private(set) var body = SpringPose(.hidden)
@@ -40,6 +53,8 @@ struct PawPlayer {
     private var repeats = false
     /// Stands in for the cursor, for beats aimed at one particular spot.
     private var focus: CGPoint?
+    /// Where the paw was when it last lifted off after a tap, until collected.
+    private var footprint: Pose?
 
     init(_ part: Performance.Part, temperament: Temperament) {
         shoulder = part.shoulder
@@ -71,7 +86,9 @@ struct PawPlayer {
                 break
             }
             elapsed -= beats[index].hold * temperament.pace
-            index = (index + 1) % beats.count
+            let next = (index + 1) % beats.count
+            if !beats[next].isTap { liftOff() }
+            index = next
         }
         let beat = beats[index]
         body.step(toward: target(for: beat, cursor: focus ?? cursor), spring: temperament.tune(beat.spring), dt: dt)
@@ -88,11 +105,26 @@ struct PawPlayer {
 
     /// Swaps in new beats, keeping its momentum.
     mutating func interrupt(with beats: [Beat], startingAt index: Int = 0, repeats: Bool = false, focus: CGPoint? = nil) {
+        liftOff()
         self.beats = beats
         self.index = index
         self.repeats = repeats
         self.focus = focus
         elapsed = 0
+    }
+
+    /// Leaves a print if the paw is touching down right now. It appears from
+    /// under the paw, so it is always exactly where the paw was.
+    private mutating func liftOff() {
+        guard beats[index].isTap, body.pose.lift < 0.3 else { return }
+        footprint = body.pose
+        footprint?.squash = 1
+        footprint?.lift = 0
+    }
+
+    mutating func collectPrint() -> PawPrint? {
+        defer { footprint = nil }
+        return footprint.map { PawPrint(pose: $0, shoulder: shoulder) }
     }
 
     /// On its last visible beat, with nothing left to do but go.
@@ -140,6 +172,7 @@ struct PawPlayer {
 struct PerformancePlayer {
     let move: Move
     private(set) var paws: [PawPlayer]
+    private(set) var prints: [PawPrint] = []
     private(set) var time = 0.0
     private var remainder = 0.0
 
@@ -165,7 +198,9 @@ struct PerformancePlayer {
         paws = performance.parts.map { PawPlayer($0, temperament: temperament) }
     }
 
-    var isFinished: Bool { paws.allSatisfy(\.isFinished) }
+    /// The cat is gone, though its prints may still be fading.
+    var hasLeft: Bool { paws.allSatisfy(\.isFinished) }
+    var isFinished: Bool { hasLeft && prints.isEmpty }
 
     mutating func advance(_ dt: Double, cursor: CGPoint) {
         let dt = min(max(dt, 0), 0.1)   // don't fast-forward after a stall
@@ -177,8 +212,24 @@ struct PerformancePlayer {
             time += Self.timeStep
             let stay = hasCompany && patience > 0
             if stay, paws.contains(where: \.isAboutToLeave) { patience -= Self.timeStep }
-            for i in paws.indices { paws[i].step(Self.timeStep, cursor: cursor, stay: stay) }
+            // Fresh until the paw moves off it, or it would fade unseen.
+            for i in prints.indices where distance(to: prints[i].spot) > Self.cover { prints[i].age += Self.timeStep }
+            prints.removeAll { $0.age >= PawPrint.lifetime }
+            for i in paws.indices {
+                paws[i].step(Self.timeStep, cursor: cursor, stay: stay)
+                if let print = paws[i].collectPrint() { add(print) }
+            }
         }
+    }
+
+    /// A paw this close to a print hides most of it.
+    private static let cover = 45.0
+
+    /// Prints on top of each other would smear, so a new one replaces any it
+    /// covers. The paw is still over them, and nobody sees them go.
+    private mutating func add(_ print: PawPrint) {
+        prints.removeAll { hypot($0.spot.x - print.spot.x, $0.spot.y - print.spot.y) < Self.cover }
+        prints.append(print)
     }
 
     /// Notices a cursor rubbing the paw, as opposed to resting on it.

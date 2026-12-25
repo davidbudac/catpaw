@@ -120,6 +120,11 @@ enum PreviewRenderer {
     private static func draw(_ player: PerformancePlayer, coat: Coat, style: PawStyle, origin: CGPoint, cursor: CGPoint?,
                              scale: CGFloat, in context: CGContext) {
         let transform = CGAffineTransform(translationX: origin.x, y: origin.y).scaledBy(x: scale, y: scale)
+        for print in player.prints {
+            PawRenderer.draw(PawArtist.print(for: print.pose, shoulder: print.shoulder, coat: coat, style: style,
+                                             transform: transform),
+                             in: context, shadow: false, opacity: print.opacity * PawArtist.printStrength)
+        }
         for paw in player.paws where !paw.isFinished {
             PawRenderer.draw(PawArtist.shapes(for: paw.pose, shoulder: paw.shoulder, coat: coat, style: style,
                                              transform: transform),

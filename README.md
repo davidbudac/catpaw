@@ -43,8 +43,11 @@ open the app a second time to get Settings.
 | **Make Biscuits** | Both paws, kneading |
 | **Big Stretch** | Only when it feels like it |
 
+A tap leaves a paw print that fades after a moment.
+
 Every 4–9 minutes it may also do something small on its own, unless you have
-been away from the computer.
+been away from the computer. When you come back to a Mac that has been asleep for
+five minutes or more, it waves hello.
 
 ### Touching the paw
 
@@ -64,7 +67,7 @@ been away from the computer.
 - **Temperament:** Gentle, Snappy or Bouncy.
 - **Hides behind:** the notch if it can reach you from there, the top edge, or whichever edge
   is nearest.
-- **Paw size, unprompted visits, open at login.**
+- **Paw size, unprompted visits (hellos included), open at login.**
 
 **Nap for an Hour** in the menu gives you some peace. With Reduce Motion turned
 on in System Settings, the cat keeps to small moves by the edge.

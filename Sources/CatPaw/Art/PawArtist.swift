@@ -40,14 +40,7 @@ enum PawArtist {
             for i in 0..<3 { add(crease(between: i, splay: splay, metrics), palette.crease, paw) }
         }
 
-        let bean = CGSize(width: metrics.bean.width, height: metrics.bean.height + 1.5 * splay)
-        for toe in toes {
-            add(ellipse(bean), palette.beans,
-                CGAffineTransform(translationX: 0, y: metrics.beanShift).concatenating(toe).concatenating(paw))
-        }
-        add(metrics.hasHeartPad ? heart : pad, palette.beans,
-            CGAffineTransform(translationX: 0, y: metrics.padShift)
-                .scaledBy(x: metrics.padScale, y: metrics.padScale).concatenating(paw))
+        for (path, local) in beans(splay: splay, metrics) { add(path, palette.beans, local.concatenating(paw)) }
 
         if metrics.hasShine {
             let shine = palette.beans.lightened(by: 0.62)
@@ -63,6 +56,22 @@ enum PawArtist {
         return shapes
     }
 
+    /// How opaque a fresh print is.
+    static let printStrength: CGFloat = 0.6
+
+    /// The mark the paw leaves: only its beans touch the ground.
+    static func print(for pose: Pose, shoulder: Double = 0, coat: Coat, style: PawStyle,
+                      transform: CGAffineTransform) -> [PawShape] {
+        let metrics = style.metrics
+        let paw = Limb(pose: pose, shoulder: shoulder, metrics: metrics).pawTransform(pose)
+        // Darker than the beans, which can be too pale to see on a white window.
+        let tint = coat.palette.beans.darkened(by: 0.25)
+        return beans(splay: CGFloat(min(max(pose.splay, -1.2), 1.3)), metrics).compactMap { path, local in
+            var full = local.concatenating(paw).concatenating(transform)
+            return path.copy(using: &full).map { PawShape(path: $0, tint: tint) }
+        }
+    }
+
     // MARK: Paw parts, with the palm's centre at the origin and toes toward +y
 
     private static func toeAngle(_ i: Int, splay: CGFloat, _ m: PawStyle.Metrics) -> CGFloat {
@@ -74,6 +83,14 @@ enum PawArtist {
         let distance = (i == 1 || i == 2 ? m.innerDistance : m.outerDistance) + 4 * splay
         return CGAffineTransform(translationX: sin(angle) * distance, y: cos(angle) * distance)
             .rotated(by: -angle * 0.72)
+    }
+
+    private static func beans(splay: CGFloat, _ m: PawStyle.Metrics) -> [(CGPath, CGAffineTransform)] {
+        let bean = ellipse(CGSize(width: m.bean.width, height: m.bean.height + 1.5 * splay))
+        return (0..<4).map { i in
+            (bean, CGAffineTransform(translationX: 0, y: m.beanShift).concatenating(toe(i, splay: splay, m)))
+        } + [(m.hasHeartPad ? heart : pad,
+              CGAffineTransform(translationX: 0, y: m.padShift).scaledBy(x: m.padScale, y: m.padScale))]
     }
 
     private static func ellipse(_ size: CGSize) -> CGPath {

@@ -3,8 +3,9 @@ import AppKit
 /// Offline drawing of the same shapes the live layers use.
 enum PawRenderer {
     static func draw(_ shapes: [PawShape], in context: CGContext, shadow: Bool = true, lift: CGFloat = 0,
-                     scale: CGFloat = 1) {
+                     scale: CGFloat = 1, opacity: CGFloat = 1) {
         context.saveGState()
+        context.setAlpha(opacity)
         if shadow {
             // Shadow offsets ignore the current transform: y is up here.
             context.setShadow(offset: CGSize(width: 0, height: -(2 + 7 * lift) * scale), blur: (5 + 9 * lift) * scale * 2,

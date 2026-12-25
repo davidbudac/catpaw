@@ -88,7 +88,7 @@ final class TouchTests: XCTestCase {
         var player = player(.wave)
         while player.time < 1 { player.advance(1.0 / 60, cursor: away) }
         for _ in 0..<3 { player.poke(at: player.paws[0].body.pose.palm) }
-        while !player.isFinished, player.time < 20 {
+        while !player.hasLeft, player.time < 20 {
             player.advance(1.0 / 60, cursor: rub(player))
             player.poke(at: player.paws[0].body.pose.palm)
         }
