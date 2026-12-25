@@ -143,7 +143,7 @@ struct YarnPlayer: Visitor {
     var playtime = 7.0
     private static let encore = 4.0, longestPlaytime = 16.0
     private static let longestHold = 8.0
-    private static let rest = 1.3
+    private static let rest = 1.7
     /// Further out than this it would have to stretch.
     private static let interest = 265.0
     /// Far enough from the edge to be picked up and carried straight home.
@@ -171,14 +171,14 @@ struct YarnPlayer: Visitor {
     private var ball: CGPoint { CGPoint(x: yarn.ball.x, y: yarn.ball.y) }
 
     private func isOnBall(_ point: CGPoint) -> Bool {
-        game != .fetching && yarn.ball.y > 0 && hypot(point.x - ball.x, point.y - ball.y) < Yarn.radius + 12
+        game != .fetching && time < Self.longestPlaytime && yarn.ball.y > 0 && hypot(point.x - ball.x, point.y - ball.y) < Yarn.radius + 12
     }
 
     func catchesClick(at point: CGPoint) -> Bool { isHeld || isOnBall(point) }
 
     /// Takes the ball. It can be thrown, too. At some point the cat wants it back.
     mutating func poke(at point: CGPoint) {
-        guard !hasLeft, time < Self.longestPlaytime, isOnBall(point) else { return }
+        guard !hasLeft, isOnBall(point) else { return }
         held = 0
         hand = SIMD2(point.x, point.y)
     }
@@ -229,7 +229,7 @@ struct YarnPlayer: Visitor {
         case .batting where energy <= 0 && sinceGame > 0.4:
             play(.resting)
             energy = Int.random(in: 2...3, using: &rng)
-            paw.interrupt(with: Choreography.lurk(side), repeats: true)
+            paw.interrupt(with: Choreography.ambush(side), repeats: true)
         case .resting where sinceGame > Self.rest:
             play(.waiting)
         case .batting where !isClose && sinceGame > 0.4:

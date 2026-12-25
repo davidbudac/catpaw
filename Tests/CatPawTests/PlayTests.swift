@@ -102,7 +102,7 @@ final class PlayTests: XCTestCase {
         var lazy = yarn(in: room), breaks = 0, isBack = true
         while !lazy.hasLeft, lazy.time < 60 {
             lazy.advance(1.0 / 60, cursor: away)
-            let isResting = lazy.time > 2 && lazy.paw.body.pose.y < 60 && lazy.yarn.ball.y > 80
+            let isResting = lazy.time > 2 && lazy.paw.body.pose.y < -60 && lazy.yarn.ball.y > 80
             if isResting, isBack { breaks += 1 }
             isBack = !isResting
         }
@@ -113,6 +113,7 @@ final class PlayTests: XCTestCase {
             if !keen.isHeld { keen.poke(at: CGPoint(x: keen.yarn.ball.x, y: keen.yarn.ball.y)) }
             keen.advance(1.0 / 60, cursor: CGPoint(x: 0, y: 180))
             if Int(keen.time * 60).isMultiple(of: 60) { keen.release() }
+            if keen.time > 16, !keen.isHeld { XCTAssertFalse(keen.catchesClick(at: CGPoint(x: keen.yarn.ball.x, y: keen.yarn.ball.y))) }
         }
         XCTAssertGreaterThan(keen.time, lazy.time + 2)
         XCTAssertLessThan(keen.time, 30, "but not all day")

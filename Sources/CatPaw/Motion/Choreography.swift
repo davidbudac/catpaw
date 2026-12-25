@@ -239,6 +239,14 @@ enum Choreography {
         ]
     }
 
+    /// Goes back into hiding, so that the toy won't see it coming.
+    static func ambush(_ s: Double) -> [Beat] {
+        [
+            Beat(hold: 1.1, aim: .hidden, bow: 0.4 * s, splay: -0.3, lift: 0.4, spring: .easy),
+            Beat(hold: 0.7, aim: .edge(x: 0, depth: -8), wrist: 0.1 * s, splay: 0.6, lift: 0.2, spring: .brisk),
+        ]
+    }
+
     /// Winds up, whacks it, watches it go.
     static func bat(_ s: Double, using rng: inout some RandomNumberGenerator) -> [Beat] {
         var beats: [Beat] = []
