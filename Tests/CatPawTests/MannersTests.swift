@@ -29,6 +29,15 @@ final class MannersTests: XCTestCase {
         }
     }
 
+    func testItDoesNotKeepPreyWaiting() {
+        func start(_ cursor: CGPoint) -> Double {
+            var player = hunt()
+            while !player.face.hasLeft, player.time < 20 { player.advance(1.0 / 60, cursor: cursor) }
+            return player.time
+        }
+        XCTAssertEqual(start(CGPoint(x: 40, y: 110)), start(away), accuracy: 0.05)
+    }
+
     func testPettingCallsTheAttackOff() {
         var player = hunt()
         while player.time < 3 {

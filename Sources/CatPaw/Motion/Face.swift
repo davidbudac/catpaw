@@ -126,6 +126,8 @@ struct FacePlayer: Visitor {
         beats = Self.beats(mood, side: side ?? either)
         pose = FacePose(depth: Self.depth(.hidden, edge))
         nextBlink = .random(in: 1.6...3, using: &rng)
+        // Prey that comes closer is no reason to wait.
+        if mood == .stalking { patience = 0 }
     }
 
     var beat: FaceBeat { beats[index] }
