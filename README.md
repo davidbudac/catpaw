@@ -15,11 +15,15 @@ is hiding.
 
 ## Install
 
-Needs macOS 14 and Xcode (or its command line tools).
+Needs an Apple silicon Mac with macOS 14 or later. Open `CatPaw-<version>.dmg`
+from the [latest release](https://github.com/davidbudac/catpaw/releases/latest)
+and drag CatPaw to Applications.
+
+Or build it yourself with Xcode or its command line tools:
 
 ```sh
 ./scripts/make-app.sh
-open build/CatPaw.app        # or drag it to /Applications first
+open build/CatPaw.app
 ```
 
 Look for the paw print in the menu bar. If the icon is hidden behind the notch,
@@ -68,6 +72,16 @@ swift test
 
 `render` is the quickest way to judge a change to the art or the motion: it draws
 each trick as a strip of frames.
+
+### Releasing
+
+```sh
+CATPAW_NOTARY_PROFILE=<profile> ./scripts/release.sh 2.1
+```
+
+builds a signed and notarized `build/release/CatPaw-2.1.dmg` for Apple silicon. It
+needs a Developer ID Application certificate and a login saved with
+`xcrun notarytool store-credentials`.
 
 ### How it fits together
 
