@@ -58,13 +58,6 @@ final class StageView: NSView {
         onClick(window.convertPoint(toScreen: event.locationInWindow))
     }
 
-    struct Drawing {
-        var shapes: [PawShape]
-        /// `nil` lies flat and casts no shadow.
-        var lift: CGFloat?
-        var opacity: CGFloat = 1
-    }
-
     func show(_ drawings: [Drawing], scale: CGFloat) {
         CATransaction.begin()
         CATransaction.setDisableActions(true)
@@ -95,7 +88,7 @@ private final class PawLayer {
     }
 
     /// The higher the paw, the softer and further away its shadow.
-    func update(_ drawing: StageView.Drawing, scale: CGFloat, contentsScale: CGFloat) {
+    func update(_ drawing: Drawing, scale: CGFloat, contentsScale: CGFloat) {
         container.opacity = Float(drawing.opacity)
         container.shadowOpacity = drawing.lift == nil ? 0 : 0.26
         let lift = max(drawing.lift ?? 0, 0)

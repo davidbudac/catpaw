@@ -11,6 +11,17 @@ struct Spring: Equatable {
     static let easy = Spring(response: 0.40, damping: 0.86)
     static let brisk = Spring(response: 0.25, damping: 0.78)
     static let quick = Spring(response: 0.15, damping: 0.74)
+
+    /// Moves eight channels one step toward `target`. Channels with a higher
+    /// `agility` settle faster.
+    func step(_ value: inout SIMD8<Double>, _ velocity: inout SIMD8<Double>, toward target: SIMD8<Double>,
+              agility: SIMD8<Double>, dt: Double) {
+        let omega = agility * (2 * .pi / response)
+        let pull = (target - value) * omega * omega
+        let drag = velocity * omega * (2 * damping)
+        velocity += (pull - drag) * dt
+        value += velocity * dt
+    }
 }
 
 /// A pose with momentum. Because velocity survives a change of target, moves
@@ -25,10 +36,6 @@ struct SpringPose {
     private static let agility = SIMD8<Double>(1, 1, 1.35, 1, 1.5, 1.6, 1.45, 1)
 
     mutating func step(toward target: Pose, spring: Spring, dt: Double) {
-        let omega = Self.agility * (2 * .pi / spring.response)
-        let pull = (target.channels - pose.channels) * omega * omega
-        let drag = velocity * omega * (2 * spring.damping)
-        velocity += (pull - drag) * dt
-        pose.channels += velocity * dt
+        spring.step(&pose.channels, &velocity, toward: target.channels, agility: Self.agility, dt: dt)
     }
 }

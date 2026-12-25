@@ -90,8 +90,8 @@ final class Cat {
         let style = Preferences.pawStyle ?? PawStyle.next(after: lastStyle, using: &rng)
         lastMove = move
         lastStyle = style
-        stage.play(Choreography.perform(move, using: &rng), from: perch, coat: Preferences.coat, style: style,
-                   temperament: Preferences.temperament, scale: Preferences.size)
+        stage.play(PerformancePlayer(Choreography.perform(move, using: &rng), temperament: Preferences.temperament),
+                   from: perch, look: Look(coat: Preferences.coat, style: style), scale: Preferences.size)
     }
 
     // MARK: Things cats do for no reason

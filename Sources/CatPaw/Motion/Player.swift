@@ -179,18 +179,13 @@ struct PerformancePlayer {
     private enum Mood { case playing, basking, upset }
     private var mood = Mood.playing
     private var pokes = 0
-    /// Seconds of stroking so far; fades when the hand stops or leaves.
-    private var warmth = 0.0
-    private var lastCursor: CGPoint?
-    private var sinceCursorMoved = Double.infinity
-    private var sinceStroke = 0.0
+    private var stroking = Stroking()
+    private var happenings: [Happening] = []
     /// How much longer it will put off leaving for a cursor close by.
     private var patience = Self.fullPatience
 
     static let timeStep = 1.0 / 480
     private static let fullPatience = 1.5
-    /// Long enough that a cursor just passing over doesn't count as petting.
-    private static let warmUp = 0.35
     private static let pokeLimit = 3
 
     init(_ performance: Performance, temperament: Temperament) {
@@ -232,24 +227,17 @@ struct PerformancePlayer {
         prints.append(print)
     }
 
-    /// Notices a cursor rubbing the paw, as opposed to resting on it.
     private mutating func feel(_ cursor: CGPoint, _ dt: Double) {
-        // The mouse may report less often than the display refreshes.
-        let moved = lastCursor.map { hypot(cursor.x - $0.x, cursor.y - $0.y) > 0.1 } ?? false
-        lastCursor = cursor
-        sinceCursorMoved = moved ? 0 : sinceCursorMoved + dt
         guard move.enjoysCompany, mood != .upset else { return }
-
-        let isStroking = sinceCursorMoved < 0.1 && distance(to: cursor) < (mood == .basking ? 80 : Self.touch)
-        warmth = max(warmth + (isStroking ? dt : -dt), 0)
-        sinceStroke = isStroking ? 0 : sinceStroke + dt
-        if mood == .playing, warmth >= Self.warmUp {
+        stroking.feel(cursor, isOver: distance(to: cursor) < (mood == .basking ? 80 : Self.touch), dt)
+        if mood == .playing, stroking.isPetting {
             mood = .basking
+            happenings.append(.petted)
             for i in paws.indices {
                 // Two paws take turns.
                 paws[i].interrupt(with: Choreography.bask(paws[i].side), startingAt: i % 2, repeats: true)
             }
-        } else if mood == .basking, sinceStroke > 0.9 {
+        } else if mood == .basking, stroking.pause > 0.9 {
             calmDown()
             for i in paws.indices { paws[i].interrupt(with: Choreography.contented(paws[i].side)) }
         }
@@ -257,7 +245,7 @@ struct PerformancePlayer {
 
     private mutating func calmDown() {
         mood = .playing
-        warmth = 0
+        stroking = Stroking()
         patience = Self.fullPatience
     }
 
@@ -273,6 +261,7 @@ struct PerformancePlayer {
         } else if !isClapping {
             calmDown()
             clapStarted = time
+            happenings.append(.highFive)
             for i in paws.indices { paws[i].interrupt(with: Choreography.highFive(paws[i].side), focus: point) }
         }
     }
@@ -280,6 +269,13 @@ struct PerformancePlayer {
     /// So that a double-click is one high five, not one and a half.
     private var clapStarted = -Double.infinity
     private var isClapping: Bool { time - clapStarted < 0.5 }
+
+    var isPurring: Bool { mood == .basking }
+
+    mutating func collectHappenings() -> [Happening] {
+        defer { happenings = [] }
+        return happenings
+    }
 
     mutating func flinch() {
         mood = .upset

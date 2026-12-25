@@ -8,6 +8,7 @@ enum PreviewRenderer {
     static func render(to folder: URL) throws {
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         try write(coatSheet(), to: folder.appending(path: "coats.png"))
+        try write(faceSheet(), to: folder.appending(path: "faces.png"))
         for move in Move.allCases {
             try write(filmstrip(.init(move: move)), to: folder.appending(path: "move-\(move.rawValue).png"))
         }
@@ -74,6 +75,48 @@ enum PreviewRenderer {
         ]
     }()
 
+    /// Every mood of the face, from every edge; the last column is a narrow notch.
+    private static func faceSheet() -> CGImage {
+        let cell = CGSize(width: 260, height: 220)
+        let edges: [Edge] = [.top, .bottom, .left, .right]
+        // Mood, when to look, and whether it is being petted.
+        let moments: [(FaceMood, Double, Bool)] = [(.curious, 0.7, false), (.curious, 2.6, false), (.curious, 2.6, true),
+                                                   (.happy, 0.8, false), (.happy, 2.4, false), (.grumpy, 1.9, false)]
+        return PawRenderer.image(size: CGSize(width: cell.width * CGFloat(moments.count), height: cell.height * 5), pixelScale: 1) { context in
+            for row in 0..<5 {
+                for (column, (mood, time, isPetted)) in moments.enumerated() {
+                    let edge = edges[row % 4]
+                    let tile = CGRect(x: CGFloat(column) * cell.width, y: CGFloat(row) * cell.height, width: cell.width, height: cell.height)
+                    let origin = switch edge {
+                    case .top: CGPoint(x: tile.midX, y: tile.minY + (row == 4 ? 30 : 0))
+                    case .bottom: CGPoint(x: tile.midX, y: tile.maxY)
+                    case .left: CGPoint(x: tile.minX, y: tile.midY)
+                    case .right: CGPoint(x: tile.maxX, y: tile.midY)
+                    }
+                    var rng = SeededGenerator(seed: 4)
+                    var player = FacePlayer(mood, edge: edge, temperament: .feline, using: &rng)
+                    while player.time < time {
+                        let rub = CGPoint(x: 20 * sin(player.time * 14), y: 40)
+                        player.advance(1.0 / 60, cursor: isPetted ? rub : CGPoint(x: 150, y: 190))
+                    }
+                    context.saveGState()
+                    context.clip(to: tile)
+                    context.setFillColor(CGColor(gray: (row + column).isMultiple(of: 2) ? 0.95 : 0.86, alpha: 1))
+                    context.fill(tile)
+                    if row == 4 {
+                        context.setFillColor(CGColor(gray: 0, alpha: 1))
+                        context.fill(CGRect(x: tile.midX - 81, y: tile.minY, width: 162, height: 30))
+                        context.clip(to: CGRect(x: tile.minX, y: tile.minY + 30, width: tile.width, height: tile.height - 30))
+                    }
+                    let transform = CGAffineTransform(translationX: origin.x, y: origin.y).rotated(by: edge.angle)
+                    let coat = Coat.allCases[(row * moments.count + column) % Coat.allCases.count]
+                    for drawing in player.drawings(Look(coat: coat, style: .jelly), in: transform) { PawRenderer.draw(drawing, in: context) }
+                    context.restoreGState()
+                }
+            }
+        }
+    }
+
     /// Where the pretend cursor is; it wanders during a chase.
     private static func cursor(for move: Move, at time: Double) -> CGPoint {
         guard move == .chase else { return CGPoint(x: 90, y: 230) }
@@ -117,18 +160,11 @@ enum PreviewRenderer {
         }
     }
 
-    private static func draw(_ player: PerformancePlayer, coat: Coat, style: PawStyle, origin: CGPoint, cursor: CGPoint?,
+    private static func draw(_ player: any Visitor, coat: Coat, style: PawStyle, origin: CGPoint, cursor: CGPoint?,
                              scale: CGFloat, in context: CGContext) {
         let transform = CGAffineTransform(translationX: origin.x, y: origin.y).scaledBy(x: scale, y: scale)
-        for print in player.prints {
-            PawRenderer.draw(PawArtist.print(for: print.pose, shoulder: print.shoulder, coat: coat, style: style,
-                                             transform: transform),
-                             in: context, shadow: false, opacity: print.opacity * PawArtist.printStrength)
-        }
-        for paw in player.paws where !paw.isFinished {
-            PawRenderer.draw(PawArtist.shapes(for: paw.pose, shoulder: paw.shoulder, coat: coat, style: style,
-                                             transform: transform),
-                             in: context, lift: paw.pose.lift, scale: scale)
+        for drawing in player.drawings(Look(coat: coat, style: style), in: transform) {
+            PawRenderer.draw(drawing, in: context, scale: scale)
         }
         guard let cursor else { return }
         let arrow = CGMutablePath()

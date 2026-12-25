@@ -1,0 +1,310 @@
+import CoreGraphics
+
+/// Everything that can move on the face, packed like `Pose`.
+struct FacePose: Equatable {
+    var channels: SIMD8<Double>
+
+    init(depth: Double = 0, slide: Double = 0, tilt: Double = 0, gaze: CGPoint = .zero, open: Double = 1,
+         pupil: Double = 1, ears: Double = 0) {
+        channels = SIMD8(depth, slide, tilt, gaze.x, gaze.y, open, pupil, ears)
+    }
+
+    /// How far the centre of the head is into the screen.
+    var depth: Double { get { channels[0] } set { channels[0] = newValue } }
+    /// Offset along the edge.
+    var slide: Double { channels[1] }
+    /// Radians from upright, clockwise.
+    var tilt: Double { channels[2] }
+    /// Where the pupils are, from -1 to 1 each way; +y looks down the screen.
+    var gaze: CGPoint { CGPoint(x: channels[3], y: channels[4]) }
+    /// 0 is shut, 1 is open, more is startled.
+    var open: Double { channels[5] }
+    /// Size of the pupils: 1 is big and friendly.
+    var pupil: Double { channels[6] }
+    /// -1 is flat to the sides, 1 is pricked.
+    var ears: Double { channels[7] }
+}
+
+/// How the face comes out.
+enum FaceMood: String, CaseIterable {
+    /// Just wants to see what you are doing.
+    case curious
+    /// Has eaten something nice.
+    case happy
+    /// Would like to know who did that.
+    case grumpy
+}
+
+struct FaceBeat: Equatable {
+    enum Depth { case hidden, shy, full }
+    enum Gaze: Equatable { case cursor, at(Double, Double) }
+
+    var hold: Double
+    var depth: Depth
+    var gaze = Gaze.cursor
+    var open = 1.0
+    var pupil = 1.0
+    var ears = 0.6
+    var tilt = 0.0
+    /// Shut eyes curve up when content and down when merely blinking.
+    var isContent = false
+    var showsTongue = false
+    var spring = Spring.easy
+}
+
+/// A small heart on its way up.
+struct Heart: Equatable {
+    /// In the upright frame of the head, relative to its centre when released.
+    var start: CGPoint
+    var center: CGPoint
+    var sway: Double
+    var age = 0.0
+
+    static let lifetime = 1.5
+    var opacity: Double { min(age / 0.15, (Self.lifetime - age) / 0.6, 1) }
+    var offset: CGPoint { CGPoint(x: start.x + 7 * sin(age * 4 + sway), y: start.y - 46 * age) }
+}
+
+/// A face that peeks around the edge. The head stays upright whichever edge it
+/// comes from, so from below the ears show first, and from above the chin.
+struct FacePlayer: Visitor {
+    let edge: Edge
+    private(set) var pose: FacePose
+    private(set) var hearts: [Heart] = []
+    private(set) var time = 0.0
+    private(set) var hasLeft = false
+
+    private var velocity = SIMD8<Double>(repeating: 0)
+    private var beats: [FaceBeat]
+    private var index = 0
+    private var elapsed = 0.0
+    private var repeats = false
+    private var remainder = 0.0
+    private let temperament: Temperament
+    private var rng: SeededGenerator
+
+    private enum State { case looking, basking, upset }
+    private var state = State.looking
+    private var stroking = Stroking()
+    private var happenings: [Happening] = []
+    private var boops = 0
+    private var patience = 2.5
+    private var nextBlink: Double
+    private var nextHeart = 0.0
+
+    private static let boopLimit = 3
+    private static let agility = SIMD8<Double>(1, 1, 1, 2.6, 2.6, 4, 2, 1.6)
+
+    init(_ mood: FaceMood, edge: Edge, temperament: Temperament, using rng: inout some RandomNumberGenerator) {
+        self.edge = edge
+        self.temperament = temperament
+        self.rng = SeededGenerator(seed: rng.next())
+        beats = Self.beats(mood, side: Bool.random(using: &rng) ? 1 : -1)
+        pose = FacePose(depth: Self.depth(.hidden, edge))
+        nextBlink = .random(in: 1.6...3, using: &rng)
+    }
+
+    var beat: FaceBeat { beats[index] }
+    var isFinished: Bool { hasLeft && hearts.isEmpty }
+    var isPurring: Bool { state == .basking }
+
+    // MARK: Script
+
+    /// Distances at which nothing, the eyes, or most of the face shows.
+    static func depth(_ depth: FaceBeat.Depth, _ edge: Edge) -> Double {
+        switch (edge, depth) {
+        case (.top, .hidden): -64
+        case (.top, .shy): 26
+        case (.top, .full): 86
+        case (.bottom, .hidden): -146
+        case (.bottom, .shy): 14
+        case (.bottom, .full): 42
+        case (_, .hidden): -112
+        case (_, .shy): 2
+        case (_, .full): 50
+        }
+    }
+
+    private static func beats(_ mood: FaceMood, side s: Double) -> [FaceBeat] {
+        let away = FaceBeat(hold: 0.5, depth: .hidden, ears: 0.2, spring: Spring(response: 0.5, damping: 0.95))
+        switch mood {
+        case .curious:
+            return [
+                FaceBeat(hold: 0.75, depth: .shy, ears: 0.9, spring: .lazy),
+                FaceBeat(hold: 0.5, depth: .shy, gaze: .at(-s, 0.1), ears: 0.7),
+                FaceBeat(hold: 0.5, depth: .shy, gaze: .at(s, 0.1), ears: 0.7),
+                FaceBeat(hold: 1.7, depth: .full, ears: 1, tilt: 0.12 * s),
+                // A slow blink is how a cat says it likes you.
+                FaceBeat(hold: 0.55, depth: .full, open: 0, ears: 0.4, tilt: 0.05 * s, spring: .lazy),
+                FaceBeat(hold: 1.3, depth: .full, ears: 0.8, tilt: -0.12 * s),
+                away,
+            ]
+        case .happy:
+            return [
+                FaceBeat(hold: 0.9, depth: .full, open: 0, ears: 0.8, tilt: 0.1 * s, isContent: true, showsTongue: true),
+                FaceBeat(hold: 0.7, depth: .full, open: 0, ears: 0.8, tilt: -0.1 * s, isContent: true, showsTongue: true),
+                FaceBeat(hold: 1.6, depth: .full, pupil: 1.12, ears: 1, tilt: 0.06 * s, showsTongue: true),
+                FaceBeat(hold: 0.55, depth: .full, open: 0, ears: 0.5, isContent: true, spring: .lazy),
+                away,
+            ]
+        case .grumpy:
+            return [
+                FaceBeat(hold: 1.0, depth: .shy, open: 0.55, pupil: 0.6, ears: -1, spring: .brisk),
+                FaceBeat(hold: 1.2, depth: .full, open: 0.42, pupil: 0.55, ears: -1, tilt: 0.05 * s),
+                FaceBeat(hold: 0.7, depth: .full, open: 0.24, pupil: 0.5, ears: -1, tilt: 0.05 * s),
+                away,
+            ]
+        }
+    }
+
+    private static func bask(_ s: Double) -> [FaceBeat] {
+        let melt = Spring(response: 0.7, damping: 0.95)
+        return [1, -1].map {
+            FaceBeat(hold: 0.7, depth: .full, open: 0, ears: 0.1, tilt: 0.16 * s * $0, isContent: true, spring: melt)
+        }
+    }
+
+    private static func contented(_ s: Double) -> [FaceBeat] {
+        [
+            FaceBeat(hold: 1.5, depth: .full, pupil: 1.15, ears: 0.9, tilt: 0.1 * s),
+            FaceBeat(hold: 0.6, depth: .full, open: 0, ears: 0.4, isContent: true, spring: .lazy),
+            FaceBeat(hold: 0.5, depth: .hidden, ears: 0.3, spring: .lazy),
+        ]
+    }
+
+    /// Goes cross-eyed, scrunches up, looks at you again.
+    private static func booped(_ s: Double) -> [FaceBeat] {
+        [
+            FaceBeat(hold: 0.34, depth: .full, gaze: .at(0, 1), open: 1.15, pupil: 0.8, ears: 0.2, spring: .quick),
+            FaceBeat(hold: 0.3, depth: .full, open: 0, ears: -0.4, tilt: 0.08 * s, isContent: true, spring: .quick),
+            FaceBeat(hold: 1.5, depth: .full, pupil: 1.1, ears: 1, tilt: 0.14 * s),
+            FaceBeat(hold: 0.5, depth: .hidden),
+        ]
+    }
+
+    private static let startled = [
+        FaceBeat(hold: 0.16, depth: .full, open: 1.25, pupil: 0.5, ears: 1, spring: .quick),
+        FaceBeat(hold: 0.4, depth: .hidden, open: 1.2, pupil: 0.5, ears: -0.6, spring: Spring(response: 0.24, damping: 0.9)),
+    ]
+
+    // MARK: Geometry
+
+    /// From the head's upright frame, y down, into the perch's local frame.
+    var headTransform: CGAffineTransform {
+        CGAffineTransform(translationX: pose.slide, y: pose.depth).rotated(by: pose.tilt - edge.angle)
+    }
+
+    private func onHead(_ point: CGPoint) -> CGPoint { point.applying(headTransform.inverted()) }
+
+    private var isVisible: Bool { !hasLeft && pose.depth > Self.depth(.hidden, edge) + 30 }
+
+    private func isOnFace(_ point: CGPoint, margin: Double = 0) -> Bool {
+        let p = onHead(point)
+        return isVisible && hypot(p.x / (76 + margin), p.y / (60 + margin)) < 1
+    }
+
+    func catchesClick(at point: CGPoint) -> Bool { isOnFace(point) }
+
+    // MARK: Being touched
+
+    mutating func poke(at point: CGPoint) {
+        guard state != .upset, isOnFace(point) else { return }
+        let p = onHead(point)
+        guard hypot(p.x, p.y - 22) < 20, boops < Self.boopLimit - 1 else {
+            state = .upset
+            return begin(Self.startled)
+        }
+        // The second half of a double-click isn't another boop.
+        if boops > 0, time - lastBoop < 0.5 { return }
+        boops += 1
+        lastBoop = time
+        happenings.append(.noseBoop)
+        settle()
+        begin(Self.booped(pose.tilt < 0 ? 1 : -1))
+    }
+    private var lastBoop = 0.0
+
+    mutating func collectHappenings() -> [Happening] {
+        defer { happenings = [] }
+        return happenings
+    }
+
+    private mutating func settle() {
+        state = .looking
+        stroking = Stroking()
+        patience = 2.5
+    }
+
+    private mutating func begin(_ beats: [FaceBeat], repeats: Bool = false) {
+        self.beats = beats
+        self.repeats = repeats
+        index = 0
+        elapsed = 0
+    }
+
+    // MARK: Moving
+
+    mutating func advance(_ dt: Double, cursor: CGPoint) {
+        let dt = min(max(dt, 0), 0.1)
+        if state != .upset {
+            stroking.feel(cursor, isOver: isOnFace(cursor, margin: state == .basking ? 24 : 0), dt)
+            if state == .looking, stroking.isPetting {
+                state = .basking
+                happenings.append(.petted)
+                nextHeart = time
+                begin(Self.bask(onHead(cursor).x < 0 ? -1 : 1), repeats: true)
+            } else if state == .basking, stroking.pause > 0.9 {
+                settle()
+                begin(Self.contented(pose.tilt < 0 ? 1 : -1))
+            }
+        }
+        remainder += dt
+        while remainder >= PerformancePlayer.timeStep {
+            remainder -= PerformancePlayer.timeStep
+            step(PerformancePlayer.timeStep, cursor: cursor)
+        }
+    }
+
+    private mutating func step(_ dt: Double, cursor: CGPoint) {
+        time += dt
+        for i in hearts.indices { hearts[i].age += dt }
+        hearts.removeAll { $0.age >= Heart.lifetime }
+        guard !hasLeft else { return }
+
+        elapsed += dt
+        while repeats || index < beats.count - 1, elapsed >= beat.hold * temperament.pace {
+            if !repeats, index == beats.count - 2, state == .looking, patience > 0, isOnFace(cursor, margin: 90) {
+                patience -= dt
+                break
+            }
+            elapsed = max(elapsed - beat.hold * temperament.pace, 0)
+            index = (index + 1) % beats.count
+        }
+
+        let head = onHead(cursor)
+        let far = max(hypot(head.x, head.y), 1)
+        let reach = min(far / 90, 1) / far
+        let gaze = switch beat.gaze {
+        case .cursor: CGPoint(x: head.x * reach, y: head.y * reach)
+        case let .at(x, y): CGPoint(x: x, y: y)
+        }
+        var open = beat.open
+        if open > 0.5, time > nextBlink {
+            if time > nextBlink + 0.13 { nextBlink = time + .random(in: 1.8...4.2, using: &rng) }
+            open = 0
+        }
+        // Leans its cheek into the hand.
+        let slide = state == .basking ? min(max(cursor.x - pose.slide, -60), 60) * 0.2 : 0
+        let target = FacePose(depth: Self.depth(beat.depth, edge), slide: slide, tilt: beat.tilt, gaze: gaze, open: open,
+                              pupil: beat.pupil, ears: beat.ears)
+        temperament.tune(beat.spring).step(&pose.channels, &velocity, toward: target.channels, agility: Self.agility, dt: dt)
+
+        if state == .basking, time >= nextHeart {
+            let side: Double = Bool.random(using: &rng) ? 1 : -1
+            hearts.append(Heart(start: CGPoint(x: side * .random(in: 48...82, using: &rng), y: .random(in: -24...6, using: &rng)),
+                                center: CGPoint(x: pose.slide, y: pose.depth), sway: .random(in: 0...6, using: &rng)))
+            nextHeart = time + .random(in: 0.35...0.6, using: &rng)
+        }
+        if !repeats, index == beats.count - 1, pose.depth < Self.depth(.hidden, edge) + 4 { hasLeft = true }
+    }
+}

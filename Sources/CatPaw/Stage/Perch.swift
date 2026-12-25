@@ -44,6 +44,8 @@ struct Perch: Equatable {
     /// Global, y-up.
     var origin: CGPoint
     var display: CGRect
+    /// How wide the hiding place is, if it is the notch.
+    var width: CGFloat?
 
     /// Picks a hiding place for a reaction at `cursor`.
     static func choose(for cursor: CGPoint, displays: [Display], spot: HidingSpot, scale: CGFloat,
@@ -55,7 +57,7 @@ struct Perch: Equatable {
             // Keep the paw under the notch, not beside it.
             let room = max(notch.width / 2 - 46 * scale, 0)
             let x = min(max(cursor.x, notch.midX - room), notch.midX + room)
-            let perch = Perch(edge: .top, origin: CGPoint(x: x, y: notch.minY), display: frame)
+            let perch = Perch(edge: .top, origin: CGPoint(x: x, y: notch.minY), display: frame, width: notch.width)
             if spot == .top || perch.reaches(cursor, scale: scale) { return perch }
         }
 
@@ -84,7 +86,7 @@ struct Perch: Equatable {
         guard let display = nearest(to: cursor, of: displays) else { return nil }
         let frame = display.frame
         if let notch = display.notch, spot != .anyEdge {
-            return Perch(edge: .top, origin: CGPoint(x: notch.midX, y: notch.minY), display: frame)
+            return Perch(edge: .top, origin: CGPoint(x: notch.midX, y: notch.minY), display: frame, width: notch.width)
         }
         let fraction = CGFloat.random(in: 0.2...0.8, using: &rng)
         func perch(on edge: Edge) -> Perch {
@@ -105,7 +107,8 @@ struct Perch: Equatable {
             ?? displays.min { $0.frame.distance(to: cursor) < $1.frame.distance(to: cursor) }
     }
 
-    init(edge: Edge, origin: CGPoint, display: CGRect) {
+    init(edge: Edge, origin: CGPoint, display: CGRect, width: CGFloat? = nil) {
+        self.width = width
         self.edge = edge
         self.origin = origin
         self.display = display

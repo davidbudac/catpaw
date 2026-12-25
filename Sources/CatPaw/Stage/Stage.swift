@@ -4,10 +4,9 @@ import AppKit
 /// display's own refresh rate. Costs nothing between performances.
 final class Stage: NSObject {
     private struct Show {
-        var player: PerformancePlayer
+        var player: any Visitor
         var perch: Perch
-        var coat: Coat
-        var style: PawStyle
+        var look: Look
         var scale: CGFloat
         var transform: CGAffineTransform
     }
@@ -22,6 +21,8 @@ final class Stage: NSObject {
 
     /// Called when the last paw has left, or the show was cut short.
     var onLeave: () -> Void = {}
+    /// Called when something worth remembering happens.
+    var onHappening: (Happening) -> Void = { _ in }
     /// Called when nothing is left to see, prints included.
     var onFinish: () -> Void = {}
 
@@ -34,14 +35,13 @@ final class Stage: NSObject {
         window.stage.onClick = { [weak self] in self?.poke(at: $0) }
     }
 
-    func play(_ performance: Performance, from perch: Perch, coat: Coat, style: PawStyle,
-              temperament: Temperament, scale: CGFloat) {
+    func play(_ player: any Visitor, from perch: Perch, look: Look, scale: CGFloat) {
         guard !isPlaying else { return }
         strike()
         let frame = perch.stageFrame(scale: scale)
         window.setFrame(frame, display: false)
-        show = Show(player: PerformancePlayer(performance, temperament: temperament), perch: perch, coat: coat, style: style,
-                    scale: scale, transform: perch.transform(into: frame, scale: scale))
+        show = Show(player: player, perch: perch, look: look, scale: scale,
+                    transform: perch.transform(into: frame, scale: scale))
         window.stage.show([], scale: scale)
         window.orderFrontRegardless()
         lastFrame = nil
@@ -78,23 +78,15 @@ final class Stage: NSObject {
         let elapsed = link.timestamp - (lastFrame ?? link.timestamp)
         lastFrame = link.timestamp
         show.player.advance(elapsed, cursor: localUnits(cursor(), in: show))
+        let happenings = show.player.collectHappenings()
         let isLeaving = isPlaying && show.player.hasLeft
         self.show = show
         catchClicks(in: show)
+        happenings.forEach(onHappening)
         if isLeaving { onLeave() }
 
         guard !show.player.isFinished else { return clear() }
-        let prints = show.player.prints.map { print in
-            StageView.Drawing(shapes: PawArtist.print(for: print.pose, shoulder: print.shoulder, coat: show.coat,
-                                                      style: show.style, transform: show.transform),
-                              lift: nil, opacity: print.opacity * PawArtist.printStrength)
-        }
-        window.stage.show(prints + show.player.paws.filter { !$0.isFinished }.map { paw in
-            let pose = paw.pose
-            return .init(shapes: PawArtist.shapes(for: pose, shoulder: paw.shoulder, coat: show.coat, style: show.style,
-                                                  transform: show.transform),
-                         lift: pose.lift)
-        }, scale: show.scale)
+        window.stage.show(show.player.drawings(show.look, in: show.transform), scale: show.scale)
     }
 
     /// Takes the mouse only while it is on a paw that wants the click.

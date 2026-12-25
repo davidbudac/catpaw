@@ -2,6 +2,10 @@ import AppKit
 
 /// Offline drawing of the same shapes the live layers use.
 enum PawRenderer {
+    static func draw(_ drawing: Drawing, in context: CGContext, scale: CGFloat = 1) {
+        draw(drawing.shapes, in: context, shadow: drawing.lift != nil, lift: drawing.lift ?? 0, scale: scale, opacity: drawing.opacity)
+    }
+
     static func draw(_ shapes: [PawShape], in context: CGContext, shadow: Bool = true, lift: CGFloat = 0,
                      scale: CGFloat = 1, opacity: CGFloat = 1) {
         context.saveGState()

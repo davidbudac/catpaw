@@ -1,0 +1,30 @@
+import CoreGraphics
+
+/// Shapes that belong together: they share a shadow and fade as one.
+struct Drawing {
+    var shapes: [PawShape]
+    /// Height above the desktop; `nil` lies flat and casts no shadow.
+    var lift: CGFloat?
+    var opacity: CGFloat = 1
+}
+
+/// How the cat looks on this visit.
+struct Look {
+    var coat: Coat
+    var style: PawStyle
+}
+
+extension PerformancePlayer: Visitor {
+    func drawings(_ look: Look, in transform: CGAffineTransform) -> [Drawing] {
+        prints.map { print in
+            Drawing(shapes: PawArtist.print(for: print.pose, shoulder: print.shoulder, coat: look.coat, style: look.style,
+                                            transform: transform),
+                    lift: nil, opacity: print.opacity * PawArtist.printStrength)
+        } + paws.filter { !$0.isFinished }.map { paw in
+            let pose = paw.pose
+            return Drawing(shapes: PawArtist.shapes(for: pose, shoulder: paw.shoulder, coat: look.coat, style: look.style,
+                                                    transform: transform),
+                           lift: pose.lift)
+        }
+    }
+}

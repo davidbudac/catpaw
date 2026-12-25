@@ -17,6 +17,16 @@ struct Tint: Equatable {
         return tint
     }
 
+    func mixed(with other: Tint, _ amount: CGFloat) -> Tint {
+        var tint = self
+        tint.r += (other.r - r) * amount
+        tint.g += (other.g - g) * amount
+        tint.b += (other.b - b) * amount
+        return tint
+    }
+
+    var isDark: Bool { 0.3 * r + 0.59 * g + 0.11 * b < 0.45 }
+
     func darkened(by amount: CGFloat) -> Tint {
         var tint = self
         tint.r *= 1 - amount
@@ -41,6 +51,7 @@ enum Coat: String, CaseIterable, Identifiable {
         var mitten: Tint?
         /// The short creases between toes.
         var crease: Tint
+        var eyes: Tint
     }
 
     var id: String { rawValue }
@@ -62,21 +73,21 @@ enum Coat: String, CaseIterable, Identifiable {
 
     var palette: Palette {
         func coat(_ fur: UInt32, stripe: UInt32? = nil, beans: UInt32, mitten: UInt32? = nil,
-                  crease: UInt32) -> Palette {
+                  crease: UInt32, eyes: UInt32) -> Palette {
             Palette(fur: Tint(fur), stripe: stripe.map(Tint.init), beans: Tint(beans),
-                    mitten: mitten.map(Tint.init), crease: Tint(crease))
+                    mitten: mitten.map(Tint.init), crease: Tint(crease), eyes: Tint(eyes))
         }
         return switch self {
-        case .socks: coat(0x858585, stripe: 0x636363, beans: 0xFAC7CC, crease: 0x6B6B6B)
-        case .ginger: coat(0xFF994D, stripe: 0xF76E29, beans: 0xFCC9CC, crease: 0xEB7A2E)
-        case .peach: coat(0xFAC49C, stripe: 0xDB8A52, beans: 0xDB8A52, crease: 0xE5A373)
-        case .tan: coat(0xDEA67D, stripe: 0xC97F4B, beans: 0xFAC7C9, crease: 0xC4875B)
-        case .lilac: coat(0xC4B3B5, stripe: 0xA68A8F, beans: 0xFAC2C9, crease: 0xA99396)
-        case .silver: coat(0xC7C7C7, stripe: 0xA3A3A3, beans: 0xFF969E, crease: 0xA9A9A9)
-        case .tuxedo: coat(0x33333A, beans: 0xF7A8B4, mitten: 0xF7F4EF, crease: 0xD3CCC4)
-        case .snow: coat(0xF8F5F0, beans: 0xF7A8B4, crease: 0xD8D1C8)
-        case .siamese: coat(0xEFE0CB, beans: 0xC98F8C, mitten: 0x6B4F43, crease: 0x523A30)
-        case .midnight: coat(0x36363F, beans: 0x6E6470, crease: 0x25252C)
+        case .socks: coat(0x858585, stripe: 0x636363, beans: 0xFAC7CC, crease: 0x6B6B6B, eyes: 0xB9D36A)
+        case .ginger: coat(0xFF994D, stripe: 0xF76E29, beans: 0xFCC9CC, crease: 0xEB7A2E, eyes: 0x7FB069)
+        case .peach: coat(0xFAC49C, stripe: 0xDB8A52, beans: 0xDB8A52, crease: 0xE5A373, eyes: 0x6FB3B8)
+        case .tan: coat(0xDEA67D, stripe: 0xC97F4B, beans: 0xFAC7C9, crease: 0xC4875B, eyes: 0xE3B341)
+        case .lilac: coat(0xC4B3B5, stripe: 0xA68A8F, beans: 0xFAC2C9, crease: 0xA99396, eyes: 0xE0A84E)
+        case .silver: coat(0xC7C7C7, stripe: 0xA3A3A3, beans: 0xFF969E, crease: 0xA9A9A9, eyes: 0x8CC084)
+        case .tuxedo: coat(0x33333A, beans: 0xF7A8B4, mitten: 0xF7F4EF, crease: 0xD3CCC4, eyes: 0xF2C94C)
+        case .snow: coat(0xF8F5F0, beans: 0xF7A8B4, crease: 0xD8D1C8, eyes: 0x6CB4E4)
+        case .siamese: coat(0xEFE0CB, beans: 0xC98F8C, mitten: 0x6B4F43, crease: 0x523A30, eyes: 0x5AA9E6)
+        case .midnight: coat(0x36363F, beans: 0x6E6470, crease: 0x25252C, eyes: 0xF4C542)
         }
     }
 }
