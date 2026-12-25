@@ -27,7 +27,9 @@ final class VisitorTests: XCTestCase {
     func testEveryActStartsAndEndsOutOfSight() {
         let acts = Act.tricks + FaceMood.allCases.map(Act.face) + [.treat, .laser]
         for act in acts {
-            for edge in Edge.allCases {
+            // Only the face and the fish know which way is up.
+            let isUpright = if case .face = act { true } else { act == .treat }
+            for edge in isUpright ? Edge.allCases : [.top] {
                 for temperament in Temperament.allCases {
                     var rng = SeededGenerator(seed: 2)
                     var visitor = act.visitor(from: edge, temperament: temperament, using: &rng)
@@ -117,6 +119,7 @@ final class VisitorTests: XCTestCase {
         wait(0.8)
         XCTAssertEqual(player.collectHappenings(), [.noseBoop])
         player.poke(at: on(player, 0, 22))
+        player.poke(at: on(player, 0, 22))
         wait(0.8)
         XCTAssertFalse(player.hasLeft)
         player.poke(at: on(player, 0, 22))
@@ -142,6 +145,22 @@ final class VisitorTests: XCTestCase {
         player.release()
         while !player.hasLeft, player.time < 10 { player.advance(1.0 / 60, cursor: hand) }
         XCTAssertLessThan(player.time, 3.8)
+    }
+
+    func testAPulledTailComesStraightOutOfTheNotch() {
+        for x in [-900.0, 900] {
+            var player = tail()
+            while player.time < 2 { player.advance(1.0 / 60, cursor: away) }
+            player.poke(at: player.spine[20].point)
+            while player.time < 3.5 {
+                player.advance(1.0 / 60, cursor: CGPoint(x: x, y: 0))
+                for shape in player.drawings(Look(coat: .ginger, style: .jelly), in: .identity).flatMap(\.shapes) {
+                    let slice = shape.path.intersection(CGPath(rect: CGRect(x: -300, y: 0, width: 600, height: 1), transform: nil))
+                    guard !slice.isEmpty else { continue }
+                    XCTAssertLessThanOrEqual(max(-slice.boundingBoxOfPath.minX, slice.boundingBoxOfPath.maxX), TailPlayer.halfWidth)
+                }
+            }
+        }
     }
 
     func testATailCannotBeHeldForever() {

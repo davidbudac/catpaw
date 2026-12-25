@@ -54,8 +54,10 @@ enum PreviewRenderer {
         var hand: ((Double) -> CGPoint)?
         var clicks: [Double] = []
         var release: Double?
+        var costume: Costume?
 
-        init(_ act: Act, hand: ((Double) -> CGPoint)? = nil, clicks: [Double] = [], release: Double? = nil) {
+        init(_ act: Act, hand: ((Double) -> CGPoint)? = nil, clicks: [Double] = [], release: Double? = nil, costume: Costume? = nil) {
+            self.costume = costume
             self.act = act
             self.hand = hand
             self.clicks = clicks
@@ -96,6 +98,7 @@ enum PreviewRenderer {
                                 clicks: [1.8], release: 2.9)),
             ("treat", Scene(.treat)),
             ("laser", Scene(.laser)),
+            ("santa", Scene(.move(.chase), costume: .santa)),
             ("nose-boop", Scene(.face(.curious), hand: { _ in CGPoint(x: 6, y: 108) }, clicks: [2.6])),
         ]
     }()
@@ -135,7 +138,9 @@ enum PreviewRenderer {
                     }
                     let transform = CGAffineTransform(translationX: origin.x, y: origin.y).rotated(by: edge.angle)
                     let coat = Coat.allCases[(row * moments.count + column) % Coat.allCases.count]
-                    for drawing in player.drawings(Look(coat: coat, style: .jelly), in: transform) { PawRenderer.draw(drawing, in: context) }
+                    for drawing in player.drawings(Look(coat: coat, style: .jelly, costume: row == 4 ? .santa : nil), in: transform) {
+                        PawRenderer.draw(drawing, in: context)
+                    }
                     context.restoreGState()
                 }
             }
@@ -206,7 +211,7 @@ enum PreviewRenderer {
                 context.clip(to: tile)
                 context.setFillColor(CGColor(gray: frame.isMultiple(of: 2) ? 0.95 : 0.9, alpha: 1))
                 context.fill(tile)
-                draw(player, coat: .ginger, style: .chubby, origin: CGPoint(x: tile.midX, y: tile.minY),
+                draw(player, coat: .ginger, style: .chubby, costume: scene.costume, origin: CGPoint(x: tile.midX, y: tile.minY),
                      cursor: scene.showsCursor ? scene.cursor(at: player.time) : nil,
                      scale: 1, in: context)
                 context.restoreGState()
@@ -214,10 +219,10 @@ enum PreviewRenderer {
         }
     }
 
-    private static func draw(_ player: any Visitor, coat: Coat, style: PawStyle, origin: CGPoint, cursor: CGPoint?,
+    private static func draw(_ player: any Visitor, coat: Coat, style: PawStyle, costume: Costume? = nil, origin: CGPoint, cursor: CGPoint?,
                              scale: CGFloat, in context: CGContext) {
         let transform = CGAffineTransform(translationX: origin.x, y: origin.y).scaledBy(x: scale, y: scale)
-        for drawing in player.drawings(Look(coat: coat, style: style), in: transform) {
+        for drawing in player.drawings(Look(coat: coat, style: style, costume: costume), in: transform) {
             PawRenderer.draw(drawing, in: context, scale: scale)
         }
         guard let cursor else { return }

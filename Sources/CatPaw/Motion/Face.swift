@@ -209,13 +209,13 @@ struct FacePlayer: Visitor {
 
     mutating func poke(at point: CGPoint) {
         guard state != .upset, isOnFace(point) else { return }
+        // The second half of a double-click isn't another boop.
+        if boops > 0, time - lastBoop < 0.5 { return }
         let p = onHead(point)
         guard hypot(p.x, p.y - 22) < 20, boops < Self.boopLimit - 1 else {
             state = .upset
             return begin(Self.startled)
         }
-        // The second half of a double-click isn't another boop.
-        if boops > 0, time - lastBoop < 0.5 { return }
         boops += 1
         lastBoop = time
         happenings.append(.noseBoop)

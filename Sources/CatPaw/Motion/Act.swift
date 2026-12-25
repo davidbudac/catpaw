@@ -36,7 +36,11 @@ enum Act: Hashable {
 
     /// Half the width of a hiding place that hides all of it.
     var halfWidth: CGFloat? {
-        if case .face = self { FaceArtist.halfWidth + 6 } else { nil }
+        switch self {
+        case .face: FaceArtist.halfWidth + 6
+        case .tail: TailPlayer.halfWidth
+        default: nil
+        }
     }
 
     /// What usually comes of it.

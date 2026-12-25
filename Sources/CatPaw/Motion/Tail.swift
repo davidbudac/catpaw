@@ -30,6 +30,8 @@ struct TailPlayer: Visitor {
 
     private static let rootDepth = 36.0
     private static let longestPull = 230.0
+    /// Room it needs where it comes out, when pulled as far aside as it goes.
+    static let halfWidth: CGFloat = 76
 
     init(temperament: Temperament, using rng: inout some RandomNumberGenerator) {
         self.temperament = temperament
@@ -117,7 +119,7 @@ struct TailPlayer: Visitor {
         var spring = beats[index].spring
         if held != nil {
             let dy = max(cursor.y + Self.rootDepth, 1)
-            target = SIMD8(min(max(hypot(cursor.x, dy), 70), Self.longestPull), min(max(atan2(cursor.x, dy), -1), 1), 0, 0, 0, 0, 0, 0)
+            target = SIMD8(min(max(hypot(cursor.x, dy), 70), Self.longestPull), min(max(atan2(cursor.x, dy), -0.8), 0.8), 0, 0, 0, 0, 0, 0)
             spring = Spring(response: 0.14, damping: 0.8)
         } else {
             let beat = beats[index]
