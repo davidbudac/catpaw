@@ -115,7 +115,7 @@ struct Yarn {
 }
 
 /// A ball of yarn to throw around. The cat bats at it, reels it in when it
-/// has rolled too far, and takes it home in the end.
+/// has rolled too far, and soon takes it home.
 struct YarnPlayer: Visitor {
     private(set) var yarn: Yarn
     private(set) var paw: PawPlayer
@@ -125,23 +125,27 @@ struct YarnPlayer: Visitor {
     /// Of the four colours it comes in.
     let color: Int
 
-    private enum Game { case waiting, batting, reeling, fetching }
+    private enum Game { case waiting, batting, resting, reeling, fetching }
     private var game = Game.waiting
     private var sinceGame = 0.0
     private var held: Double?
     private var hand = SIMD2<Double>(repeating: 0)
     private var isAboutToHit = false
+    /// Hits left before it sits back for a moment. Cats play in bursts.
+    private var energy = 3
     private var grip: SIMD2<Double>?
     private var remainder = 0.0
     private var happenings: [Happening] = []
     private let side: Double
     private var rng: SeededGenerator
 
-    /// When the cat has had enough.
-    var playtime = 24.0
-    private static let longestHold = 12.0
-    /// Paws reach further than this, but a cat wouldn't get up for it.
-    private static let interest = 440.0
+    /// When the cat has had enough. Throwing the ball gets it going again, up to a point.
+    var playtime = 7.0
+    private static let encore = 4.0, longestPlaytime = 16.0
+    private static let longestHold = 8.0
+    private static let rest = 1.3
+    /// Further out than this it would have to stretch.
+    private static let interest = 265.0
     /// Far enough from the edge to be picked up and carried straight home.
     private static let clear = 110.0
 
@@ -151,7 +155,7 @@ struct YarnPlayer: Visitor {
         color = .random(in: 0..<4, using: &rng)
         // Toward you, but well clear of the edge.
         let away = SIMD2(Double(cursor.x), max(Double(cursor.y), 1))
-        var target = simd_normalize(away) * min(max(simd_length(away), 170), 340)
+        var target = simd_normalize(away) * min(max(simd_length(away), 150), 230)
         target.y = max(target.y, Self.clear)
         yarn = Yarn(room: room, rollingTo: target)
         paw = PawPlayer(.init(beats: [Beat(hold: 1, aim: .hidden)]), temperament: temperament)
@@ -172,9 +176,9 @@ struct YarnPlayer: Visitor {
 
     func catchesClick(at point: CGPoint) -> Bool { isHeld || isOnBall(point) }
 
-    /// Takes the ball. It can be thrown, too.
+    /// Takes the ball. It can be thrown, too. At some point the cat wants it back.
     mutating func poke(at point: CGPoint) {
-        guard !hasLeft, isOnBall(point) else { return }
+        guard !hasLeft, time < Self.longestPlaytime, isOnBall(point) else { return }
         held = 0
         hand = SIMD2(point.x, point.y)
     }
@@ -182,6 +186,7 @@ struct YarnPlayer: Visitor {
     mutating func release() {
         guard isHeld else { return }
         held = nil
+        playtime = max(playtime, min(time + Self.encore, Self.longestPlaytime))
         let speed = simd_length(yarn.velocity)
         if speed > 2600 { yarn.velocity *= 2600 / speed }
     }
@@ -215,12 +220,18 @@ struct YarnPlayer: Visitor {
         let distance = hypot(ball.x, ball.y)
         let isClose = distance < Self.interest && yarn.ball.y >= Yarn.radius && Reach.covers(ball)
         switch game {
-        case _ where time > playtime && isClose && !isHeld && (yarn.ball.y >= Self.clear * 0.8 || time > playtime + 20):
+        case _ where time > playtime && isClose && !isHeld && (yarn.ball.y >= Self.clear * 0.8 || time > playtime + 4):
             play(.fetching)
             paw.interrupt(with: Choreography.fetch(side))
-        case .waiting where isClose && time > 0.5, .reeling where isClose && (distance < 330 || isHeld):
+        case .waiting where isClose && time > 0.5, .reeling where isClose && (distance < 210 || isHeld):
             play(.batting)
             paw.interrupt(with: Choreography.bat(side, using: &rng), repeats: true)
+        case .batting where energy <= 0 && sinceGame > 0.4:
+            play(.resting)
+            energy = Int.random(in: 2...3, using: &rng)
+            paw.interrupt(with: Choreography.lurk(side), repeats: true)
+        case .resting where sinceGame > Self.rest:
+            play(.waiting)
         case .batting where !isClose && sinceGame > 0.4:
             play(.waiting)
             paw.interrupt(with: Choreography.lurk(side), repeats: true)
@@ -251,16 +262,17 @@ struct YarnPlayer: Visitor {
               hypot(paw.toes.x - ball.x, paw.toes.y - ball.y) < Yarn.radius + 20 else { return }
         isAboutToHit = false
         hits += 1
+        energy -= 1
         if hits == 1 { happenings.append(.yarn) }
         // Now and then it doesn't know its own strength.
         let isWild = Double.random(in: 0..<1, using: &rng) < 0.18
         var target = yarn.ball
         for _ in 0..<12 {
             let angle = Double.random(in: -1.05...1.05, using: &rng)
-            let distance = Double.random(in: isWild ? 560...800 : 130...400, using: &rng)
+            let distance = Double.random(in: isWild ? 340...460 : 120...245, using: &rng)
             target = SIMD2(sin(angle), cos(angle)) * distance
             target.y = max(target.y, Self.clear)
-            if simd_distance(target, yarn.ball) > 130 { break }
+            if simd_distance(target, yarn.ball) > 100 { break }
         }
         yarn.roll(to: target)
     }

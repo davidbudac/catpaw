@@ -77,7 +77,7 @@ struct LaserPlayer: Visitor {
 
     init(temperament: Temperament, using rng: inout some RandomNumberGenerator) {
         let side: Double = Bool.random(using: &rng) ? 1 : -1
-        let beats = Choreography.pounce(side, times: 20, using: &rng)
+        let beats = Choreography.pounce(side, times: 8, using: &rng)
         paw = PerformancePlayer(Performance(move: .chase, parts: [.init(beats: beats)]), temperament: temperament)
     }
 

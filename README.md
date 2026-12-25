@@ -10,7 +10,7 @@ The paw itself changes from visit to visit: chubby, jelly-beaned, mochi-round or
 fluffy. Or pick your favorite and it stays that way.
 
 It comes from behind the notch if your screen has one, and otherwise from the
-nearest edge. If you are too far away to reach, it just waves. It follows the cursor while it plays, and it notices when you
+nearest edge. Its legs are only so long: if you are too far away to reach, it just waves. It follows the cursor while it plays, and it notices when you
 [touch it](#touching-the-cat). No permissions needed, no Dock icon, and no CPU use while the cat
 is hiding.
 
@@ -57,17 +57,18 @@ five minutes or more, it waves hello.
 
 All three are in the menu.
 
-- **Give a Treat** drops a fish at your cursor. It won't be there for long.
+- **Give a Treat** drops a fish at your cursor, or as close as the paw can get. It won't be there for long.
 - **Ball of Yarn** rolls out on its thread. Grab it and throw it. If it goes too far,
-  the cat reels it back in, and after half a minute it takes it home.
-- **Laser Pointer** turns the cursor into a red dot for a while. Click to switch
+  the cat reels it back in. It plays in short bursts and soon takes the ball home; throwing
+  it buys you a few more seconds.
+- **Laser Pointer** turns the cursor into a red dot for a few seconds. Click to switch
   it off.
 
 ### Gifts
 
 Every few hours a paw pushes something out from behind the edge: a button, a feather,
-somebody's key. **Click it to keep it.** If you don't, the paw waits a while and takes it
-back. There are eight to find, and they come sooner the more you pet, feed and play with
+somebody's key. **Click it to keep it.** The paw leaves it there for a few seconds, then comes
+back for it. There are eight to find, and they come sooner the more you pet, feed and play with
 the cat. Your collection is in the Diary. With Reduce Motion on, they only come after
 you have been petting.
 

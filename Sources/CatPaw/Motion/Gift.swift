@@ -18,8 +18,8 @@ enum Gift: String, CaseIterable {
     }
 }
 
-/// Pushes something out from behind the edge and waits, toes showing. Click it
-/// to keep it; otherwise the paw takes it back.
+/// Pushes something out from behind the edge and leaves it there. Click it to
+/// keep it; otherwise the paw comes back for it.
 struct GiftPlayer: Visitor {
     let edge: Edge
     let gift: Gift

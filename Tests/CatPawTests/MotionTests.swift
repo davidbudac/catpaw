@@ -31,7 +31,7 @@ final class MotionTests: XCTestCase {
     }
 
     func testBoopLandsToesOnTheCursor() {
-        let cursor = CGPoint(x: -110, y: 300)
+        let cursor = CGPoint(x: -90, y: 210)
         var player = player(.boop)
         var closest = Double.infinity
         while !player.isFinished {
@@ -63,7 +63,7 @@ final class MotionTests: XCTestCase {
     }
 
     func testLandsOnEverythingItClaimsToReachAndGivesUpBeyond() {
-        let near = CGPoint(x: 80, y: 590), far = CGPoint(x: 80, y: 760)
+        let near = CGPoint(x: 80, y: 225), far = CGPoint(x: 80, y: 340)
         XCTAssertTrue(Reach.covers(near))
         XCTAssertFalse(Reach.covers(far))
         XCTAssertTrue(Move.outOfReach.allSatisfy { !$0.isAtCursor })

@@ -32,10 +32,25 @@ final class PlayTests: XCTestCase {
     func testAnIgnoredGiftGoesHome() {
         var player = gift()
         while !player.isFinished, player.time < 40 { player.advance(1.0 / 60, cursor: away) }
-        XCTAssertTrue((10...22).contains(player.time), "took \(player.time)")
+        XCTAssertTrue((8...11).contains(player.time), "took \(player.time)")
         XCTAssertLessThan(player.spot.y, -20)
         XCTAssertNil(player.kept)
         XCTAssertEqual(player.collectHappenings(), [])
+    }
+
+    func testAGiftIsLeftAloneWhileYouThinkAboutIt() {
+        for temperament in Temperament.allCases {
+            var rng = SeededGenerator(seed: 1)
+            var player = GiftPlayer(.key, edge: .top, temperament: temperament, using: &rng)
+            var alone = 0.0, offered = 0.0
+            while !player.isFinished, player.time < 40 {
+                player.advance(1.0 / 60, cursor: away)
+                if player.catchesClick(at: player.spot) { offered += 1.0 / 60 }
+                if player.paw.body.pose.y < -60, player.spot.y > 100 { alone += 1.0 / 60 }
+            }
+            XCTAssertGreaterThan(alone, 2, "\(temperament): the paw should not hang around")
+            XCTAssertGreaterThan(offered, 5, "\(temperament): long enough to get there with the mouse")
+        }
     }
 
     // MARK: Yarn
@@ -53,7 +68,7 @@ final class PlayTests: XCTestCase {
             }
             XCTAssertTrue(player.hasLeft, "seed \(seed) never ended")
             XCTAssertLessThan(player.yarn.ball.y, -Yarn.radius + 8, "seed \(seed) left the ball behind")
-            XCTAssertGreaterThan(player.hits, 3)
+            XCTAssertGreaterThan(player.hits, 1)
             XCTAssertEqual(happenings, [.yarn])
         }
     }
@@ -76,11 +91,31 @@ final class PlayTests: XCTestCase {
         while player.time < 1.17 { player.advance(1.0 / 60, cursor: away) }
         XCTAssertGreaterThan(ball().x, thrown.x + 40, "it should keep going")
         var nearest = Double.infinity
-        while player.time < 12 {
+        while !player.hasLeft, player.time < 12 {
             player.advance(1.0 / 60, cursor: away)
             nearest = min(nearest, hypot(ball().x, ball().y))
         }
-        XCTAssertLessThan(nearest, 440, "the cat should have pulled it back")
+        XCTAssertLessThan(nearest, 265, "the cat should have pulled it back")
+    }
+
+    func testItTakesBreaksAndStaysLongerWhenYouPlayAlong() {
+        var lazy = yarn(in: room), breaks = 0, isBack = true
+        while !lazy.hasLeft, lazy.time < 60 {
+            lazy.advance(1.0 / 60, cursor: away)
+            let isResting = lazy.time > 2 && lazy.paw.body.pose.y < 60 && lazy.yarn.ball.y > 80
+            if isResting, isBack { breaks += 1 }
+            isBack = !isResting
+        }
+        XCTAssertGreaterThan(breaks, 0)
+
+        var keen = yarn(in: room)
+        while !keen.hasLeft, keen.time < 60 {
+            if !keen.isHeld { keen.poke(at: CGPoint(x: keen.yarn.ball.x, y: keen.yarn.ball.y)) }
+            keen.advance(1.0 / 60, cursor: CGPoint(x: 0, y: 180))
+            if Int(keen.time * 60).isMultiple(of: 60) { keen.release() }
+        }
+        XCTAssertGreaterThan(keen.time, lazy.time + 2)
+        XCTAssertLessThan(keen.time, 30, "but not all day")
     }
 
     func testTheBallCannotBeHeldForever() {
@@ -90,7 +125,7 @@ final class PlayTests: XCTestCase {
         player.poke(at: ball)
         // Out of the paw's reach, and out of the room besides.
         while !player.hasLeft, player.time < 90 { player.advance(1.0 / 60, cursor: CGPoint(x: 5000, y: 5000)) }
-        XCTAssertLessThan(player.time, 60)
+        XCTAssertLessThan(player.time, 25)
     }
 
     func testRoomsHaveTheRightShape() {
@@ -118,7 +153,7 @@ final class YarnTests: XCTestCase {
         for cursor in cursors {
             var player = yarn(in: room, toward: cursor)
             while !player.hasLeft, player.time < 90 { player.advance(1.0 / 60, cursor: cursor) }
-            XCTAssertLessThan(player.time, 50, "rolled out toward \(cursor)")
+            XCTAssertLessThan(player.time, 16, "rolled out toward \(cursor)")
         }
         // Dropped right by the edge, over and over.
         var player = yarn(in: room)
@@ -128,7 +163,7 @@ final class YarnTests: XCTestCase {
             if hypot(ball.x - spot.x, ball.y - Yarn.radius) < 8 { player.release() }
             player.advance(1.0 / 60, cursor: spot)
         }
-        XCTAssertLessThan(player.time, 60, "dropped by the edge")
+        XCTAssertLessThan(player.time, 30, "dropped by the edge")
     }
 
     /// Where they cross the bottom of the notch, ball and thread may be no wider than what hides them.

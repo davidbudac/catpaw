@@ -2,7 +2,8 @@ import Foundation
 
 /// How far a paw can go, in paw units.
 enum Reach {
-    static let maximum = 600.0
+    /// Any longer and it stops looking like a cat's.
+    static let maximum = 250.0
     static let maximumAngle = 1.1
     /// The arm pivots this far behind the edge.
     static let shoulderDepth = 34.0

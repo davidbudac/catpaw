@@ -199,20 +199,18 @@ enum Choreography {
 
     // MARK: Gifts
 
-    /// Pushes something out, waits with its toes showing, then takes it back.
+    /// Pushes something out and leaves it there. Comes back for a look, then
+    /// takes it home again.
     static func offer(_ s: Double) -> [Beat] {
-        var beats = [
+        [
             Beat(hold: 1.0, aim: .edge(x: 0, depth: 112), wrist: 0.06 * s, bow: 0.5 * s, splay: -0.6, lift: 0.05,
                  spring: Spring(response: 0.8, damping: 0.95)),
             Beat(hold: 0.3, aim: .edge(x: 0, depth: 128), bow: 0.3 * s, splay: 0.5, lift: 0.05, spring: .brisk),
-            Beat(hold: 0.4, aim: .edge(x: 0, depth: 62), bow: 0.5 * s, splay: 0.2, lift: 0.5),
-        ]
-        for i in 0..<8 {
-            let k: Double = i.isMultiple(of: 2) ? 1 : -1
-            beats.append(Beat(hold: i % 3 == 2 ? 0.7 : 1.4, aim: .edge(x: 0, depth: -6 + 4 * k), wrist: 0.08 * k, splay: 0.5 * k,
-                              lift: 0.1, spring: .easy))
-        }
-        return beats + [
+            Beat(hold: 2.6, aim: .hidden, bow: 0.5 * s, splay: 0.2, lift: 0.4),
+            // Still there?
+            Beat(hold: 0.5, aim: .edge(x: 0, depth: -8), wrist: 0.08 * s, splay: 0.6, lift: 0.1, spring: .easy),
+            Beat(hold: 0.5, aim: .edge(x: 0, depth: -4), wrist: -0.08 * s, splay: -0.4, lift: 0.1, spring: .easy),
+            Beat(hold: 2.2, aim: .hidden, splay: -0.2, lift: 0.1),
             Beat(hold: 0.6, aim: .cursor(closeness: 0.95, short: 20), wrist: -0.16 * s, bow: 0.6 * s, splay: 0.6, lift: 0.9),
             Beat(hold: 0.3, aim: .cursor(closeness: 1, short: 6), bow: 0.4 * s, splay: -0.5, squash: 0.92, spring: .brisk),
             Beat(hold: 0.4, aim: .edge(x: 0, depth: 60), bow: 0.6 * s, splay: -0.8, lift: 0.05),
@@ -220,7 +218,7 @@ enum Choreography {
         ]
     }
     /// The beats on which `offer` lets go, and on which it changes its mind.
-    static let offerLetGo = 2, offerTakeBack = 13
+    static let offerLetGo = 2, offerTakeBack = 8
 
     /// You took it! Makes happy little fists and goes.
     static func pleased(_ s: Double) -> [Beat] {

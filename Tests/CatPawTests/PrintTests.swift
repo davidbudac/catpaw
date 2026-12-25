@@ -8,7 +8,7 @@ final class PrintTests: XCTestCase {
     }
 
     func testOnlyTapsLeavePrintsAndTheyLieOnTheCursor() {
-        let cursor = CGPoint(x: 60, y: 250)
+        let cursor = CGPoint(x: 60, y: 220)
         for move in Move.allCases {
             for temperament in Temperament.allCases {
                 var player = player(move, temperament)

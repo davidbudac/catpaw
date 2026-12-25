@@ -52,6 +52,7 @@ struct Perch: Equatable {
                        using rng: inout some RandomNumberGenerator) -> Perch? {
         guard let display = nearest(to: cursor, of: displays) else { return nil }
         let frame = display.frame
+        var home: Perch?
 
         if let notch = display.notch, spot != .anyEdge {
             // Keep the paw under the notch, not beside it.
@@ -59,6 +60,7 @@ struct Perch: Equatable {
             let x = min(max(cursor.x, notch.midX - room), notch.midX + room)
             let perch = Perch(edge: .top, origin: CGPoint(x: x, y: notch.minY), display: frame, notch: notch)
             if spot == .top || perch.reaches(cursor, scale: scale) { return perch }
+            home = perch
         }
 
         let edge: Edge
@@ -75,8 +77,10 @@ struct Perch: Equatable {
         }
 
         // Come in at an angle rather than straight at the cursor.
-        let lean = CGFloat.random(in: 50...150, using: &rng) * (Bool.random(using: &rng) ? 1 : -1) * scale
-        return Perch(on: edge, of: frame, along: (edge.isHorizontal ? cursor.x : cursor.y) + lean, scale: scale)
+        let lean = CGFloat.random(in: 30...90, using: &rng) * (Bool.random(using: &rng) ? 1 : -1) * scale
+        let perch = Perch(on: edge, of: frame, along: (edge.isHorizontal ? cursor.x : cursor.y) + lean, scale: scale)
+        // Too far from everywhere: then it may as well stay at home.
+        return perch.reaches(cursor, scale: scale) ? perch : home ?? perch
     }
 
     /// Picks a hiding place for something the cat does on its own: the same

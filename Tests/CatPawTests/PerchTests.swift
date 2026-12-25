@@ -29,7 +29,7 @@ final class PerchTests: XCTestCase {
             XCTAssert((663 + 46...849 - 46).contains(perch.origin.x))
         }
         // A paw wider than the notch comes from its centre.
-        XCTAssertEqual(choose(.zero, [notched], scale: 3).origin.x, 756)
+        XCTAssertEqual(choose(CGPoint(x: 700, y: 500), [notched], scale: 3).origin.x, 756)
         XCTAssertEqual(choose(CGPoint(x: 5, y: 400), [notched], .anyEdge).edge, .left)
     }
 
@@ -41,17 +41,20 @@ final class PerchTests: XCTestCase {
         XCTAssertEqual(choose(corner, [notched], .top).origin.y, 950, "top only means top only")
     }
 
-    func testReachesAnywhereOnALaptopAndAlmostAnywhereOnABigDisplay() {
-        for (display, expected) in [(notched, 1.0), (plain, 0.85)] {
-            var hits = 0.0, total = 0.0
-            for x in stride(from: CGFloat(20), to: display.frame.width, by: 90) {
-                for y in stride(from: CGFloat(20), to: display.frame.height, by: 90) {
-                    total += 1
-                    if choose(CGPoint(x: x, y: y), [display], scale: 1.15).reaches(CGPoint(x: x, y: y), scale: 1.15) { hits += 1 }
+    func testReachesEverythingNearAnEdgeAndStaysHomeOtherwise() {
+        for display in [notched, plain] {
+            let frame = display.frame
+            for x in stride(from: CGFloat(20), to: frame.width, by: 90) {
+                for y in stride(from: CGFloat(20), to: frame.height, by: 90) {
+                    let cursor = CGPoint(x: x, y: y), perch = choose(cursor, [display], scale: 1.15)
+                    let nearest = min(x, y, frame.width - x, frame.height - y)
+                    if nearest < 250 { XCTAssertTrue(perch.reaches(cursor, scale: 1.15), "\(cursor)") }
+                    // From the middle of a laptop's screen, only the notch will do.
+                    if display.notch != nil, !perch.reaches(cursor, scale: 1.15) { XCTAssertNotNil(perch.notch, "\(cursor)") }
                 }
             }
-            XCTAssertGreaterThanOrEqual(hits / total, expected)
         }
+        XCTAssertFalse(choose(CGPoint(x: 1900, y: 800), [plain]).reaches(CGPoint(x: 1900, y: 800), scale: 1.15))
     }
 
     private func idle(_ cursor: CGPoint, _ displays: [Display], _ spot: HidingSpot, seed: UInt64 = 1) -> Perch {
