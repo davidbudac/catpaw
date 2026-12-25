@@ -134,6 +134,16 @@ enum FaceArtist {
         return path.copy(using: &full).map { PawShape(path: $0, tint: Tint(0xF2667F)) }
     }
 
+    /// A tongue at work on something beside the mouth.
+    static func tongue(toward side: Double, reach: Double, transform: CGAffineTransform) -> PawShape {
+        let path = CGMutablePath()
+        path.move(to: CGPoint(x: 1 * side, y: 35))
+        path.addQuadCurve(to: CGPoint(x: (10 + 13 * reach) * side, y: 41 - 12 * reach), control: CGPoint(x: 9 * side, y: 42))
+        var full = transform
+        let shape = stroke(path, 10)
+        return PawShape(path: shape.copy(using: &full) ?? shape, tint: Tint(0xF2788F))
+    }
+
     // MARK: Parts
 
     private static func earTransform(_ side: CGFloat, _ ears: Double) -> CGAffineTransform {
@@ -246,6 +256,18 @@ extension FacePlayer {
                                                               hangs: edge == .top, coat: look.coat, costume: look.costume,
                                                               transform: headTransform.concatenating(transform)),
                                     lift: 0.5))
+        }
+        if let sneeze, sneeze < 0.55 {
+            // Nobody covers their mouth.
+            let s = sneeze / 0.55, nose = headTransform.concatenating(transform)
+            let drops = (0..<7).compactMap { i -> PawShape? in
+                let angle = (Double(i) - 3) * 0.3, far = 18 + (46 + Double(i * 5 % 4) * 9) * (1 - pow(1 - s, 2))
+                let size = 2.4 + Double(i * 3 % 4) * 0.7
+                var place = CGAffineTransform(translationX: sin(angle) * far, y: 24 + cos(angle) * far).concatenating(nose)
+                return CGPath(ellipseIn: CGRect(x: -size, y: -size, width: size * 2, height: size * 2), transform: nil).copy(using: &place)
+                    .map { PawShape(path: $0, tint: Tint(0x9CCBE8)) }
+            }
+            drawings.append(Drawing(shapes: drops, lift: nil, opacity: min((1 - s) * 2, 1)))
         }
         for heart in hearts {
             // Hearts rise straight up the screen from where they were let go.

@@ -197,6 +197,25 @@ enum Choreography {
         return beats
     }
 
+    /// All at once, after a lot of preparation.
+    static func ambushed(_ s: Double) -> [Beat] {
+        [
+            Beat(hold: 0.2, aim: .cursor(closeness: 1, short: 26), wrist: 0.2 * s, bow: 0.3 * s, splay: 1.1, lift: 1.4, claws: 0.8,
+                 spring: Spring(response: 0.2, damping: 0.85)),
+            Beat(hold: 0.26, aim: .cursor(closeness: 1), bow: 0.2 * s, splay: 0.9, squash: 0.8, claws: 0.8, spring: .quick),
+            // Got it! Got it?
+            Beat(hold: 0.3, aim: .cursor(closeness: 1, short: 8), wrist: -0.12 * s, bow: 0.4 * s, splay: -0.9, squash: 0.92, lift: 0.05, claws: 1,
+                 spring: .brisk),
+            Beat(hold: 0.65, aim: .cursor(closeness: 0.95, short: 24), wrist: 0.28 * s, bow: 0.6 * s, splay: 0.8, lift: 1.1),
+            leave(s),
+        ]
+    }
+
+    // MARK: Washing. These repeat until the paw has something else to do.
+
+    static let wipe = [Beat(hold: 1, aim: .cursor(closeness: 1), wrist: 0, splay: -0.3, lift: 0.25, spring: .brisk)]
+    static let withdraw = [Beat(hold: 0.5, aim: .hidden, splay: -0.3, lift: 0.4, spring: Spring(response: 0.5, damping: 0.95))]
+
     // MARK: Gifts
 
     /// Pushes something out and leaves it there. Comes back for a look, then

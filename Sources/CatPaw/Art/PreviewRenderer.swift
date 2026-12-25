@@ -13,6 +13,8 @@ enum PreviewRenderer {
             try write(filmstrip(Scene(.move(move))), to: folder.appending(path: "move-\(move.rawValue).png"))
         }
         try write(giftSheet(), to: folder.appending(path: "gifts.png"))
+        try write(washSheet(), to: folder.appending(path: "wash-edges.png"))
+        try write(wholeScreen(), to: folder.appending(path: "to-scale.png"))
         try write(wardrobe(), to: folder.appending(path: "wardrobe.png"))
         for (name, scene) in touches { try write(filmstrip(scene), to: folder.appending(path: "touch-\(name).png")) }
         try writeDemo(to: folder.appending(path: "demo.gif"))
@@ -105,6 +107,9 @@ enum PreviewRenderer {
             ("gift", Scene(.gift(.mouse), hand: { _ in CGPoint(x: 90, y: 260) })),
             ("gift-kept", Scene(.gift(.feather), hand: { _ in CGPoint(x: 6, y: 164) }, clicks: [2.6])),
             ("yawn", Scene(.face(.sleepy))),
+            ("sneeze", Scene(.face(.sneezy))),
+            ("hunt", Scene(.hunt)),
+            ("wash", Scene(.wash)),
             ("santa", Scene(.move(.chase), costume: .santa)),
             ("nose-boop", Scene(.face(.curious), hand: { _ in CGPoint(x: 6, y: 108) }, clicks: [2.6])),
         ]
@@ -171,6 +176,62 @@ enum PreviewRenderer {
         }
     }
 
+    /// Washing and stalking, from every edge.
+    private static func washSheet() -> CGImage {
+        let cell = CGSize(width: 260, height: 240), times = [0.5, 1.2, 1.9, 2.1, 2.3, 4.9]
+        return PawRenderer.image(size: CGSize(width: cell.width * CGFloat(times.count + 2), height: cell.height * 4), pixelScale: 1) { context in
+            for (row, edge) in Edge.allCases.enumerated() {
+                for column in 0..<times.count + 2 {
+                    let tile = CGRect(x: CGFloat(column) * cell.width, y: CGFloat(row) * cell.height, width: cell.width, height: cell.height)
+                    let isWash = column < times.count
+                    var player = player(isWash ? .wash : .hunt, from: edge)
+                    while player.time < (isWash ? times[column] : [0.6, 1.6][column - times.count]) {
+                        player.advance(1.0 / 60, cursor: CGPoint(x: 100, y: 200))
+                    }
+                    let origin = switch edge {
+                    case .top: CGPoint(x: tile.midX, y: tile.minY)
+                    case .bottom: CGPoint(x: tile.midX, y: tile.maxY)
+                    case .left: CGPoint(x: tile.minX, y: tile.midY)
+                    case .right: CGPoint(x: tile.maxX, y: tile.midY)
+                    }
+                    context.saveGState()
+                    context.clip(to: tile)
+                    context.setFillColor(CGColor(gray: (row + column).isMultiple(of: 2) ? 0.95 : 0.86, alpha: 1))
+                    context.fill(tile)
+                    let look = Look(coat: Coat.allCases[(row * 3 + column / 6) % Coat.allCases.count], style: .jelly, costume: row == 3 ? .santa : nil)
+                    for drawing in player.drawings(look, in: CGAffineTransform(translationX: origin.x, y: origin.y).rotated(by: edge.angle)) {
+                        PawRenderer.draw(drawing, in: context)
+                    }
+                    context.restoreGState()
+                }
+            }
+        }
+    }
+
+    /// A big display at half size, with everything at its default size and as
+    /// far out as it goes. Close-ups can't tell you when an arm is too long.
+    private static func wholeScreen() -> CGImage {
+        let display = CGRect(x: 0, y: 0, width: 3840, height: 1620), scale = Preferences.Default.size
+        let guests: [(Act, Edge, CGPoint, Double)] = [
+            (.move(.boop), .top, CGPoint(x: 700, y: 1620), 1.3), (.wash, .top, CGPoint(x: 1300, y: 1620), 2), (.gift(.key), .top, CGPoint(x: 1900, y: 1620), 1.2),
+            (.yarn, .top, CGPoint(x: 2500, y: 1620), 1.9), (.tail, .top, CGPoint(x: 3200, y: 1620), 2), (.hunt, .left, CGPoint(x: 0, y: 800), 1.8),
+            (.face(.sneezy), .right, CGPoint(x: 3840, y: 800), 2.6), (.move(.stretch), .bottom, CGPoint(x: 700, y: 0), 1.7),
+            (.hunt, .bottom, CGPoint(x: 1300, y: 0), 2.9), (.face(.curious), .bottom, CGPoint(x: 1900, y: 0), 2.6), (.move(.chase), .bottom, CGPoint(x: 2500, y: 0), 1),
+            (.wash, .bottom, CGPoint(x: 3200, y: 0), 2),
+        ]
+        return PawRenderer.image(size: CGSize(width: 1920, height: 810), pixelScale: 1) { context in
+            context.setFillColor(CGColor(gray: 0.92, alpha: 1))
+            context.fill(CGRect(x: 0, y: 0, width: 1920, height: 810))
+            for (act, edge, origin, time) in guests {
+                let perch = Perch(edge: edge, origin: origin, display: display)
+                var player = player(act, from: edge)
+                while player.time < time { player.advance(1.0 / 60, cursor: CGPoint(x: 120, y: 700)) }
+                let transform = perch.transform(into: display, scale: scale).concatenating(CGAffineTransform(scaleX: 0.5, y: 0.5))
+                for drawing in player.drawings(Look(coat: .ginger, style: .chubby), in: transform) { PawRenderer.draw(drawing, in: context, scale: 0.5) }
+            }
+        }
+    }
+
     /// Every coat's face, tail and paw, in every costume.
     private static func wardrobe() -> CGImage {
         let cell = CGSize(width: 340, height: 190)
@@ -209,9 +270,9 @@ enum PreviewRenderer {
     /// Walls for the yarn, as big as a tile of a filmstrip.
     private static let room = CGRect(x: -150, y: 0, width: 300, height: 320)
 
-    private static func player(_ act: Act) -> any Visitor {
+    private static func player(_ act: Act, from edge: Edge = .top) -> any Visitor {
         var rng = SeededGenerator(seed: 11)
-        return act.visitor(from: .top, in: room, toward: CGPoint(x: 70, y: 200), temperament: .feline, using: &rng)
+        return act.visitor(from: edge, in: room, toward: CGPoint(x: 70, y: 200), temperament: .feline, using: &rng)
     }
 
     private static func duration(of scene: Scene) -> Double {
@@ -275,13 +336,13 @@ enum PreviewRenderer {
         var images: [CGImage] = []
         let rub: (Double) -> CGPoint = { CGPoint(x: $0 < 3.4 ? 26 * sin($0 * 12) : 150, y: $0 < 3.4 ? 66 : 230) }
         let scenes: [(Scene, Look)] = [
-            (Scene(.move(.wave)), Look(coat: .ginger, style: .fluffy)),
+            (Scene(.hunt), Look(coat: .ginger, style: .fluffy)),
             (Scene(.yarn, hand: { _ in CGPoint(x: 205, y: 262) }), Look(coat: .socks, style: .chubby)),
             (Scene(.gift(.key), hand: { CGPoint(x: max(150 - max($0 - 1.5, 0) * 130, 6), y: 230 - min(max($0 - 1.5, 0), 1) * 50) }, clicks: [3.4]),
              Look(coat: .lilac, style: .mochi)),
             (Scene(.treat), Look(coat: .marmalade, style: .jelly)),
             (Scene(.face(.happy)), Look(coat: .marmalade, style: .jelly)),
-            (Scene(.tail), Look(coat: .tuxedo, style: .jelly)),
+            (Scene(.wash), Look(coat: .tuxedo, style: .jelly)),
             (Scene(.face(.happy), hand: rub), Look(coat: .calico, style: .mochi)),
         ]
         for (scene, look) in scenes {

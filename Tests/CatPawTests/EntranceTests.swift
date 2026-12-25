@@ -17,10 +17,11 @@ private extension XCTestCase {
         for act in acts {
             // Some things know which way is up.
             let isUpright = switch act {
-            case .face, .treat, .gift: true
+            case .face, .treat, .gift, .hunt, .wash: true
             default: false
             }
             // The laser is a light, and the fish falls from above.
+            let leavesPrints = act == .treat || act == .hunt
             let isHiddenAtFirst = act != .laser && act != .treat
             for edge in isUpright ? Edge.allCases : [.top] {
                 for temperament in Temperament.allCases {
@@ -33,13 +34,14 @@ private extension XCTestCase {
                     }
                     var last = 0.0, deepest = 0.0
                     while !visitor.hasLeft, visitor.time < 60 {
-                        last = depth(of: visitor, .witch, withPrints: act != .treat)
+                        last = depth(of: visitor, .witch, withPrints: !leavesPrints)
                         deepest = max(deepest, last)
                         visitor.advance(1.0 / 60, cursor: CGPoint(x: 400, y: 500))
                     }
                     XCTAssertTrue(visitor.hasLeft, "\(act) \(edge) \(temperament) never left")
                     XCTAssertGreaterThan(deepest, 20, "\(act) never showed")
                     if case .move = act { continue }    // covered by MotionTests
+                    if act == .hunt { continue }        // leaves like any other paw
                     if act != .laser { XCTAssertLessThan(last, 6, "\(act) \(edge) \(temperament) popped out of view") }
                 }
             }

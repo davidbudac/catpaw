@@ -4,13 +4,13 @@ A cat lives behind the edge of your screen. Now and then, when you
 double-click, a paw comes out and bats at your cursor. Or a face, to see what
 you're up to.
 
-![A paw waving, batting a ball of yarn, bringing a key and stealing a fish, then a happy face, a swishing tail, and a calico being petted](docs/demo.gif)
+![A sneak attack on the cursor, a paw batting a ball of yarn, bringing a key and stealing a fish, then a happy face, a cat washing its ears, and a calico being petted](docs/demo.gif)
 
 The paw itself changes from visit to visit: chubby, jelly-beaned, mochi-round or
 fluffy. Or pick your favorite and it stays that way.
 
 It comes from behind the notch if your screen has one, and otherwise from the
-nearest edge. Its legs are only so long: if you are too far away to reach, it just waves. It follows the cursor while it plays, and it notices when you
+nearest edge. Its legs are only so long: if you are too far away to reach, it mostly just watches you, or waves. It follows the cursor while it plays, and it notices when you
 [touch it](#touching-the-cat). No permissions needed, no Dock icon, and no CPU use while the cat
 is hiding.
 
@@ -43,8 +43,11 @@ open the app a second time to get Settings.
 | **Just the Toes** | Did you see it? |
 | **Make Biscuits** | Both paws, kneading |
 | **Big Stretch** | Only when it feels like it |
+| **Sneak Attack** | Stares, wiggles, ducks, pounces. Pet it in time and it forgets why it came |
+| **Wash Up** | Licks a paw, does behind the ears, notices you looking |
 | **Peekaboo** | The whole face, watching your cursor. A slow blink means it likes you |
 | **Big Yawn** | What a face turns into after eleven at night |
+| **Sneeze** | Bless you |
 | **Swish Tail** | Please don't pull it |
 
 A tap leaves a paw print that fades after a moment.
@@ -66,7 +69,7 @@ All three are in the menu.
 
 ### Gifts
 
-Every few hours a paw pushes something out from behind the edge: a button, a feather,
+Every few hours a paw pushes something out from behind the edge near you: a button, a feather,
 somebody's key. **Click it to keep it.** The paw leaves it there for a few seconds, then comes
 back for it. There are eight to find, and they come sooner the more you pet, feed and play with
 the cat. Your collection is in the Diary. With Reduce Motion on, they only come after
@@ -110,7 +113,7 @@ swift run CatPaw                           # run from source
 swift run CatPaw -coat ginger -chance 1    # override settings for one launch
 swift run CatPaw play chase                # one trick at the cursor, then quit
 swift run CatPaw play boop 900 400         # …or at a fixed point (y goes up)
-swift run CatPaw play peekaboo             # also: yawn, tail, treat, yarn, laser, gift
+swift run CatPaw play peekaboo             # also: hunt, wash, yawn, sneeze, tail, treat, yarn, laser, gift
 swift run CatPaw render previews           # every coat, trick and touch as images
 swift test
 ```

@@ -156,11 +156,15 @@ final class Cat {
 
     private func idle() {
         defer { scheduleIdle() }
-        guard Preferences.idle, !isNapping, !stage.isPlaying, Self.isSomeoneWatching,
-              let perch = Perch.idle(near: NSEvent.mouseLocation, displays: NSScreen.screens.map(Display.init),
-                                     spot: Preferences.hidingSpot, scale: Preferences.size, using: &rng),
-              let act = !isCalm && diary.isGiftDue() ? .gift(diary.nextGift(using: &rng))
-                  : Act.idle(after: lastAct, from: repertoire, isCalm: isCalm, using: &rng)
+        guard Preferences.idle, !isNapping, !stage.isPlaying, Self.isSomeoneWatching else { return }
+        let mouse = NSEvent.mouseLocation, displays = NSScreen.screens.map(Display.init)
+        if !isCalm, diary.isGiftDue(),
+           // Within sight of you, or it might go unnoticed on a wide display.
+           let perch = Perch.choose(for: mouse, displays: displays, spot: Preferences.hidingSpot, scale: Preferences.size, using: &rng) {
+            return play(.gift(diary.nextGift(using: &rng)), from: perch)
+        }
+        guard let perch = Perch.idle(near: mouse, displays: displays, spot: Preferences.hidingSpot, scale: Preferences.size, using: &rng),
+              let act = Act.idle(after: lastAct, from: repertoire, isCalm: isCalm, using: &rng)
         else { return }
         play(act.at(hour: Self.hour), from: perch)
     }

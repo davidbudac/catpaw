@@ -35,6 +35,12 @@ enum FaceMood: String, CaseIterable {
     case grumpy
     /// Thinks it is late.
     case sleepy
+    /// Has something in its nose.
+    case sneezy
+    /// Is about to pounce. See `HuntPlayer`.
+    case stalking
+    /// Has its eyes shut and a paw to lick. See `WashPlayer`.
+    case washing
 }
 
 struct FaceBeat: Equatable {
@@ -51,8 +57,13 @@ struct FaceBeat: Equatable {
     /// Shut eyes curve up when content and down when merely blinking.
     var isContent = false
     var showsTongue = false
-    /// Mouth wide open.
-    var isYawning = false
+    /// How far the mouth is open; 1 is a proper yawn.
+    var gape = 0.0
+    /// The head moves down the screen by this much, or up.
+    var nod = 0.0
+    /// Shifts its weight from one hind leg to the other.
+    var isWiggling = false
+    var isSneezing = false
     var spring = Spring.easy
 }
 
@@ -75,6 +86,10 @@ struct FacePlayer: Visitor {
     let edge: Edge
     private(set) var pose: FacePose
     private(set) var hearts: [Heart] = []
+    /// Seconds since it sneezed.
+    private(set) var sneeze: Double?
+    /// Petted, booped or chased away: whatever it was up to is off.
+    private(set) var isDistracted = false
     /// How far the mouth is open; 1 is a proper yawn.
     var yawn: Double { jaw[0] }
     private(set) var time = 0.0
@@ -84,7 +99,7 @@ struct FacePlayer: Visitor {
     private var jaw = SIMD8<Double>(repeating: 0)
     private var jawVelocity = SIMD8<Double>(repeating: 0)
     private var beats: [FaceBeat]
-    private var index = 0
+    private(set) var index = 0
     private var elapsed = 0.0
     private var repeats = false
     private var remainder = 0.0
@@ -103,11 +118,12 @@ struct FacePlayer: Visitor {
     private static let boopLimit = 3
     private static let agility = SIMD8<Double>(1, 1, 1, 2.6, 2.6, 4, 2, 1.6)
 
-    init(_ mood: FaceMood, edge: Edge, temperament: Temperament, using rng: inout some RandomNumberGenerator) {
+    init(_ mood: FaceMood, edge: Edge, side: Double? = nil, temperament: Temperament, using rng: inout some RandomNumberGenerator) {
         self.edge = edge
         self.temperament = temperament
         self.rng = SeededGenerator(seed: rng.next())
-        beats = Self.beats(mood, side: Bool.random(using: &rng) ? 1 : -1)
+        let either: Double = Bool.random(using: &rng) ? 1 : -1
+        beats = Self.beats(mood, side: side ?? either)
         pose = FacePose(depth: Self.depth(.hidden, edge))
         nextBlink = .random(in: 1.6...3, using: &rng)
     }
@@ -167,13 +183,45 @@ struct FacePlayer: Visitor {
             return [
                 FaceBeat(hold: 1.2, depth: .full, open: 0.5, ears: 0.3, tilt: 0.04 * s, spring: slow),
                 FaceBeat(hold: 0.5, depth: .full, open: 0.3, ears: 0.2, tilt: 0.04 * s, spring: slow),
-                FaceBeat(hold: 1.5, depth: .full, open: 0, ears: -0.7, tilt: -0.14 * s, isYawning: true, spring: slow),
+                FaceBeat(hold: 1.5, depth: .full, open: 0, ears: -0.7, tilt: -0.14 * s, gape: 1, spring: slow),
                 FaceBeat(hold: 0.5, depth: .full, open: 0, ears: 0.2, tilt: 0),
                 // Did it just fall asleep?
                 FaceBeat(hold: 1.0, depth: .full, open: 0.45, ears: 0.4, tilt: 0.06 * s, spring: slow),
                 FaceBeat(hold: 0.9, depth: .full, open: 0, ears: 0.1, tilt: 0.2 * s, spring: Spring(response: 1.2, damping: 1)),
                 FaceBeat(hold: 0.6, depth: .full, open: 0.6, ears: 0.6, spring: .brisk),
                 FaceBeat(hold: 0.6, depth: .hidden, open: 0.3, ears: 0.2, spring: .lazy),
+            ]
+        case .sneezy:
+            return [
+                FaceBeat(hold: 0.9, depth: .full, ears: 0.9, tilt: 0.06 * s),
+                // Something tickles.
+                FaceBeat(hold: 0.4, depth: .full, gaze: .at(0, 1), open: 0.7, ears: 0.4),
+                FaceBeat(hold: 0.45, depth: .full, open: 0.3, ears: 0, tilt: -0.05 * s, gape: 0.25, nod: -6),
+                FaceBeat(hold: 0.35, depth: .full, gaze: .at(0, 1), open: 0.6, ears: 0.3),
+                FaceBeat(hold: 0.6, depth: .full, open: 0, ears: -0.3, tilt: -0.1 * s, gape: 0.45, nod: -11),
+                FaceBeat(hold: 0.2, depth: .full, open: 0, ears: -1, tilt: 0.05 * s, nod: 17, isSneezing: true, spring: .quick),
+                // Who was that?
+                FaceBeat(hold: 1.0, depth: .full, open: 1.2, pupil: 0.6, ears: 1, spring: .brisk),
+                FaceBeat(hold: 0.5, depth: .full, open: 0, ears: 0.6, tilt: 0.06 * s, isContent: true, showsTongue: true),
+                away,
+            ]
+        case .stalking:
+            return [
+                FaceBeat(hold: 0.7, depth: .shy, pupil: 0.8, ears: 1),
+                FaceBeat(hold: 0.45, depth: .shy, open: 1.1, pupil: 1.25, ears: -0.2, nod: 3),
+                FaceBeat(hold: 0.95, depth: .shy, open: 1.1, pupil: 1.25, ears: -0.2, nod: 3, isWiggling: true, spring: .quick),
+                FaceBeat(hold: 0.3, depth: .hidden, open: 1.1, pupil: 1.25, ears: -0.6, spring: Spring(response: 0.3, damping: 0.95)),
+            ]
+        case .washing:
+            // `WashPlayer.Task` says what the paw does meanwhile.
+            let lick = FaceBeat(hold: 0.9, depth: .full, open: 0, ears: 0.5, tilt: 0.1 * s, isContent: true)
+            let wipe = FaceBeat(hold: 1.0, depth: .full, open: 0, ears: 0.1, tilt: 0.2 * s, isContent: true)
+            return [
+                FaceBeat(hold: 0.6, depth: .full, open: 0.8, ears: 0.6),
+                lick, wipe, lick, wipe,
+                // Oh. You're looking.
+                FaceBeat(hold: 1.2, depth: .full, open: 1.1, pupil: 0.8, ears: 1, spring: .brisk),
+                away,
             ]
         }
     }
@@ -257,6 +305,7 @@ struct FacePlayer: Visitor {
     }
 
     private mutating func begin(_ beats: [FaceBeat], repeats: Bool = false) {
+        isDistracted = true
         self.beats = beats
         self.repeats = repeats
         index = 0
@@ -290,6 +339,7 @@ struct FacePlayer: Visitor {
         time += dt
         for i in hearts.indices { hearts[i].age += dt }
         hearts.removeAll { $0.age >= Heart.lifetime }
+        if beat.isSneezing, sneeze == nil { sneeze = 0 } else { sneeze = sneeze.map { $0 + dt } }
         guard !hasLeft else { return }
 
         elapsed += dt
@@ -310,18 +360,21 @@ struct FacePlayer: Visitor {
         case let .at(x, y): CGPoint(x: x, y: y)
         }
         var open = beat.open
-        if open > 0.5, time > nextBlink {
+        // Something about to pounce doesn't blink.
+        if open > 0.5, beat.pupil < 1.2, time > nextBlink {
             if time > nextBlink + 0.13 { nextBlink = time + .random(in: 1.8...4.2, using: &rng) }
             open = 0
         }
         // Leans its cheek into the hand.
-        let slide = state == .basking ? min(max(cursor.x - pose.slide, -60), 60) * 0.2 : 0
+        var slide = state == .basking ? min(max(cursor.x - pose.slide, -60), 60) * 0.2 : 0
+        if beat.isWiggling { slide += 6 * sin(time * 2 * .pi * 3.4) }
         // From below, the mouth would open out of sight.
-        let stretch = beat.isYawning && edge == .bottom ? 10.0 : 0
-        let target = FacePose(depth: Self.depth(beat.depth, edge) + stretch, slide: slide, tilt: beat.tilt, gaze: gaze, open: open,
+        let stretch = beat.gape == 1 && edge == .bottom ? 10.0 : 0
+        let nod = CGPoint(x: 0, y: beat.nod).applying(CGAffineTransform(rotationAngle: -edge.angle))
+        let target = FacePose(depth: Self.depth(beat.depth, edge) + stretch + nod.y, slide: slide + nod.x, tilt: beat.tilt, gaze: gaze, open: open,
                               pupil: beat.pupil, ears: beat.ears)
         temperament.tune(beat.spring).step(&pose.channels, &velocity, toward: target.channels, agility: Self.agility, dt: dt)
-        Spring(response: 0.5, damping: 1).step(&jaw, &jawVelocity, toward: SIMD8(repeating: beat.isYawning ? 1 : 0),
+        Spring(response: 0.5, damping: 1).step(&jaw, &jawVelocity, toward: SIMD8(repeating: beat.gape),
                                                agility: SIMD8(repeating: 1), dt: dt)
 
         if state == .basking, time >= nextHeart {

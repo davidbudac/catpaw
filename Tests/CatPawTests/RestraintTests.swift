@@ -4,7 +4,7 @@ import XCTest
 /// A cat loses interest quickly, and its legs are only so long. In two
 /// classes, so that they can run side by side.
 final class RestraintTests: XCTestCase {
-    func testTheCat() { check(Act.tricks + [.face(.happy), .face(.grumpy)], limit: 9.5) }
+    func testTheCat() { check(Array(Set(Act.tricks + FaceMood.allCases.map(Act.face))), limit: 9.5) }
 }
 
 final class ToyRestraintTests: XCTestCase {
