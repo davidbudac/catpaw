@@ -69,14 +69,14 @@ enum Choreography {
     static func swat(_ s: Double) -> [Beat] {
         var beats = [
             Beat(hold: 0.2, aim: .cursor(closeness: 1, side: 26 * s, short: 18), wrist: 0.35 * s, bow: 0.6 * s,
-                 splay: 1.2, lift: 1.3, spring: .brisk),
+                 splay: 1.2, lift: 1.3, claws: 1, spring: .brisk),
         ]
         for tap in 0..<3 {
             let k = tap.isMultiple(of: 2) ? s : -s
             beats.append(Beat(hold: 0.09, aim: .cursor(closeness: 1, side: -10 * k), wrist: -0.25 * k, bow: 0.3 * s,
-                              squash: 0.84, lift: 0, spring: Spring(response: 0.11, damping: 0.8)))
+                              squash: 0.84, lift: 0, claws: 1, spring: Spring(response: 0.11, damping: 0.8)))
             beats.append(Beat(hold: 0.1, aim: .cursor(closeness: 1, side: -22 * k, short: 14), wrist: -0.35 * k,
-                              bow: 0.5 * s, splay: 0.8, lift: 1, spring: Spring(response: 0.13, damping: 0.78)))
+                              bow: 0.5 * s, splay: 0.8, lift: 1, claws: 1, spring: Spring(response: 0.13, damping: 0.78)))
         }
         return beats + flinch
     }
@@ -161,6 +161,42 @@ enum Choreography {
         ]
     }
 
+    /// Finds something to eat, makes sure of it, and takes it home.
+    static func fetch(_ s: Double) -> [Beat] {
+        [
+            Beat(hold: 0.55, aim: .edge(x: 0, depth: 30), splay: -0.2, lift: 0.3),
+            Beat(hold: 0.45, aim: .cursor(closeness: 0.7), wrist: 0.14 * s, bow: 0.7 * s, splay: 0.2, lift: 0.8),
+            Beat(hold: 0.42, aim: .cursor(closeness: 0.96, short: 22), wrist: -0.2 * s, bow: 0.6 * s, splay: 0.8, lift: 1.1),
+            Beat(hold: 0.13, aim: .cursor(closeness: 1), bow: 0.4 * s, squash: 0.88, spring: .quick),
+            Beat(hold: 0.28, aim: .cursor(closeness: 1, short: 18), wrist: 0.16 * s, bow: 0.5 * s, splay: 0.7, lift: 0.9,
+                 spring: .brisk),
+            Beat(hold: 0.36, aim: .cursor(closeness: 1, short: 9), bow: 0.4 * s, splay: -0.4, squash: 0.93, spring: .quick),
+            Beat(hold: 0.42, aim: .cursor(closeness: 0.6), bow: 0.6 * s, splay: -0.9, lift: 0.05),
+            Beat(hold: 0.5, aim: .hidden, bow: 0.5 * s, splay: -0.9, lift: 0.05, spring: Spring(response: 0.5, damping: 0.95)),
+        ]
+    }
+    /// The beat on which `fetch` starts to pull.
+    static let fetchPull = 6
+
+    /// A long chase after something that can't be caught.
+    static func pounce(_ s: Double, times: Int, using rng: inout some RandomNumberGenerator) -> [Beat] {
+        var beats = [Beat(hold: 0.3, aim: .edge(x: 0, depth: 44), bow: 0.4 * s, splay: 0.3, lift: 0.6)]
+        var k = s
+        for i in 0..<times {
+            // Sits and stares now and then, then goes for a flurry.
+            let pause = i % 5 == 4 ? Double.random(in: 0.7...1.1, using: &rng) : .random(in: 0.18...0.5, using: &rng)
+            beats.append(Beat(hold: pause, aim: .cursor(closeness: 0.96, side: 14 * k, short: 16), wrist: 0.22 * k,
+                              bow: 0.45 * s, splay: 0.6, lift: 1, spring: Spring(response: 0.26, damping: 0.7)))
+            beats.append(Beat(hold: 0.16, aim: .cursor(closeness: 1, side: -5 * k), wrist: -0.2 * k, bow: 0.3 * s,
+                              splay: 0.1, squash: 0.86, spring: .quick))
+            k = -k
+        }
+        // Lifts the paw to look: where did it go?
+        beats.append(Beat(hold: 0.7, aim: .cursor(closeness: 0.95, short: 26), wrist: 0.25 * s, bow: 0.5 * s, splay: 0.8, lift: 1.1))
+        beats.append(leave(s))
+        return beats
+    }
+
     // MARK: Moves by the edge
 
     private static func wave(_ s: Double, count: Int) -> [Beat] {
@@ -211,7 +247,7 @@ enum Choreography {
         for i in 0..<8 {
             let k: Double = i.isMultiple(of: 2) ? 1 : -1
             beats.append(Beat(hold: 0.07, aim: .edge(x: 12 * s + 1.6 * k, depth: 168), wrist: 0.08 * s,
-                              splay: 1.1, squash: 1.12, spring: Spring(response: 0.16, damping: 0.7)))
+                              splay: 1.1, squash: 1.12, claws: 1, spring: Spring(response: 0.16, damping: 0.7)))
         }
         beats += [
             Beat(hold: 0.7, aim: .edge(x: 0, depth: 112), bow: 0.6 * s, splay: -0.2, squash: 0.97, spring: slow),

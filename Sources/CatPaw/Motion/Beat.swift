@@ -23,6 +23,7 @@ struct Beat: Equatable {
     var splay = 0.0
     var squash = 1.0
     var lift = 0.0
+    var claws = 0.0
     var spring = Spring.easy
 
     /// Whether the paw is pressed down on something it went for.

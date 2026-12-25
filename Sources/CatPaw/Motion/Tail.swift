@@ -1,0 +1,134 @@
+import CoreGraphics
+
+/// The other end of the cat. Hangs over the edge and swishes; can be pulled.
+struct TailPlayer: Visitor {
+    private struct Beat {
+        var hold: Double
+        var length: Double
+        /// How widely it swishes.
+        var sway = 0.0
+        var curl = 0.0
+        var lean = 0.0
+        var spring = Spring(response: 0.7, damping: 0.85)
+    }
+
+    /// Length, lean, sway, curl.
+    private var channels = SIMD8<Double>(repeating: 0)
+    private var velocity = SIMD8<Double>(repeating: 0)
+    private var beats: [Beat]
+    private var index = 0
+    private var elapsed = 0.0
+    private var remainder = 0.0
+    private var phase = 0.0
+    private(set) var time = 0.0
+    private(set) var hasLeft = false
+    private var isPulled = false
+    /// Seconds since someone took hold of it, while they still do.
+    private var held: Double?
+    private var happenings: [Happening] = []
+    private let temperament: Temperament
+
+    private static let rootDepth = 36.0
+    private static let longestPull = 230.0
+
+    init(temperament: Temperament, using rng: inout some RandomNumberGenerator) {
+        self.temperament = temperament
+        let s: Double = Bool.random(using: &rng) ? 1 : -1
+        beats = [
+            Beat(hold: 1.0, length: 150, sway: 0.4, curl: 0.5 * s, spring: Spring(response: 0.9, damping: 0.9)),
+            Beat(hold: 1.5, length: 190, sway: 0.7, curl: 0.9 * s),
+            Beat(hold: 1.3, length: 185, sway: 0.55, curl: -0.8 * s),
+            Beat(hold: 0.35, length: 185, sway: 0.2, curl: 1.7 * s, spring: .brisk),
+            Beat(hold: 1.5, length: 190, sway: 0.7, curl: 0.5 * s),
+            Beat(hold: 0.6, length: 0, sway: 0.4, curl: 0.6 * s, spring: .lazy),
+        ]
+    }
+
+    var isFinished: Bool { hasLeft }
+    var isPurring: Bool { false }
+
+    /// The centreline from the root to the tip, with the heading at each point.
+    var spine: [(point: CGPoint, heading: Double)] {
+        let count = 40, step = max(channels[0], 0) / Double(count)
+        var point = CGPoint(x: 0, y: -Self.rootDepth)
+        return (0...count).map { i in
+            let s = Double(i) / Double(count)
+            let heading = channels[1] + channels[2] * s * sin(phase - 3.2 * s) + channels[3] * s * s
+            defer {
+                point.x += sin(heading) * step
+                point.y += cos(heading) * step
+            }
+            return (point, heading)
+        }
+    }
+
+    private func isTouching(_ point: CGPoint) -> Bool {
+        !hasLeft && spine.contains { $0.point.y > -10 && hypot($0.point.x - point.x, $0.point.y - point.y) < 30 }
+    }
+
+    func catchesClick(at point: CGPoint) -> Bool { held != nil || isTouching(point) }
+
+    /// Takes hold of the tail. How rude.
+    mutating func poke(at point: CGPoint) {
+        guard !isPulled, isTouching(point) else { return }
+        isPulled = true
+        held = 0
+        happenings.append(.tailPull)
+    }
+
+    mutating func release() {
+        guard held != nil else { return }
+        held = nil
+        beats = [
+            Beat(hold: 0.16, length: 150, sway: 0, spring: .quick),
+            Beat(hold: 0.4, length: 0, spring: Spring(response: 0.22, damping: 0.9)),
+        ]
+        index = 0
+        elapsed = 0
+    }
+
+    mutating func collectHappenings() -> [Happening] {
+        defer { happenings = [] }
+        return happenings
+    }
+
+    mutating func advance(_ dt: Double, cursor: CGPoint) {
+        remainder += min(max(dt, 0), 0.1)
+        while remainder >= PerformancePlayer.timeStep, !hasLeft {
+            remainder -= PerformancePlayer.timeStep
+            step(PerformancePlayer.timeStep, cursor: cursor)
+        }
+    }
+
+    private mutating func step(_ dt: Double, cursor: CGPoint) {
+        time += dt
+        if let seconds = held {
+            held = seconds + dt
+            // There is a limit, also for a button that never comes up.
+            if seconds > 3 { release() }
+        } else {
+            elapsed += dt
+            while index < beats.count - 1, elapsed >= beats[index].hold * temperament.pace {
+                elapsed -= beats[index].hold * temperament.pace
+                index += 1
+            }
+        }
+        var target: SIMD8<Double>
+        var spring = beats[index].spring
+        if held != nil {
+            let dy = max(cursor.y + Self.rootDepth, 1)
+            target = SIMD8(min(max(hypot(cursor.x, dy), 70), Self.longestPull), min(max(atan2(cursor.x, dy), -1), 1), 0, 0, 0, 0, 0, 0)
+            spring = Spring(response: 0.14, damping: 0.8)
+        } else {
+            let beat = beats[index]
+            // Somebody is getting close: it thrashes.
+            let isBothered = !isPulled && index < beats.count - 1 && spine.contains {
+                hypot($0.point.x - cursor.x, $0.point.y - cursor.y) < 60
+            }
+            target = SIMD8(beat.length, beat.lean, isBothered ? 0.85 : beat.sway, beat.curl, 0, 0, 0, 0)
+            phase += dt * (isBothered ? 7 : 3.4)
+        }
+        temperament.tune(spring).step(&channels, &velocity, toward: target, agility: SIMD8(repeating: 1), dt: dt)
+        if held == nil, index == beats.count - 1, channels[0] < 14 { hasLeft = true }
+    }
+}

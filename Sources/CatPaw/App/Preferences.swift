@@ -11,6 +11,9 @@ enum Preferences {
         static let chance = "chance"
         static let size = "size"
         static let idle = "idle"
+        static let name = "name"
+        static let costumes = "costumes"
+        static let purr = "purr"
     }
 
     enum Default {
@@ -20,6 +23,8 @@ enum Preferences {
         static let chance = 0.4
         static let size = 1.15
         static let idle = true
+        static let costumes = true
+        static let purr = true
     }
 
     static let sizes = 0.7...1.8
@@ -29,6 +34,7 @@ enum Preferences {
     static func registerDefaults() {
         store.register(defaults: [
             Key.chance: Default.chance, Key.size: Default.size, Key.idle: Default.idle,
+            Key.costumes: Default.costumes, Key.purr: Default.purr,
         ])
     }
 
@@ -54,4 +60,16 @@ enum Preferences {
     static var size: Double { min(max(store.double(forKey: Key.size), sizes.lowerBound), sizes.upperBound) }
 
     static var idle: Bool { store.bool(forKey: Key.idle) }
+
+    /// What the cat is called, if it has been given a name.
+    static var name: String? {
+        let name = store.string(forKey: Key.name)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        return name.isEmpty ? nil : name
+    }
+
+    /// Whether it dresses up for the holidays.
+    static var costumes: Bool { store.bool(forKey: Key.costumes) }
+
+    /// Whether petting can be felt through the trackpad.
+    static var purr: Bool { store.bool(forKey: Key.purr) }
 }

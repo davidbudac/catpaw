@@ -6,7 +6,7 @@ enum FaceArtist {
     static let halfWidth: CGFloat = 76
 
     static func shapes(for pose: FacePose, isContent: Bool, showsTongue: Bool, hangs: Bool, coat: Coat,
-                       transform: CGAffineTransform) -> [PawShape] {
+                       costume: Costume?, transform: CGAffineTransform) -> [PawShape] {
         let palette = coat.palette
         // A dark mitten goes with a dark mask and ears; a white one with a white muzzle.
         let mask = palette.mitten.flatMap { $0.isDark ? $0 : nil }
@@ -22,13 +22,18 @@ enum FaceArtist {
             if let path = path.copy(using: &full) { shapes.append(PawShape(path: path, tint: tint)) }
         }
 
-        if hangs { add(neck, palette.fur) }
+        // In its own shadow, or the head would melt into it.
+        if hangs { add(neck, palette.fur.darkened(by: palette.fur.isDark ? 0.3 : 0.16)) }
         for side in [CGFloat(-1), 1] {
             let ear = earTransform(side, pose.ears)
-            add(earShape, mask ?? palette.fur, ear)
+            add(earShape, mask ?? palette.patches.map { side < 0 ? $0.dark : $0.warm } ?? palette.fur, ear)
             add(innerEar, palette.beans, ear)
         }
         add(head, palette.fur)
+        if let patches = palette.patches {
+            add(warmPatch, patches.warm)
+            add(darkPatch, patches.dark)
+        }
         if let mask { add(ellipse(0, 14, 50, 37), mask) }
         if let stripe = palette.stripe {
             add(streak(length: 24, width: 8), stripe, .init(translationX: 0, y: -41))
@@ -58,6 +63,27 @@ enum FaceArtist {
                 add(stroke(path, 1.7), whisker)
             }
         }
+        switch costume {
+        case .santa:
+            add(santaHat, Tint(0xD93A3F))
+            add(stroke(hatBand, 17), Tint(0xFBF8F3))
+            add(ellipse(47, -84, 10.5, 10.5), Tint(0xFBF8F3))
+        case .witch:
+            add(witchHat, Tint(0x4B3A63))
+            add(stroke(hatBand, 11), Tint(0xF08A2E))
+            add(ellipse(0, -47, 62, 7.5), Tint(0x3C2E50))
+        case .party:
+            add(partyHat, Tint(0x4FA3D9))
+            for (y, half) in [(-62, 18), (-82, 10)] as [(CGFloat, CGFloat)] {
+                let band = CGMutablePath()
+                band.move(to: CGPoint(x: -half, y: y + 3))
+                band.addLine(to: CGPoint(x: half, y: y - 3))
+                add(band.copy(strokingWithWidth: 6, lineCap: .butt, lineJoin: .round, miterLimit: 1), Tint(0xFFD95A))
+            }
+            add(ellipse(0, -104, 8, 8), Tint(0xF2667F))
+        case nil:
+            break
+        }
         return shapes
     }
 
@@ -78,8 +104,9 @@ enum FaceArtist {
         let w = min(10.5 * pose.pupil, 13), h = min(13.5 * pose.pupil, 16) * open
         let x = min(max(pose.gaze.x, -1), 1) * (width - w), y = min(max(pose.gaze.y, -1), 1) * max(height - h, 0)
         add(ellipse(x, y, w, h), Tint(0x26222B), place)
-        add(ellipse(x - 3.4, y - h * 0.42, 3.9, 3.9 * min(open, 1)), Tint(0xFFFFFF), place)
-        add(ellipse(x + 3.6, y + h * 0.4, 1.9, 1.9 * min(open, 1)), Tint(0xFFFFFF), place)
+        let shine = min(open, 1)
+        add(ellipse(x - 3.4, y - h * 0.42, 3.9 * shine, 3.9 * shine), Tint(0xFFFFFF), place)
+        if open > 0.6 { add(ellipse(x + 3.6, y + h * 0.4, 1.9, 1.9), Tint(0xFFFFFF), place) }
     }
 
     static func heart(at point: CGPoint, size: CGFloat, transform: CGAffineTransform) -> PawShape? {
@@ -99,8 +126,8 @@ enum FaceArtist {
     }
 
     /// Relative to the base of the right ear.
-    private static let earShape = rounded([CGPoint(x: -30, y: 2), CGPoint(x: 10, y: -72), CGPoint(x: 30, y: 24)], radius: 9)
-    private static let innerEar = rounded([CGPoint(x: -14, y: -6), CGPoint(x: 8, y: -54), CGPoint(x: 20, y: 6)], radius: 6)
+    private static let earShape = rounded([CGPoint(x: -30, y: 2), CGPoint(x: 10, y: -72), CGPoint(x: 25, y: 14)], radius: 9)
+    private static let innerEar = rounded([CGPoint(x: -14, y: -6), CGPoint(x: 8, y: -54), CGPoint(x: 17, y: 2)], radius: 6)
 
     private static let head: CGPath = {
         let path = CGMutablePath()
@@ -114,8 +141,32 @@ enum FaceArtist {
     }()
 
     /// What connects a head that hangs down to the cat above it.
-    private static let neck = CGPath(roundedRect: CGRect(x: -46, y: -190, width: 92, height: 180), cornerWidth: 30,
-                                     cornerHeight: 30, transform: nil)
+    private static let neck = CGPath(roundedRect: CGRect(x: -40, y: -190, width: 80, height: 180), cornerWidth: 26,
+                                     cornerHeight: 26, transform: nil)
+
+    private static let warmPatch = ellipse(44, -16, 42, 36).intersection(head)
+    private static let darkPatch = ellipse(-54, -36, 34, 24).intersection(head)
+
+    private static let hatBand: CGPath = {
+        let path = CGMutablePath()
+        path.move(to: CGPoint(x: -33, y: -50))
+        path.addQuadCurve(to: CGPoint(x: 33, y: -50), control: CGPoint(x: 0, y: -58))
+        return path
+    }()
+
+    /// Flops over to one side.
+    private static let santaHat: CGPath = {
+        let path = CGMutablePath()
+        path.move(to: CGPoint(x: -34, y: -50))
+        path.addCurve(to: CGPoint(x: 12, y: -108), control1: CGPoint(x: -30, y: -84), control2: CGPoint(x: -12, y: -108))
+        path.addCurve(to: CGPoint(x: 52, y: -84), control1: CGPoint(x: 34, y: -108), control2: CGPoint(x: 50, y: -98))
+        path.addCurve(to: CGPoint(x: 34, y: -50), control1: CGPoint(x: 38, y: -88), control2: CGPoint(x: 32, y: -72))
+        path.closeSubpath()
+        return path
+    }()
+
+    private static let witchHat = rounded([CGPoint(x: -36, y: -46), CGPoint(x: 14, y: -128), CGPoint(x: 36, y: -46)], radius: 5)
+    private static let partyHat = rounded([CGPoint(x: -26, y: -48), CGPoint(x: 0, y: -110), CGPoint(x: 26, y: -48)], radius: 4)
 
     /// White around the mouth, running up between the eyes.
     private static let blaze: CGPath = {
@@ -176,7 +227,7 @@ extension FacePlayer {
         var drawings: [Drawing] = []
         if !hasLeft {
             drawings.append(Drawing(shapes: FaceArtist.shapes(for: pose, isContent: beat.isContent, showsTongue: beat.showsTongue,
-                                                              hangs: edge == .top, coat: look.coat,
+                                                              hangs: edge == .top, coat: look.coat, costume: look.costume,
                                                               transform: headTransform.concatenating(transform)),
                                     lift: 0.5))
         }

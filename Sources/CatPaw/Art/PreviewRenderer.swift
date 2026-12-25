@@ -10,8 +10,9 @@ enum PreviewRenderer {
         try write(coatSheet(), to: folder.appending(path: "coats.png"))
         try write(faceSheet(), to: folder.appending(path: "faces.png"))
         for move in Move.allCases {
-            try write(filmstrip(.init(move: move)), to: folder.appending(path: "move-\(move.rawValue).png"))
+            try write(filmstrip(Scene(.move(move))), to: folder.appending(path: "move-\(move.rawValue).png"))
         }
+        try write(wardrobe(), to: folder.appending(path: "wardrobe.png"))
         for (name, scene) in touches { try write(filmstrip(scene), to: folder.appending(path: "touch-\(name).png")) }
         try writeDemo(to: folder.appending(path: "demo.gif"))
     }
@@ -48,16 +49,34 @@ enum PreviewRenderer {
 
     /// A move with someone pretending to use the mouse.
     private struct Scene {
-        var move: Move
+        var act: Act
         /// Where the hand is, if it does something other than sit there.
         var hand: ((Double) -> CGPoint)?
         var clicks: [Double] = []
+        var release: Double?
 
-        func cursor(at time: Double) -> CGPoint { hand?(time) ?? PreviewRenderer.cursor(for: move, at: time) }
+        init(_ act: Act, hand: ((Double) -> CGPoint)? = nil, clicks: [Double] = [], release: Double? = nil) {
+            self.act = act
+            self.hand = hand
+            self.clicks = clicks
+            self.release = release
+        }
 
-        func advance(_ player: inout PerformancePlayer, _ dt: Double) {
+        func cursor(at time: Double) -> CGPoint {
+            if let hand { return hand(time) }
+            guard case let .move(move) = act else { return PreviewRenderer.cursor(for: act == .laser ? .chase : .boop, at: time) }
+            return PreviewRenderer.cursor(for: move, at: time)
+        }
+
+        var showsCursor: Bool {
+            guard case let .move(move) = act else { return act != .laser }
+            return move.isAtCursor || hand != nil
+        }
+
+        func advance(_ player: inout any Visitor, _ dt: Double) {
             let before = player.time
             player.advance(dt, cursor: cursor(at: before))
+            if let release, release >= before, release < player.time { player.release() }
             for click in clicks where click >= before && click < player.time { player.poke(at: cursor(at: click)) }
         }
     }
@@ -68,10 +87,16 @@ enum PreviewRenderer {
             { $0 < 3 ? CGPoint(x: x + 24 * sin($0 * 13), y: y + 8 * cos($0 * 13)) : CGPoint(x: 130, y: 250) }
         }
         return [
-            ("pet-wave", Scene(move: .wave, hand: rub(8, 84))),
-            ("pet-biscuits", Scene(move: .knead, hand: rub(46, 76))),
-            ("high-five", Scene(move: .wave, hand: { _ in CGPoint(x: 10, y: 96) }, clicks: [1])),
-            ("swat", Scene(move: .wave, hand: { _ in CGPoint(x: 10, y: 96) }, clicks: [0.9, 1.6, 1.9])),
+            ("pet-wave", Scene(.move(.wave), hand: rub(8, 84))),
+            ("pet-biscuits", Scene(.move(.knead), hand: rub(46, 76))),
+            ("high-five", Scene(.move(.wave), hand: { _ in CGPoint(x: 10, y: 96) }, clicks: [1])),
+            ("swat", Scene(.move(.wave), hand: { _ in CGPoint(x: 10, y: 96) }, clicks: [0.9, 1.6, 1.9])),
+            ("tail", Scene(.tail, hand: { _ in CGPoint(x: 140, y: 280) })),
+            ("tail-pull", Scene(.tail, hand: { CGPoint(x: 4 + max($0 - 1.8, 0) * 90, y: 50 + max($0 - 1.8, 0) * 140) },
+                                clicks: [1.8], release: 2.9)),
+            ("treat", Scene(.treat)),
+            ("laser", Scene(.laser)),
+            ("nose-boop", Scene(.face(.curious), hand: { _ in CGPoint(x: 6, y: 108) }, clicks: [2.6])),
         ]
     }()
 
@@ -117,19 +142,48 @@ enum PreviewRenderer {
         }
     }
 
+    /// Every coat's face, tail and paw, in every costume.
+    private static func wardrobe() -> CGImage {
+        let cell = CGSize(width: 340, height: 190)
+        return PawRenderer.image(size: CGSize(width: cell.width * 4, height: cell.height * CGFloat(Coat.allCases.count)), pixelScale: 1) { context in
+            for (row, coat) in Coat.allCases.enumerated() {
+                for (column, costume) in ([nil] + Costume.allCases).enumerated() {
+                    let tile = CGRect(x: CGFloat(column) * cell.width, y: CGFloat(row) * cell.height, width: cell.width, height: cell.height)
+                    context.saveGState()
+                    context.clip(to: tile)
+                    context.setFillColor(CGColor(gray: (row + column).isMultiple(of: 2) ? 0.95 : 0.84, alpha: 1))
+                    context.fill(tile)
+                    let look = Look(coat: coat, style: .jelly, costume: costume)
+                    var rng = SeededGenerator(seed: 4)
+                    var face: any Visitor = FacePlayer(.curious, edge: .bottom, temperament: .feline, using: &rng)
+                    var tail: any Visitor = TailPlayer(temperament: .feline, using: &rng)
+                    while face.time < 2.6 { face.advance(1.0 / 60, cursor: CGPoint(x: -60, y: 160)) }
+                    while tail.time < 1.1 { tail.advance(1.0 / 60, cursor: CGPoint(x: 400, y: 400)) }
+                    let pose = Pose(x: 0, y: 105, wrist: 0.15, splay: 1, lift: 0.5, claws: 1)
+                    let drawings = face.drawings(look, in: CGAffineTransform(translationX: tile.minX + 95, y: tile.maxY).rotated(by: .pi))
+                        + tail.drawings(look, in: CGAffineTransform(translationX: tile.minX + 232, y: tile.minY - 45))
+                        + [Drawing(shapes: PawArtist.shapes(for: pose, coat: coat, style: .jelly, costume: costume,
+                                                            transform: .init(translationX: tile.minX + 292, y: tile.minY)), lift: 0.5)]
+                    for drawing in drawings { PawRenderer.draw(drawing, in: context) }
+                    context.restoreGState()
+                }
+            }
+        }
+    }
+
     /// Where the pretend cursor is; it wanders during a chase.
     private static func cursor(for move: Move, at time: Double) -> CGPoint {
         guard move == .chase else { return CGPoint(x: 90, y: 230) }
         return CGPoint(x: 10 + 120 * sin(time * 1.5), y: 215 + 45 * cos(time * 2.3))
     }
 
-    private static func player(_ move: Move) -> PerformancePlayer {
+    private static func player(_ act: Act) -> any Visitor {
         var rng = SeededGenerator(seed: 11)
-        return PerformancePlayer(Choreography.perform(move, using: &rng), temperament: .feline)
+        return act.visitor(from: .top, temperament: .feline, using: &rng)
     }
 
     private static func duration(of scene: Scene) -> Double {
-        var player = player(scene.move)
+        var player = player(scene.act)
         while !player.isFinished, player.time < 30 { scene.advance(&player, 1.0 / 60) }
         return player.time
     }
@@ -140,7 +194,7 @@ enum PreviewRenderer {
         let step = duration(of: scene) / Double(frames)
         let size = CGSize(width: cell.width * shrink * CGFloat(columns), height: cell.height * shrink * CGFloat(frames / columns))
         return PawRenderer.image(size: size, pixelScale: 1) { context in
-            var player = player(scene.move)
+            var player = player(scene.act)
             context.scaleBy(x: shrink, y: shrink)
             for frame in 0..<frames {
                 while player.time < Double(frame) * step {
@@ -153,7 +207,7 @@ enum PreviewRenderer {
                 context.setFillColor(CGColor(gray: frame.isMultiple(of: 2) ? 0.95 : 0.9, alpha: 1))
                 context.fill(tile)
                 draw(player, coat: .ginger, style: .chubby, origin: CGPoint(x: tile.midX, y: tile.minY),
-                     cursor: scene.move.isAtCursor || scene.hand != nil ? scene.cursor(at: player.time) : nil,
+                     cursor: scene.showsCursor ? scene.cursor(at: player.time) : nil,
                      scale: 1, in: context)
                 context.restoreGState()
             }
@@ -187,17 +241,25 @@ enum PreviewRenderer {
         let size = CGSize(width: 480, height: 300)
         let rate = 25.0
         var images: [CGImage] = []
-        for (move, coat, style) in [(Move.wave, Coat.ginger, PawStyle.fluffy), (.bap, .tuxedo, .jelly),
-                                    (.chase, .socks, .chubby), (.knead, .peach, .mochi)] {
-            var player = player(move)
-            while !player.isFinished, player.time < 12 {
+        let rub: (Double) -> CGPoint = { CGPoint(x: $0 < 3.4 ? 26 * sin($0 * 12) : 150, y: $0 < 3.4 ? 66 : 230) }
+        let scenes: [(Scene, Look)] = [
+            (Scene(.move(.wave)), Look(coat: .ginger, style: .fluffy)),
+            (Scene(.move(.chase)), Look(coat: .socks, style: .chubby)),
+            (Scene(.treat), Look(coat: .marmalade, style: .jelly)),
+            (Scene(.face(.happy)), Look(coat: .marmalade, style: .jelly)),
+            (Scene(.tail), Look(coat: .tuxedo, style: .jelly)),
+            (Scene(.face(.happy), hand: rub), Look(coat: .calico, style: .mochi)),
+        ]
+        for (scene, look) in scenes {
+            var player = player(scene.act)
+            while !player.isFinished, player.time < 9 {
                 images.append(PawRenderer.image(size: size, pixelScale: 1) { context in
                     context.setFillColor(Tint(0xE9EDF2).cgColor)
                     context.fill(CGRect(origin: .zero, size: size))
-                    draw(player, coat: coat, style: style, origin: CGPoint(x: 240, y: 0),
-                         cursor: move.isAtCursor ? cursor(for: move, at: player.time) : nil, scale: 1, in: context)
+                    draw(player, coat: look.coat, style: look.style, origin: CGPoint(x: 240, y: 0),
+                         cursor: scene.showsCursor ? scene.cursor(at: player.time) : nil, scale: 1, in: context)
                 })
-                player.advance(1 / rate, cursor: cursor(for: move, at: player.time))
+                scene.advance(&player, 1 / rate)
             }
         }
         guard let file = CGImageDestinationCreateWithURL(url as CFURL, UTType.gif.identifier as CFString, images.count, nil)

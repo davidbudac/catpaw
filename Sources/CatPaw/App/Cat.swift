@@ -8,7 +8,12 @@ final class Cat {
     private var idleTimer: Timer?
     private var napTimer: Timer?
     private var restingUntil = Date.distantPast
-    private var lastMove: Move?
+    private var lastAct: Act?
+    private var lastPerch: Perch?
+    /// What it is about to come back out for.
+    private var sequel: Act?
+    private var purr = Purr()
+    private let diary = Diary()
     private var lastStyle: PawStyle?
     private var rng = SystemRandomNumberGenerator()
 
@@ -24,11 +29,22 @@ final class Cat {
         stage.onLeave = { [weak self] in
             self?.restingUntil = Date(timeIntervalSinceNow: Self.rest)
             self?.scheduleIdle()
+            self?.playSequel()
         }
-        stage.onFinish = { [weak self] in self?.onFinish() }
+        stage.onHappening = { [weak self] happening in
+            self?.diary.record(happening)
+            self?.sequel = .sequel(to: happening)
+        }
+        stage.onPurr = { [weak self] in
+            if Preferences.purr { self?.purr.hum() }
+        }
+        stage.onFinish = { [weak self] in
+            if self?.sequel == nil { self?.onFinish() }
+        }
     }
 
     func start() {
+        diary.moveIn()
         // Watching the mouse, unlike the keyboard, needs no permission.
         clicks = NSEvent.addGlobalMonitorForEvents(matching: .leftMouseDown) { [weak self] event in
             self?.clicked(count: event.clickCount)
@@ -40,14 +56,14 @@ final class Cat {
         homecoming.onWake = { [weak self] in self?.scheduleIdle() }    // one hello is enough
         homecoming.onReturn = { [weak self] in
             guard let self, Preferences.idle, !isNapping else { return }
-            perform(.wave)
+            perform(.move(.wave))
         }
         homecoming.watch()
         scheduleIdle()
     }
 
     /// Performs right away, at the cursor. `nil` lets the cat choose.
-    func perform(_ move: Move? = nil, at target: CGPoint? = nil) {
+    func perform(_ act: Act? = nil, at target: CGPoint? = nil) {
         guard !stage.isPlaying else { return }
         stage.cursor = { target ?? NSEvent.mouseLocation }
         let cursor = stage.cursor()
@@ -56,7 +72,7 @@ final class Cat {
                                        scale: Preferences.size, using: &rng) else { return }
         let pool = perch.reaches(cursor, scale: Preferences.size)
             ? repertoire : repertoire.filter(Move.outOfReach.contains)
-        play(move ?? Move.reaction(after: lastMove, from: pool, using: &rng), from: perch)
+        play(act ?? .reaction(after: lastAct, from: pool, isCalm: isCalm, using: &rng), from: perch)
     }
 
     func toggleNap() {
@@ -64,7 +80,9 @@ final class Cat {
             napTimer?.invalidate()
             napTimer = nil
         } else {
+            sequel = nil
             stage.clear()
+            sequel = nil
             napTimer = .scheduledTimer(withTimeInterval: Self.napLength, repeats: false) { [weak self] _ in
                 self?.napTimer = nil
                 self?.onNapChange()
@@ -73,9 +91,8 @@ final class Cat {
         onNapChange()
     }
 
-    private var repertoire: [Move] {
-        NSWorkspace.shared.accessibilityDisplayShouldReduceMotion ? Move.calm : Move.allCases
-    }
+    private var isCalm: Bool { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
+    private var repertoire: [Move] { isCalm ? Move.calm : Move.allCases }
 
     private func clicked(count: Int) {
         if stage.isPlaying {
@@ -86,12 +103,25 @@ final class Cat {
         }
     }
 
-    private func play(_ move: Move, from perch: Perch) {
+    private func play(_ act: Act, from perch: Perch) {
         let style = Preferences.pawStyle ?? PawStyle.next(after: lastStyle, using: &rng)
-        lastMove = move
+        lastAct = act
         lastStyle = style
-        stage.play(PerformancePlayer(Choreography.perform(move, using: &rng), temperament: Preferences.temperament),
-                   from: perch, look: Look(coat: Preferences.coat, style: style), scale: Preferences.size)
+        lastPerch = perch
+        sequel = nil
+        let place = act.halfWidth.map { perch.fitting(halfWidth: $0, scale: Preferences.size) } ?? (perch, Preferences.size)
+        stage.play(act.visitor(from: perch.edge, temperament: Preferences.temperament, using: &rng), from: place.perch,
+                   look: Look(coat: Preferences.coat, style: style, costume: Preferences.costumes ? .worn(on: Date()) : nil),
+                   scale: place.scale)
+    }
+
+    /// Some things have consequences: the cat comes back to where it just was.
+    private func playSequel() {
+        guard let act = sequel, let perch = lastPerch else { return }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) { [weak self] in
+            guard let self, sequel == act, !stage.isPlaying else { return }
+            play(act, from: perch)
+        }
     }
 
     // MARK: Things cats do for no reason
@@ -111,9 +141,9 @@ final class Cat {
         guard Preferences.idle, !isNapping, !stage.isPlaying, Self.isSomeoneWatching,
               let perch = Perch.idle(near: NSEvent.mouseLocation, displays: NSScreen.screens.map(Display.init),
                                      spot: Preferences.hidingSpot, scale: Preferences.size, using: &rng),
-              let move = Move.idle.filter({ $0 != lastMove && repertoire.contains($0) }).randomElement(using: &rng)
+              let act = Act.idle(after: lastAct, from: repertoire, isCalm: isCalm, using: &rng)
         else { return }
-        play(move, from: perch)
+        play(act, from: perch)
     }
 
     /// No point showing off to an empty chair.

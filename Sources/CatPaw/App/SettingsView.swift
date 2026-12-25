@@ -11,11 +11,17 @@ struct SettingsView: View {
     @AppStorage(Preferences.Key.chance) private var chance = Preferences.Default.chance
     @AppStorage(Preferences.Key.size) private var size = Preferences.Default.size
     @AppStorage(Preferences.Key.idle) private var idle = Preferences.Default.idle
+    @AppStorage(Preferences.Key.name) private var name = ""
+    @AppStorage(Preferences.Key.costumes) private var costumes = Preferences.Default.costumes
+    @AppStorage(Preferences.Key.purr) private var purr = Preferences.Default.purr
 
     var body: some View {
         Form {
+            Section {
+                TextField("Name", text: $name, prompt: Text("Your cat"))
+            }
             Section("Looks") {
-                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 5), spacing: 8) {
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 6), spacing: 8) {
                     ForEach(Coat.allCases) { CoatButton(coat: $0, style: pawStyle ?? .jelly, selection: $coat) }
                 }
                 .padding(.vertical, 4)
@@ -24,6 +30,7 @@ struct SettingsView: View {
                     Divider()
                     ForEach(PawStyle.allCases) { Text($0.title).tag(PawStyle?.some($0)) }
                 }
+                Toggle("Dresses up for the holidays", isOn: $costumes)
             }
             Section("Behavior") {
                 LabeledContent("Reacts to double-clicks") {
@@ -42,6 +49,10 @@ struct SettingsView: View {
                     ForEach(HidingSpot.allCases) { Text($0.title).tag($0) }
                 }
                 Toggle("Comes out on its own now and then", isOn: $idle)
+                Toggle(isOn: $purr) {
+                    Text("Purrs through the trackpad")
+                    Text("While you pet it, on trackpads with haptic feedback.")
+                }
             }
             Section {
                 LabeledContent("Paw size") {

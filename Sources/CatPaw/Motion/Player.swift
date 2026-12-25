@@ -46,7 +46,8 @@ struct PawPlayer {
     let shoulder: Double
 
     private var beats: [Beat]
-    private var index = 0
+    /// Which beat it is on.
+    private(set) var index = 0
     private var elapsed = 0.0
     private let temperament: Temperament
     /// Start over after the last beat instead of leaving.
@@ -120,12 +121,15 @@ struct PawPlayer {
         footprint = body.pose
         footprint?.squash = 1
         footprint?.lift = 0
+        footprint?.claws = 0
     }
 
     mutating func collectPrint() -> PawPrint? {
         defer { footprint = nil }
         return footprint.map { PawPrint(pose: $0, shoulder: shoulder) }
     }
+
+    var isLeaving: Bool { !repeats && index == beats.count - 1 }
 
     /// On its last visible beat, with nothing left to do but go.
     var isAboutToLeave: Bool {
@@ -143,7 +147,7 @@ struct PawPlayer {
 
     private func target(for beat: Beat, cursor: CGPoint) -> Pose {
         var pose = Pose(wrist: beat.wrist, bow: beat.bow, splay: beat.splay,
-                        squash: beat.squash, lift: beat.lift)
+                        squash: beat.squash, lift: beat.lift, claws: beat.claws)
         switch beat.aim {
         case .hidden:
             pose.x = 0

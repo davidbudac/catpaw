@@ -1,16 +1,17 @@
 # 🐾 CatPaw
 
 A cat lives behind the edge of your screen. Now and then, when you
-double-click, a paw comes out and bats at your cursor.
+double-click, a paw comes out and bats at your cursor. Or a face, to see what
+you're up to.
 
-![A paw waving, batting at the cursor, chasing it, and making biscuits](docs/demo.gif)
+![A paw waving, chasing the cursor and stealing a fish, then a happy face, a swishing tail, and a calico being petted](docs/demo.gif)
 
 The paw itself changes from visit to visit: chubby, jelly-beaned, mochi-round or
 fluffy. Or pick your favorite and it stays that way.
 
 It comes from behind the notch if your screen has one, and otherwise from the
 nearest edge. If you are too far away to reach, it just waves. It follows the cursor while it plays, and it notices when you
-[touch it](#touching-the-paw). No permissions needed, no Dock icon, and no CPU use while the cat
+[touch it](#touching-the-cat). No permissions needed, no Dock icon, and no CPU use while the cat
 is hiding.
 
 ## Install
@@ -42,6 +43,8 @@ open the app a second time to get Settings.
 | **Just the Toes** | Did you see it? |
 | **Make Biscuits** | Both paws, kneading |
 | **Big Stretch** | Only when it feels like it |
+| **Peekaboo** | The whole face, watching your cursor. A slow blink means it likes you |
+| **Swish Tail** | Please don't pull it |
 
 A tap leaves a paw print that fades after a moment.
 
@@ -49,24 +52,39 @@ Every 4–9 minutes it may also do something small on its own, unless you have
 been away from the computer. When you come back to a Mac that has been asleep for
 five minutes or more, it waves hello.
 
-### Touching the paw
+### Toys
 
-- **Pet it.** Rub the cursor over a paw that is waving, kneading, stretching or
-  showing its toes. It leans in, works its toes and stays for as long as you keep
+Both are in the menu.
+
+- **Give a Treat** drops a fish at your cursor. It won't be there for long.
+- **Laser Pointer** turns the cursor into a red dot for a while. Click to switch
+  it off.
+
+### Touching the cat
+
+- **Pet it.** Rub the cursor over its face, or over a paw that is waving, kneading,
+  stretching or showing its toes. It leans in, works its toes and stays for as long as you keep
   going. It also waits a moment before leaving if your cursor is close.
 - **High five.** Click a waving paw and it claps back. The third click gets you
   swatted. These clicks don't reach whatever is under the paw.
+- **Boop its nose.** Twice is fine.
+- **Pull its tail** and you'll have to explain yourself.
 - **Click any other paw** and it pulls back. The click goes through as usual.
+
+It writes the important things down in its **Diary**, in the menu.
 
 ## Settings
 
-- **Coat:** Charcoal, Ginger, Peach, Tan, Lilac, Silver, Tuxedo, Snow, Siamese
-  or Midnight.
+- **Name:** whatever it will answer to. Nothing, probably.
+- **Coat:** Charcoal, Ginger, Peach, Tan, Lilac, Silver, Tuxedo, Snow, Siamese,
+  Midnight, Marmalade or Calico.
+- **Dresses up for the holidays:** in December, at Halloween and at New Year.
 - **Paw:** Chubby, Jelly Beans, Mochi or Fluffy, or a different one every visit.
 - **Reacts to double-clicks:** how likely it is to come out (40% by default).
 - **Temperament:** Gentle, Snappy or Bouncy.
 - **Hides behind:** the notch if it can reach you from there, the top edge, or whichever edge
   is nearest.
+- **Purrs through the trackpad** while you pet it, if yours has haptic feedback.
 - **Paw size, unprompted visits (hellos included), open at login.**
 
 **Nap for an Hour** in the menu gives you some peace. With Reduce Motion turned
@@ -79,6 +97,7 @@ swift run CatPaw                           # run from source
 swift run CatPaw -coat ginger -chance 1    # override settings for one launch
 swift run CatPaw play chase                # one trick at the cursor, then quit
 swift run CatPaw play boop 900 400         # …or at a fixed point (y goes up)
+swift run CatPaw play peekaboo             # also: tail, treat, laser
 swift run CatPaw render previews           # every coat, trick and touch as images
 swift test
 ```
@@ -101,13 +120,16 @@ needs a Developer ID Application certificate and a login saved with
 - **`Motion/`** — A `Move` is written as a list of `Beat`s ("hover near the
   cursor with the paw raised", "tap"). Beats only set targets; a spring simulation
   moves the paw toward them, so momentum carries from one beat to the next and the
-  paw can follow a moving cursor. It is deterministic given a random seed.
+  paw can follow a moving cursor. It is deterministic given a random seed. The
+  face, the tail and the toys work the same way; each is a `Visitor`, and an `Act`
+  names everything that can happen.
 - **`Stage/`** — `Perch` picks where the paw comes from. The window is
-  click-through except right on a waving paw, sits above the menu bar, and exists
-  only while a paw is out,
-  drawing at the display's refresh rate.
+  click-through except right on a face, a tail or a waving paw. It sits above the
+  menu bar and exists only while the cat is out, drawing at the display's refresh
+  rate.
 - **`Art/`** — `PawArtist` turns a pose into flat vector shapes. The arm and paw
   share one centreline, so the wrist bends without a seam. `PawStyle` holds the
   proportions of each of the four paws. A raised paw grows
   slightly and its shadow softens, which is what makes a tap look like a tap.
+  Costumes are passed in, so nothing that draws depends on the date.
 - **`App/`** — `Cat` decides when to come out; the rest is menu and settings.

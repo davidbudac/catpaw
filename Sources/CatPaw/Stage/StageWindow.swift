@@ -38,6 +38,8 @@ final class StageView: NSView {
     /// Called with the global location of clicks that land on this view instead
     /// of what is underneath.
     var onClick: (CGPoint) -> Void = { _ in }
+    /// Called when the button of such a click comes up, wherever that is.
+    var onRelease: () -> Void = {}
 
     init() {
         super.init(frame: .zero)
@@ -57,6 +59,8 @@ final class StageView: NSView {
         guard let window else { return }
         onClick(window.convertPoint(toScreen: event.locationInWindow))
     }
+
+    override func mouseUp(with event: NSEvent) { onRelease() }
 
     func show(_ drawings: [Drawing], scale: CGFloat) {
         CATransaction.begin()

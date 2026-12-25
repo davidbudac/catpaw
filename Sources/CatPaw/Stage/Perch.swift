@@ -44,8 +44,8 @@ struct Perch: Equatable {
     /// Global, y-up.
     var origin: CGPoint
     var display: CGRect
-    /// How wide the hiding place is, if it is the notch.
-    var width: CGFloat?
+    /// The hiding place, if it is the notch.
+    var notch: CGRect?
 
     /// Picks a hiding place for a reaction at `cursor`.
     static func choose(for cursor: CGPoint, displays: [Display], spot: HidingSpot, scale: CGFloat,
@@ -57,7 +57,7 @@ struct Perch: Equatable {
             // Keep the paw under the notch, not beside it.
             let room = max(notch.width / 2 - 46 * scale, 0)
             let x = min(max(cursor.x, notch.midX - room), notch.midX + room)
-            let perch = Perch(edge: .top, origin: CGPoint(x: x, y: notch.minY), display: frame, width: notch.width)
+            let perch = Perch(edge: .top, origin: CGPoint(x: x, y: notch.minY), display: frame, notch: notch)
             if spot == .top || perch.reaches(cursor, scale: scale) { return perch }
         }
 
@@ -86,7 +86,7 @@ struct Perch: Equatable {
         guard let display = nearest(to: cursor, of: displays) else { return nil }
         let frame = display.frame
         if let notch = display.notch, spot != .anyEdge {
-            return Perch(edge: .top, origin: CGPoint(x: notch.midX, y: notch.minY), display: frame, width: notch.width)
+            return Perch(edge: .top, origin: CGPoint(x: notch.midX, y: notch.minY), display: frame, notch: notch)
         }
         let fraction = CGFloat.random(in: 0.2...0.8, using: &rng)
         func perch(on edge: Edge) -> Perch {
@@ -107,8 +107,8 @@ struct Perch: Equatable {
             ?? displays.min { $0.frame.distance(to: cursor) < $1.frame.distance(to: cursor) }
     }
 
-    init(edge: Edge, origin: CGPoint, display: CGRect, width: CGFloat? = nil) {
-        self.width = width
+    init(edge: Edge, origin: CGPoint, display: CGRect, notch: CGRect? = nil) {
+        self.notch = notch
         self.edge = edge
         self.origin = origin
         self.display = display
@@ -125,6 +125,19 @@ struct Perch: Equatable {
         case .right: CGPoint(x: frame.maxX, y: y)
         }
         self.init(edge: edge, origin: origin, display: frame)
+    }
+
+    /// The same place, moved just enough to fit something wide, and the
+    /// largest scale at which that is hidden completely.
+    func fitting(halfWidth: CGFloat, scale: CGFloat) -> (perch: Perch, scale: CGFloat) {
+        if let notch {
+            var perch = self
+            perch.origin.x = notch.midX
+            return (perch, min(scale, notch.width / 2 / halfWidth))
+        }
+        let along = edge.isHorizontal ? origin.x : origin.y
+        // `init` keeps 80 units clear of the corners.
+        return (Perch(on: edge, of: display, along: along, scale: scale * (halfWidth + 24) / 80), scale)
     }
 
     /// Converts a global point into the local frame, in points.
@@ -148,9 +161,9 @@ struct Perch: Equatable {
     /// The smallest window that fits everything a paw could do from here.
     /// It ends at the perch, so the arm is cut off cleanly at the screen edge
     /// or the bottom of the notch and can never show beside the notch.
-    func stageFrame(scale: CGFloat) -> CGRect {
-        let depth = (Reach.maximum + 130) * scale
-        let half = (Reach.maximum * sin(Reach.maximumAngle) + 140) * scale
+    func stageFrame(scale: CGFloat, wholeScreen: Bool = false) -> CGRect {
+        let depth = wholeScreen ? display.width + display.height : (Reach.maximum + 130) * scale
+        let half = wholeScreen ? display.width + display.height : (Reach.maximum * sin(Reach.maximumAngle) + 140) * scale
         let rect = switch edge {
         case .top: CGRect(x: origin.x - half, y: origin.y - depth, width: half * 2, height: depth)
         case .bottom: CGRect(x: origin.x - half, y: origin.y, width: half * 2, height: depth)

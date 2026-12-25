@@ -40,7 +40,7 @@ struct Tint: Equatable {
 
 /// The cat's colouring: flat fills only.
 enum Coat: String, CaseIterable, Identifiable {
-    case socks, ginger, peach, tan, lilac, silver, tuxedo, snow, siamese, midnight
+    case socks, ginger, peach, tan, lilac, silver, tuxedo, snow, siamese, midnight, marmalade, calico
 
     struct Palette {
         var fur: Tint
@@ -52,6 +52,8 @@ enum Coat: String, CaseIterable, Identifiable {
         /// The short creases between toes.
         var crease: Tint
         var eyes: Tint
+        /// Two colours of blotches, for a calico.
+        var patches: (warm: Tint, dark: Tint)?
     }
 
     var id: String { rawValue }
@@ -68,14 +70,18 @@ enum Coat: String, CaseIterable, Identifiable {
         case .snow: "Snow"
         case .siamese: "Siamese"
         case .midnight: "Midnight"
+        case .marmalade: "Marmalade"
+        case .calico: "Calico"
         }
     }
 
     var palette: Palette {
         func coat(_ fur: UInt32, stripe: UInt32? = nil, beans: UInt32, mitten: UInt32? = nil,
-                  crease: UInt32, eyes: UInt32) -> Palette {
+                  crease: UInt32, eyes: UInt32,
+                  patches: (warm: UInt32, dark: UInt32)? = nil) -> Palette {
             Palette(fur: Tint(fur), stripe: stripe.map(Tint.init), beans: Tint(beans),
-                    mitten: mitten.map(Tint.init), crease: Tint(crease), eyes: Tint(eyes))
+                    mitten: mitten.map(Tint.init), crease: Tint(crease), eyes: Tint(eyes),
+                    patches: patches.map { (Tint($0.warm), Tint($0.dark)) })
         }
         return switch self {
         case .socks: coat(0x858585, stripe: 0x636363, beans: 0xFAC7CC, crease: 0x6B6B6B, eyes: 0xB9D36A)
@@ -88,6 +94,8 @@ enum Coat: String, CaseIterable, Identifiable {
         case .snow: coat(0xF8F5F0, beans: 0xF7A8B4, crease: 0xD8D1C8, eyes: 0x6CB4E4)
         case .siamese: coat(0xEFE0CB, beans: 0xC98F8C, mitten: 0x6B4F43, crease: 0x523A30, eyes: 0x5AA9E6)
         case .midnight: coat(0x36363F, beans: 0x6E6470, crease: 0x25252C, eyes: 0xF4C542)
+        case .marmalade: coat(0xFF9F52, stripe: 0xF27A2B, beans: 0xF7A8B4, mitten: 0xFBF5EC, crease: 0xDCD0C2, eyes: 0x8DBF5A)
+        case .calico: coat(0xFAF4EA, beans: 0xF7A8B4, crease: 0xD9CFC3, eyes: 0x9CC36B, patches: (warm: 0xF29A4C, dark: 0x4A4048))
         }
     }
 }

@@ -6,14 +6,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var statusItem: NSStatusItem!
     private var settings: NSWindow?
 
-    /// Set by `CatPaw play <move> [x y]`: perform once, then quit.
-    var encore: (move: Move, target: CGPoint?)?
+    /// Set by `CatPaw play <act> [x y]`: perform once, then quit.
+    var encore: (act: Act, target: CGPoint?)?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         Preferences.registerDefaults()
         if let encore {
             cat.onFinish = { NSApp.terminate(nil) }
-            return cat.perform(encore.move, at: encore.target)
+            return cat.perform(encore.act, at: encore.target)
         }
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         statusItem.button?.image = NSImage(systemSymbolName: "pawprint.fill", accessibilityDescription: "CatPaw")
@@ -40,13 +40,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     func menuNeedsUpdate(_ menu: NSMenu) {
         menu.removeAllItems()
         menu.addItem(item("Come Out and Play", #selector(playAnything), key: "p"))
+        for act in [Act.treat, .laser] { menu.addItem(item(act)) }
+        menu.addItem(.separator())
 
         let moves = NSMenu()
-        for move in Move.allCases {
-            let item = item(move.title, #selector(playMove))
-            item.representedObject = move
-            moves.addItem(item)
-        }
+        for act in Act.tricks { moves.addItem(item(act)) }
         menu.addItem(withTitle: "Tricks", action: nil, keyEquivalent: "").submenu = moves
 
         let coats = NSMenu()
@@ -58,11 +56,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
         menu.addItem(withTitle: "Coat", action: nil, keyEquivalent: "").submenu = coats
 
+        let diary = NSMenu()
+        for line in Diary().lines { diary.addItem(withTitle: line, action: nil, keyEquivalent: "") }
+        menu.addItem(withTitle: Preferences.name.map { "\($0)’s Diary" } ?? "Diary", action: nil, keyEquivalent: "").submenu = diary
+
         menu.addItem(.separator())
         menu.addItem(item(cat.isNapping ? "Wake Up" : "Nap for an Hour", #selector(toggleNap)))
         menu.addItem(item("Settings…", #selector(openSettings), key: ","))
         menu.addItem(.separator())
         menu.addItem(NSMenuItem(title: "Quit CatPaw", action: #selector(NSApplication.terminate), keyEquivalent: "q"))
+    }
+
+    private func item(_ act: Act) -> NSMenuItem {
+        let item = item(act.title, #selector(playAct))
+        item.representedObject = act
+        return item
     }
 
     private func item(_ title: String, _ action: Selector, key: String = "") -> NSMenuItem {
@@ -73,7 +81,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     @objc private func playAnything() { cat.perform() }
 
-    @objc private func playMove(_ sender: NSMenuItem) { cat.perform(sender.representedObject as? Move) }
+    @objc private func playAct(_ sender: NSMenuItem) { cat.perform(sender.representedObject as? Act) }
 
     @objc private func pickCoat(_ sender: NSMenuItem) {
         if let coat = sender.representedObject as? Coat { Preferences.coat = coat }

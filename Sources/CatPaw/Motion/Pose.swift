@@ -12,8 +12,8 @@ struct Pose: Equatable {
     init(channels: SIMD8<Double>) { self.channels = channels }
 
     init(x: Double = 0, y: Double = 0, wrist: Double = 0, bow: Double = 0,
-         splay: Double = 0, squash: Double = 1, lift: Double = 0) {
-        channels = SIMD8(x, y, wrist, bow, splay, squash, lift, 0)
+         splay: Double = 0, squash: Double = 1, lift: Double = 0, claws: Double = 0) {
+        channels = SIMD8(x, y, wrist, bow, splay, squash, lift, claws)
     }
 
     /// Centre of the palm.
@@ -29,6 +29,9 @@ struct Pose: Equatable {
     var squash: Double { get { channels[5] } set { channels[5] = newValue } }
     /// Height above the desktop: 0 touches it, 1 hovers.
     var lift: Double { get { channels[6] } set { channels[6] = newValue } }
+
+    /// 0 is sheathed, 1 is out.
+    var claws: Double { get { channels[7] } set { channels[7] = newValue } }
 
     var palm: CGPoint { CGPoint(x: x, y: y) }
 

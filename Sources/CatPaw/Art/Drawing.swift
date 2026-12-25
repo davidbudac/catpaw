@@ -12,6 +12,7 @@ struct Drawing {
 struct Look {
     var coat: Coat
     var style: PawStyle
+    var costume: Costume?
 }
 
 extension PerformancePlayer: Visitor {
@@ -22,7 +23,7 @@ extension PerformancePlayer: Visitor {
                     lift: nil, opacity: print.opacity * PawArtist.printStrength)
         } + paws.filter { !$0.isFinished }.map { paw in
             let pose = paw.pose
-            return Drawing(shapes: PawArtist.shapes(for: pose, shoulder: paw.shoulder, coat: look.coat, style: look.style,
+            return Drawing(shapes: PawArtist.shapes(for: pose, shoulder: paw.shoulder, coat: look.coat, style: look.style, costume: look.costume,
                                                     transform: transform),
                            lift: pose.lift)
         }

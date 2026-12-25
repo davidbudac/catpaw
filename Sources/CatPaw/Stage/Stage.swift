@@ -23,6 +23,8 @@ final class Stage: NSObject {
     var onLeave: () -> Void = {}
     /// Called when something worth remembering happens.
     var onHappening: (Happening) -> Void = { _ in }
+    /// Called on every frame while the cat is being petted.
+    var onPurr: () -> Void = {}
     /// Called when nothing is left to see, prints included.
     var onFinish: () -> Void = {}
 
@@ -33,12 +35,13 @@ final class Stage: NSObject {
         super.init()
         // The global monitor only hears about clicks that go to other apps.
         window.stage.onClick = { [weak self] in self?.poke(at: $0) }
+        window.stage.onRelease = { [weak self] in self?.show?.player.release() }
     }
 
     func play(_ player: any Visitor, from perch: Perch, look: Look, scale: CGFloat) {
         guard !isPlaying else { return }
         strike()
-        let frame = perch.stageFrame(scale: scale)
+        let frame = perch.stageFrame(scale: scale, wholeScreen: player.needsWholeScreen)
         window.setFrame(frame, display: false)
         show = Show(player: player, perch: perch, look: look, scale: scale,
                     transform: perch.transform(into: frame, scale: scale))
@@ -83,6 +86,7 @@ final class Stage: NSObject {
         self.show = show
         catchClicks(in: show)
         happenings.forEach(onHappening)
+        if show.player.isPurring { onPurr() }
         if isLeaving { onLeave() }
 
         guard !show.player.isFinished else { return clear() }

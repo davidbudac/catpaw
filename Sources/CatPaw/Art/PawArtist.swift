@@ -12,7 +12,7 @@ struct PawShape {
 /// Arm and paw share one centreline, so the wrist bends like a joint and the
 /// limb widens into the palm with no seam.
 enum PawArtist {
-    static func shapes(for pose: Pose, shoulder: Double = 0, coat: Coat, style: PawStyle,
+    static func shapes(for pose: Pose, shoulder: Double = 0, coat: Coat, style: PawStyle, costume: Costume? = nil,
                        transform: CGAffineTransform) -> [PawShape] {
         let palette = coat.palette
         let pawTint = palette.mitten ?? palette.fur
@@ -28,13 +28,24 @@ enum PawArtist {
         if let stripe = palette.stripe {
             for path in limb.stripes() { add(path, stripe) }
         }
+        if let patches = palette.patches {
+            for (i, path) in limb.patches().enumerated() { add(path, i.isMultiple(of: 2) ? patches.warm : patches.dark) }
+        }
         if let mitten = palette.mitten { add(limb.mitten(), mitten) }
+        if costume == .santa {
+            let sleeve = limb.sleeve()
+            add(sleeve.cloth, Tint(0xD93A3F))
+            add(sleeve.trim, Tint(0xFBF8F3))
+        }
 
         let splay = CGFloat(min(max(pose.splay, -1.2), 1.3))
         let paw = limb.pawTransform(pose)
         let toes = (0..<4).map { toe($0, splay: splay, metrics) }
         if metrics.hasFluff { add(fluff(metrics), pawTint, paw) }
         add(palm(metrics), pawTint, paw)
+        if pose.claws > 0.05 {
+            for toe in toes { add(claw(metrics, out: min(pose.claws, 1.1)), Tint(0xEDE6D8), toe.concatenating(paw)) }
+        }
         for toe in toes { add(ellipse(metrics.toe), pawTint, toe.concatenating(paw)) }
         if metrics.hasCreases {
             for i in 0..<3 { add(crease(between: i, splay: splay, metrics), palette.crease, paw) }
@@ -91,6 +102,17 @@ enum PawArtist {
             (bean, CGAffineTransform(translationX: 0, y: m.beanShift).concatenating(toe(i, splay: splay, m)))
         } + [(m.hasHeartPad ? heart : pad,
               CGAffineTransform(translationX: 0, y: m.padShift).scaledBy(x: m.padScale, y: m.padScale))]
+    }
+
+    /// Slides out from behind the toe.
+    private static func claw(_ m: PawStyle.Metrics, out: CGFloat) -> CGPath {
+        let root = m.toe.height / 2 - 6, tip = m.toe.height / 2 + 8.5 * out
+        let path = CGMutablePath()
+        path.move(to: CGPoint(x: -4, y: root))
+        path.addQuadCurve(to: CGPoint(x: 1.5, y: tip), control: CGPoint(x: -3.6, y: tip - 4))
+        path.addQuadCurve(to: CGPoint(x: 4, y: root), control: CGPoint(x: 4.4, y: tip - 6))
+        path.closeSubpath()
+        return path
     }
 
     private static func ellipse(_ size: CGSize) -> CGPath {
@@ -283,13 +305,26 @@ private struct Limb {
         return path
     }
 
+    /// A costume's sleeve, a little wider than the arm, and its fluffy cuff.
+    func sleeve() -> (cloth: CGPath, trim: CGPath) {
+        let arm = joints.filter { $0.distance > 40 }
+        let cuff = CGMutablePath()
+        cuff.addLines(between: stride(from: CGFloat(-1), through: 1, by: 0.25).map { surface(at: 38, across: $0 * 1.08) })
+        return (ribbon(arm.map { surface($0, across: -1.16) }, arm.map { surface($0, across: 1.16) }),
+                cuff.copy(strokingWithWidth: 17, lineCap: .round, lineJoin: .round, miterLimit: 1))
+    }
+
     /// Tabby markings wrapped around alternate sides of the arm.
-    func stripes() -> [CGPath] {
+    func stripes() -> [CGPath] { markings(from: 16, every: 34, thickness: 6.5) }
+
+    /// Large blotches, never reaching all the way around.
+    func patches() -> [CGPath] { markings(from: 44, every: 72, thickness: 27) }
+
+    private func markings(from first: CGFloat, every spacing: CGFloat, thickness: CGFloat) -> [CGPath] {
         let last = (joints.first?.distance ?? 0) - 12
-        return stride(from: CGFloat(16), to: last, by: 34).enumerated().map { i, distance in
+        return stride(from: first, to: last, by: spacing).enumerated().map { i, distance in
             let side: CGFloat = i.isMultiple(of: 2) ? 1 : -1
             let reach: CGFloat = i % 3 == 1 ? 1.05 : 1.3
-            let thickness: CGFloat = 6.5
             var upper: [CGPoint] = [], lower: [CGPoint] = []
             for k in 0...10 {
                 let t = sin(CGFloat(k) / 10 * .pi / 2)    // denser toward the rounded tip

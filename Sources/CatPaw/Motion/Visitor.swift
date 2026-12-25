@@ -12,11 +12,16 @@ protocol Visitor {
     /// Whether a click at `point` must not reach what is underneath.
     func catchesClick(at point: CGPoint) -> Bool
 
+    /// Seconds since it came out.
+    var time: Double { get }
     /// The cat is gone, though it may have left something that is still fading.
     var hasLeft: Bool { get }
     var isFinished: Bool { get }
     var isPurring: Bool { get }
     mutating func collectHappenings() -> [Happening]
+
+    /// Whether it draws beyond the reach of a paw.
+    var needsWholeScreen: Bool { get }
 
     /// Back to front.
     func drawings(_ look: Look, in transform: CGAffineTransform) -> [Drawing]
@@ -24,6 +29,7 @@ protocol Visitor {
 
 extension Visitor {
     mutating func release() {}
+    var needsWholeScreen: Bool { false }
 }
 
 /// Things a cat would remember.
