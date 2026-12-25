@@ -52,8 +52,8 @@ been away from the computer.
   showing its toes. It leans in, works its toes and stays for as long as you keep
   going. It also waits a moment before leaving if your cursor is close.
 - **High five.** Click a waving paw and it claps back. The third click gets you
-  swatted.
-- **Click any other paw** and it pulls back.
+  swatted. These clicks don't reach whatever is under the paw.
+- **Click any other paw** and it pulls back. The click goes through as usual.
 
 ## Settings
 
@@ -100,7 +100,8 @@ needs a Developer ID Application certificate and a login saved with
   moves the paw toward them, so momentum carries from one beat to the next and the
   paw can follow a moving cursor. It is deterministic given a random seed.
 - **`Stage/`** — `Perch` picks where the paw comes from. The window is
-  click-through, sits above the menu bar, and exists only while a paw is out,
+  click-through except right on a waving paw, sits above the menu bar, and exists
+  only while a paw is out,
   drawing at the display's refresh rate.
 - **`Art/`** — `PawArtist` turns a pose into flat vector shapes. The arm and paw
   share one centreline, so the wrist bends without a seam. `PawStyle` holds the

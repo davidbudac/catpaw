@@ -47,6 +47,9 @@ enum Move: String, CaseIterable, Identifiable {
     /// comes close. Paws at the cursor are too busy, and a shy one runs.
     var enjoysCompany: Bool { !isAtCursor && self != .peek }
 
+    /// Whether a click on the paw is a high five rather than a nuisance.
+    var wantsHighFive: Bool { self == .wave }
+
     /// Moves the cat does unprompted, away from the cursor.
     static let idle: [Move] = [.stretch, .knead, .toes, .peek]
 

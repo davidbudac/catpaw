@@ -25,6 +25,12 @@ final class Stage: NSObject {
 
     var isPlaying: Bool { show != nil }
 
+    override init() {
+        super.init()
+        // The global monitor only hears about clicks that go to other apps.
+        window.stage.onClick = { [weak self] in self?.poke(at: $0) }
+    }
+
     func play(_ performance: Performance, from perch: Perch, coat: Coat, style: PawStyle,
               temperament: Temperament, scale: CGFloat) {
         guard show == nil else { return }
@@ -52,6 +58,7 @@ final class Stage: NSObject {
         show = nil
         window.stage.show([], scale: 1)
         window.orderOut(nil)
+        window.ignoresMouseEvents = true
         onFinish()
     }
 
@@ -61,6 +68,7 @@ final class Stage: NSObject {
         lastFrame = link.timestamp
         show.player.advance(elapsed, cursor: localUnits(cursor(), in: show))
         self.show = show
+        catchClicks(in: show)
 
         guard !show.player.isFinished else { return clear() }
         window.stage.show(show.player.paws.filter { !$0.isFinished }.map { paw in
@@ -69,6 +77,14 @@ final class Stage: NSObject {
                                                   transform: show.transform),
                          lift: pose.lift)
         }, scale: show.scale)
+    }
+
+    /// Takes the mouse only while it is on a paw that wants the click.
+    private func catchClicks(in show: Show) {
+        // Leave a press or a drag that is under way with whoever has it.
+        guard NSEvent.pressedMouseButtons == 0 else { return }
+        let ignores = !show.player.catchesClick(at: localUnits(NSEvent.mouseLocation, in: show))
+        if window.ignoresMouseEvents != ignores { window.ignoresMouseEvents = ignores }
     }
 
     private func localUnits(_ point: CGPoint, in show: Show) -> CGPoint {

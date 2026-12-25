@@ -1,17 +1,20 @@
 import AppKit
 import QuartzCore
 
-/// Transparent, click-through window that floats above the menu bar and Dock.
-/// It only exists on screen while a paw is out.
-final class StageWindow: NSWindow {
+/// Transparent window that floats above the menu bar and Dock. It only exists
+/// on screen while a paw is out, and lets clicks through unless told otherwise.
+/// A non-activating panel, so that clicking the paw leaves the app you are
+/// working in at the front.
+final class StageWindow: NSPanel {
     let stage = StageView()
 
     init() {
-        super.init(contentRect: .zero, styleMask: .borderless, backing: .buffered, defer: true)
+        super.init(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: true)
         isOpaque = false
         backgroundColor = .clear
         hasShadow = false
         ignoresMouseEvents = true
+        hidesOnDeactivate = false    // panels do by default, and this app is never active
         isReleasedWhenClosed = false
         animationBehavior = .none
         collectionBehavior = [.canJoinAllSpaces, .stationary, .fullScreenAuxiliary, .ignoresCycle]
@@ -32,6 +35,10 @@ final class StageWindow: NSWindow {
 final class StageView: NSView {
     private var paws: [PawLayer] = []
 
+    /// Called with the global location of clicks that land on this view instead
+    /// of what is underneath.
+    var onClick: (CGPoint) -> Void = { _ in }
+
     init() {
         super.init(frame: .zero)
         wantsLayer = true
@@ -43,6 +50,13 @@ final class StageView: NSView {
     override var isFlipped: Bool { true }
 
     @available(*, unavailable) required init?(coder: NSCoder) { fatalError() }
+
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+
+    override func mouseDown(with event: NSEvent) {
+        guard let window else { return }
+        onClick(window.convertPoint(toScreen: event.locationInWindow))
+    }
 
     struct Drawing {
         var shapes: [PawShape]

@@ -214,7 +214,7 @@ struct PerformancePlayer {
     /// five, up to a point; any other paw bolts.
     mutating func poke(at point: CGPoint) {
         guard mood != .upset, isTouching(point) else { return }
-        guard move == .wave else { return flinch() }
+        guard move.wantsHighFive else { return flinch() }
         pokes += 1
         if pokes >= Self.pokeLimit {
             mood = .upset
@@ -238,6 +238,12 @@ struct PerformancePlayer {
     /// Whether `point` (local, paw units) is on a visible paw.
     func isTouching(_ point: CGPoint) -> Bool {
         distance(to: point) < Self.touch
+    }
+
+    /// Whether a click at `point` is meant for the paw alone and must not reach
+    /// what is underneath. Other paws would only be in the way.
+    func catchesClick(at point: CGPoint) -> Bool {
+        move.wantsHighFive && isTouching(point)
     }
 
     private static let touch = 52.0

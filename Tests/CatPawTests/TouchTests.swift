@@ -102,4 +102,24 @@ final class TouchTests: XCTestCase {
         finish(&player, cursor: away)
         XCTAssertLessThan(player.time, 3.8)
     }
+
+    func testOnlyAWavingPawKeepsClicksToItself() {
+        for move in Move.allCases {
+            var player = player(move)
+            XCTAssertFalse(player.catchesClick(at: CGPoint(x: 0, y: 5)), "\(move) isn't out yet")
+            while player.time < 0.8 { player.advance(1.0 / 60, cursor: away) }
+            let paw = player.paws[0]
+            let palm = CGPoint(x: paw.shoulder + paw.body.pose.x, y: paw.body.pose.y)
+            XCTAssertEqual(player.catchesClick(at: palm), move == .wave, "\(move)")
+            XCTAssertFalse(player.catchesClick(at: CGPoint(x: palm.x + 60, y: palm.y)), "\(move)")
+        }
+    }
+
+    func testStageWindowNeverTakesFocusOrBlocksClicksByDefault() {
+        let window = StageWindow()
+        XCTAssertTrue(window.ignoresMouseEvents)
+        XCTAssertTrue(window.styleMask.contains(.nonactivatingPanel))
+        XCTAssertFalse(window.canBecomeKey)
+        XCTAssertFalse(window.hidesOnDeactivate)
+    }
 }
