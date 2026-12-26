@@ -54,6 +54,8 @@ enum Coat: String, CaseIterable, Identifiable {
         var eyes: Tint
         /// Two colours of blotches, for a calico.
         var patches: (warm: Tint, dark: Tint)?
+        var innerEar: Tint
+        var nose: Tint
     }
 
     var id: String { rawValue }
@@ -78,10 +80,13 @@ enum Coat: String, CaseIterable, Identifiable {
     var palette: Palette {
         func coat(_ fur: UInt32, stripe: UInt32? = nil, beans: UInt32, mitten: UInt32? = nil,
                   crease: UInt32, eyes: UInt32,
-                  patches: (warm: UInt32, dark: UInt32)? = nil) -> Palette {
-            Palette(fur: Tint(fur), stripe: stripe.map(Tint.init), beans: Tint(beans),
-                    mitten: mitten.map(Tint.init), crease: Tint(crease), eyes: Tint(eyes),
-                    patches: patches.map { (Tint($0.warm), Tint($0.dark)) })
+                  patches: (warm: UInt32, dark: UInt32)? = nil, innerEar: UInt32? = nil, nose: UInt32 = 0xEE7F94) -> Palette {
+            // Pink, with a little of the fur in it.
+            let ear = Tint(fur).mixed(with: Tint(0xF58FA3), 0.12).mixed(with: Tint(0xFFB9C4), 0.85)
+            return Palette(fur: Tint(fur), stripe: stripe.map(Tint.init), beans: Tint(beans),
+                           mitten: mitten.map(Tint.init), crease: Tint(crease), eyes: Tint(eyes),
+                           patches: patches.map { (Tint($0.warm), Tint($0.dark)) },
+                           innerEar: innerEar.map(Tint.init) ?? ear, nose: Tint(nose))
         }
         return switch self {
         case .socks: coat(0x858585, stripe: 0x636363, beans: 0xFAC7CC, crease: 0x6B6B6B, eyes: 0xB9D36A)
@@ -92,8 +97,8 @@ enum Coat: String, CaseIterable, Identifiable {
         case .silver: coat(0xC7C7C7, stripe: 0xA3A3A3, beans: 0xFF969E, crease: 0xA9A9A9, eyes: 0x8CC084)
         case .tuxedo: coat(0x33333A, beans: 0xF7A8B4, mitten: 0xF7F4EF, crease: 0xD3CCC4, eyes: 0xF2C94C)
         case .snow: coat(0xF8F5F0, beans: 0xF7A8B4, crease: 0xD8D1C8, eyes: 0x6CB4E4)
-        case .siamese: coat(0xEFE0CB, beans: 0xC98F8C, mitten: 0x6B4F43, crease: 0x523A30, eyes: 0x5AA9E6)
-        case .midnight: coat(0x36363F, beans: 0x6E6470, crease: 0x25252C, eyes: 0xF4C542)
+        case .siamese: coat(0xEFE0CB, beans: 0xC98F8C, mitten: 0x6B4F43, crease: 0x523A30, eyes: 0x5AA9E6, innerEar: 0xD9A19C)
+        case .midnight: coat(0x36363F, beans: 0x6E6470, crease: 0x25252C, eyes: 0xF4C542, innerEar: 0x8A6B7C, nose: 0xB07F90)
         case .marmalade: coat(0xFF9F52, stripe: 0xF27A2B, beans: 0xF7A8B4, mitten: 0xFBF5EC, crease: 0xDCD0C2, eyes: 0x8DBF5A)
         case .calico: coat(0xFAF4EA, beans: 0xF7A8B4, crease: 0xD9CFC3, eyes: 0x9CC36B, patches: (warm: 0xF29A4C, dark: 0x4A4048))
         }
