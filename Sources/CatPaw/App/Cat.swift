@@ -44,6 +44,7 @@ final class Cat {
 
     func start() {
         diary.moveIn()
+        Preferences.design?.prepare()
         // Watching the mouse, unlike the keyboard, needs no permission.
         clicks = NSEvent.addGlobalMonitorForEvents(matching: .leftMouseDown) { [weak self] event in
             self?.clicked(count: event.clickCount)
@@ -121,7 +122,7 @@ final class Cat {
                                   toward: CGPoint(x: mouse.x / place.scale, y: mouse.y / place.scale),
                                   temperament: Preferences.temperament, using: &rng)
         let costume = Preferences.costumes ? Costume.worn(on: Date(), movedIn: diary.movedIn) : nil
-        stage.play(visitor, from: place.perch, look: Look(coat: Preferences.coat, style: style, costume: costume), scale: place.scale)
+        stage.play(visitor, from: place.perch, look: Look(coat: Preferences.coat, style: style, costume: costume, design: Preferences.design), scale: place.scale)
     }
 
     private func remember(_ happening: Happening) {

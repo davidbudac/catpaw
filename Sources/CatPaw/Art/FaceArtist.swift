@@ -136,8 +136,8 @@ enum FaceArtist {
         if open > 0.6 { add(ellipse(x + w * 0.38, y + h * 0.4, 2.8, 2.8), Tint(0xFFFFFF), place) }
     }
 
-    static func heart(at point: CGPoint, size: CGFloat, transform: CGAffineTransform) -> PawShape? {
-        var full = CGAffineTransform(translationX: point.x, y: point.y).scaledBy(x: size, y: size).concatenating(transform)
+    static func heart(_ transform: CGAffineTransform) -> PawShape? {
+        var full = transform
         let path = CGMutablePath()
         path.move(to: CGPoint(x: 0, y: 9))
         path.addCurve(to: CGPoint(x: 0, y: -5), control1: CGPoint(x: -17, y: -3), control2: CGPoint(x: -8, y: -15))
@@ -274,7 +274,13 @@ extension FacePlayer {
     func drawings(_ look: Look, in transform: CGAffineTransform) -> [Drawing] {
         var drawings: [Drawing] = []
         if !hasLeft {
-            drawings.append(Drawing(shapes: FaceArtist.shapes(for: pose, isContent: beat.isContent, showsTongue: beat.showsTongue, yawn: yawn,
+            let head = HeadPose(face: pose, isContent: beat.isContent, showsTongue: beat.showsTongue, yawn: yawn, hangs: edge == .top)
+            // A head with more chin leaves the more quickly.
+            let shy = Self.depth(.shy, edge), leaving = max(shy - pose.depth, 0) / (shy - Self.depth(.hidden, edge))
+            let tucked = CGAffineTransform(translationX: 0, y: edge == .top ? -(look.design?.tuck ?? 0) * leaving : 0)
+            drawings.append(Drawing(shapes: look.design?.face(for: head, costume: look.costume,
+                                                              transform: headTransform.concatenating(tucked).concatenating(transform))
+                                        ?? FaceArtist.shapes(for: pose, isContent: beat.isContent, showsTongue: beat.showsTongue, yawn: yawn,
                                                               hangs: edge == .top, coat: look.coat, costume: look.costume,
                                                               transform: headTransform.concatenating(transform)),
                                     lift: 0.5))
@@ -295,10 +301,9 @@ extension FacePlayer {
         for heart in hearts {
             // Hearts rise straight up the screen from where they were let go.
             let upright = CGAffineTransform(translationX: heart.center.x, y: heart.center.y).rotated(by: -edge.angle)
-            if let shape = FaceArtist.heart(at: heart.offset, size: 0.85 + 0.3 * min(heart.age, 1),
-                                            transform: upright.concatenating(transform)) {
-                drawings.append(Drawing(shapes: [shape], lift: nil, opacity: heart.opacity))
-            }
+            let size = 0.85 + 0.3 * min(heart.age, 1)
+            let place = upright.translatedBy(x: heart.offset.x, y: heart.offset.y).scaledBy(x: size, y: size).concatenating(transform)
+            drawings.append(Drawing(shapes: look.things.heart(place), lift: nil, opacity: heart.opacity))
         }
         return drawings
     }

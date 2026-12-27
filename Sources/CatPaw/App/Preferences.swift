@@ -14,6 +14,8 @@ enum Preferences {
         static let name = "name"
         static let costumes = "costumes"
         static let purr = "purr"
+        static let design = "design"
+        static let colorway = "colorway"
     }
 
     enum Default {
@@ -41,6 +43,15 @@ enum Preferences {
     static var coat: Coat {
         get { store.string(forKey: Key.coat).flatMap(Coat.init) ?? Default.coat }
         set { store.set(newValue.rawValue, forKey: Key.coat) }
+    }
+
+    /// What the cat is made of, or `nil` if it is simply drawn, in one of the coats.
+    static var design: Design? {
+        get { store.string(forKey: Key.design).flatMap(Design.Kind.init).map { Design(kind: $0, colorway: store.integer(forKey: Key.colorway)) } }
+        set {
+            store.set(newValue?.kind.rawValue, forKey: Key.design)
+            newValue?.prepare()
+        }
     }
 
     /// The paw the cat always has, or `nil` for a different one each visit.

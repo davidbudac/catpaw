@@ -51,6 +51,7 @@ enum TailArtist {
 
 extension TailPlayer {
     func drawings(_ look: Look, in transform: CGAffineTransform) -> [Drawing] {
-        hasLeft ? [] : [Drawing(shapes: TailArtist.shapes(along: spine, coat: look.coat, transform: transform), lift: 0.4)]
+        hasLeft ? [] : [Drawing(shapes: look.design?.tail(along: spine, transform: transform)
+                                    ?? TailArtist.shapes(along: spine, coat: look.coat, transform: transform), lift: 0.4)]
     }
 }

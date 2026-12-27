@@ -17,11 +17,31 @@ enum PawRenderer {
         }
         context.beginTransparencyLayer(auxiliaryInfo: nil)
         for shape in shapes {
+            if let picture = shape.picture {
+                draw(picture, within: picture.isClipped ? shape.path : nil, in: context)
+                continue
+            }
             context.addPath(shape.path)
             context.setFillColor(shape.tint.cgColor)
             context.fillPath()
         }
         context.endTransparencyLayer()
+        context.restoreGState()
+    }
+
+    private static func draw(_ picture: Picture, within path: CGPath?, in context: CGContext) {
+        context.saveGState()
+        if let path {
+            context.addPath(path)
+            context.clip()
+        }
+        context.concatenate(picture.place)
+        // Images are drawn from the bottom up.
+        context.translateBy(x: picture.frame.minX, y: picture.frame.maxY)
+        context.scaleBy(x: 1, y: -1)
+        context.interpolationQuality = .high
+        context.setAlpha(picture.opacity)
+        context.draw(picture.image, in: CGRect(origin: .zero, size: picture.frame.size))
         context.restoreGState()
     }
 
@@ -34,6 +54,22 @@ enum PawRenderer {
         context.scaleBy(x: pixelScale, y: -pixelScale)
         draw(context)
         return context.makeImage()!
+    }
+
+    /// A face looking up from the bottom of a tile. Without a design it is drawn, in the given coat.
+    static func portrait(_ kind: Design.Kind?, coat: Coat = .ginger, size: CGSize = CGSize(width: 124, height: 84)) -> CGImage {
+        image(size: size) { context in
+            let transform = CGAffineTransform(translationX: size.width / 2, y: 53).scaledBy(x: 0.56, y: 0.56)
+            let head = HeadPose(face: FacePose(open: 1, ears: 1))
+            if let portrait = kind?.artist.portrait {
+                var canvas = Canvas(transform: transform)
+                canvas.add(portrait)
+                return draw(canvas.shapes, in: context)
+            }
+            draw(kind.map { Design(kind: $0).face(for: head, transform: transform) }
+                    ?? FaceArtist.shapes(for: head.face, isContent: false, showsTongue: false, hangs: false, coat: coat, costume: nil, transform: transform),
+                 in: context)
+        }
     }
 
     /// A paw waving from the top of a small tile, for the coat picker.

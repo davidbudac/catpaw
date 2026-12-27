@@ -99,7 +99,7 @@ struct GiftPlayer: Visitor {
         var drawings: [Drawing] = []
         let upright = CGAffineTransform(translationX: spot.x, y: spot.y).rotated(by: -edge.angle).scaledBy(x: Self.size, y: Self.size)
         if kept == nil, !hasLeft {
-            let shapes = GiftArtist.shapes(gift, transform: upright.rotated(by: 0.18 * side).concatenating(transform))
+            let shapes = look.things.gift(gift, upright.rotated(by: 0.18 * side).concatenating(transform))
             drawings.append(Drawing(shapes: shapes, lift: 0.1))
         }
         if !hasLeft { drawings.append(paw.drawing(look, in: transform)) }
@@ -108,10 +108,11 @@ struct GiftPlayer: Visitor {
             let s = kept / Self.farewell, fade = min((1 - s) / 0.45, 1)
             let rise = upright.translatedBy(x: 0, y: -34 * (1 - pow(1 - s, 3)))
             let size = 1 + 0.35 * sin(min(s * 3, 1) * .pi / 2)
-            drawings.append(Drawing(shapes: GiftArtist.shapes(gift, transform: rise.scaledBy(x: size, y: size).concatenating(transform)),
+            drawings.append(Drawing(shapes: look.things.gift(gift, rise.scaledBy(x: size, y: size).concatenating(transform)),
                                     lift: 0.6, opacity: fade))
-            let hearts = [-1.0, 1].compactMap {
-                FaceArtist.heart(at: CGPoint(x: 34 * $0, y: -8 - 26 * s), size: 0.5 + 0.4 * min(s * 4, 1), transform: rise.concatenating(transform))
+            let hearts = [-1.0, 1].flatMap { side in
+                let size = 0.5 + 0.4 * min(s * 4, 1)
+                return look.things.heart(rise.translatedBy(x: 34 * side, y: -8 - 26 * s).scaledBy(x: size, y: size).concatenating(transform))
             }
             drawings.append(Drawing(shapes: hearts, lift: nil, opacity: fade))
         }

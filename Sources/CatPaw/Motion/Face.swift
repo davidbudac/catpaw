@@ -269,9 +269,13 @@ struct FacePlayer: Visitor {
 
     private var isVisible: Bool { !hasLeft && pose.depth > Self.depth(.hidden, edge) + 30 }
 
+    /// How far down a hand on the face can be.
+    private var chin = 60.0
+    mutating func wear(_ look: Look) { chin = 60 + (look.design?.tuck ?? 0) }
+
     private func isOnFace(_ point: CGPoint, margin: Double = 0) -> Bool {
         let p = onHead(point)
-        return isVisible && hypot(p.x / (76 + margin), p.y / (60 + margin)) < 1
+        return isVisible && hypot(p.x / (76 + margin), p.y / ((p.y > 0 ? chin : 60) + margin)) < 1
     }
 
     func catchesClick(at point: CGPoint) -> Bool { isOnFace(point) }

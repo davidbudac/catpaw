@@ -44,7 +44,7 @@ enum YarnArtist {
         return shapes
     }
 
-    static func thread(_ points: [SIMD2<Double>], tint: Tint, transform: CGAffineTransform) -> [PawShape] {
+    static func line(through points: [SIMD2<Double>]) -> CGPath {
         let spots = points.map { CGPoint(x: $0.x, y: $0.y) }
         let path = CGMutablePath()
         path.move(to: spots[0])
@@ -52,8 +52,12 @@ enum YarnArtist {
             path.addQuadCurve(to: CGPoint(x: (a.x + b.x) / 2, y: (a.y + b.y) / 2), control: a)
         }
         path.addLine(to: spots[spots.count - 1])
+        return path
+    }
+
+    static func thread(_ points: [SIMD2<Double>], tint: Tint, transform: CGAffineTransform) -> [PawShape] {
         var transform = transform
-        return [path.copy(strokingWithWidth: 3, lineCap: .round, lineJoin: .round, miterLimit: 1).copy(using: &transform)]
+        return [line(through: points).copy(strokingWithWidth: 3, lineCap: .round, lineJoin: .round, miterLimit: 1).copy(using: &transform)]
             .compactMap { $0.map { PawShape(path: $0, tint: tint.darkened(by: 0.12)) } }
     }
 }

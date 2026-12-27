@@ -19,6 +19,7 @@ iconset="$out/CatPaw.iconset"
 rm -rf "$app" "$iconset"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources" "$iconset"
 cp "$binary" "$app/Contents/MacOS/CatPaw"
+cp -R Sources/CatPaw/Pictures "$app/Contents/Resources/Pictures"
 
 for size in 16 32 128 256 512; do
     "$binary" icon "$iconset/icon_${size}x${size}.png" "$size"

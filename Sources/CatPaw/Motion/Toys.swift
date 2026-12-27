@@ -61,7 +61,7 @@ struct TreatPlayer: Visitor {
             let local = CGAffineTransform(translationX: fish.x, y: fish.y).rotated(by: -edge.angle - 0.35)
                 .scaledBy(x: 1 + 0.7 * height, y: 1 + 0.7 * height)
             // Under the paw, but over its prints.
-            drawings.insert(Drawing(shapes: ToyArtist.fish(local.concatenating(transform)), lift: 0.15 + height,
+            drawings.insert(Drawing(shapes: look.things.fish(local.concatenating(transform)), lift: 0.15 + height,
                                     opacity: min(time / 0.12, 1)),
                             at: paw.prints.count)
         }
@@ -101,6 +101,6 @@ struct LaserPlayer: Visitor {
 
     func drawings(_ look: Look, in transform: CGAffineTransform) -> [Drawing] {
         // On top of the paw, like light.
-        paw.drawings(look, in: transform) + (brightness > 0 ? ToyArtist.laser(at: dot, brightness: brightness, transform) : [])
+        paw.drawings(look, in: transform) + (brightness > 0 ? look.things.laser(at: dot, brightness: brightness, transform) : [])
     }
 }

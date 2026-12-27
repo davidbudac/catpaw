@@ -40,6 +40,8 @@ final class Stage: NSObject {
 
     func play(_ player: any Visitor, from perch: Perch, look: Look, scale: CGFloat) {
         guard !isPlaying else { return }
+        var player = player
+        player.wear(look)
         strike()
         let frame = perch.stageFrame(scale: scale, wholeScreen: player.needsWholeScreen)
         window.setFrame(frame, display: false)

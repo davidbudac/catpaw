@@ -307,10 +307,9 @@ struct YarnPlayer: Visitor {
 
     func drawings(_ look: Look, in transform: CGAffineTransform) -> [Drawing] {
         guard !hasLeft else { return [] }
-        let tint = YarnArtist.tints[color]
         return [
-            Drawing(shapes: YarnArtist.thread(yarn.thread, tint: tint, transform: transform), lift: nil),
-            Drawing(shapes: YarnArtist.ball(at: ball, radius: Yarn.radius * (isHeld ? 1.08 : 1), turn: yarn.turn, tint: tint, transform: transform),
+            Drawing(shapes: look.things.thread(yarn.thread, color: color, transform), lift: look.things.threadLift),
+            Drawing(shapes: look.things.ball(at: ball, radius: Yarn.radius * (isHeld ? 1.08 : 1), turn: yarn.turn, color: color, transform),
                     lift: isHeld ? 0.9 : 0.15),
             paw.drawing(look, in: transform),
         ]

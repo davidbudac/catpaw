@@ -6,6 +6,7 @@ struct SettingsView: View {
 
     @AppStorage(Preferences.Key.coat) private var coat = Preferences.Default.coat
     @AppStorage(Preferences.Key.pawStyle) private var pawStyle: PawStyle?
+    @AppStorage(Preferences.Key.design) private var design: Design.Kind?
     @AppStorage(Preferences.Key.temperament) private var temperament = Preferences.Default.temperament
     @AppStorage(Preferences.Key.hidingSpot) private var hidingSpot = Preferences.Default.hidingSpot
     @AppStorage(Preferences.Key.chance) private var chance = Preferences.Default.chance
@@ -21,14 +22,26 @@ struct SettingsView: View {
                 TextField("Name", text: $name, prompt: Text("Your cat"))
             }
             Section("Looks") {
-                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 6), spacing: 8) {
-                    ForEach(Coat.allCases) { CoatButton(coat: $0, style: pawStyle ?? .jelly, selection: $coat) }
+                HStack(spacing: 8) {
+                    Tile(title: "Drawn", image: PawRenderer.portrait(nil, coat: coat), isSelected: design == nil) { design = nil }
+                    ForEach(Design.Kind.offered) { kind in
+                        Tile(title: kind.title, image: Self.portraits[kind]!, isSelected: design == kind) { design = kind }
+                    }
                 }
                 .padding(.vertical, 4)
-                Picker("Paw", selection: $pawStyle) {
-                    Text("Different every visit").tag(PawStyle?.none)
-                    Divider()
-                    ForEach(PawStyle.allCases) { Text($0.title).tag(PawStyle?.some($0)) }
+                // The others have a coat and paws of their own.
+                if design == nil {
+                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 6), spacing: 8) {
+                        ForEach(Coat.allCases) { one in
+                            Tile(title: one.title, image: Self.paws[pawStyle ?? .jelly]![one]!, isSelected: one == coat) { coat = one }
+                        }
+                    }
+                    .padding(.vertical, 4)
+                    Picker("Paw", selection: $pawStyle) {
+                        Text("Different every visit").tag(PawStyle?.none)
+                        Divider()
+                        ForEach(PawStyle.allCases) { Text($0.title).tag(PawStyle?.some($0)) }
+                    }
                 }
                 Toggle("Dresses up for the holidays", isOn: $costumes)
             }
@@ -72,34 +85,36 @@ struct SettingsView: View {
         .frame(width: 480)
         .fixedSize()
     }
-}
 
-private struct CoatButton: View {
-    let coat: Coat
-    let style: PawStyle
-    @Binding var selection: Coat
-
-    private static let thumbnails = Dictionary(uniqueKeysWithValues: PawStyle.allCases.map { style in
+    private static let paws = Dictionary(uniqueKeysWithValues: PawStyle.allCases.map { style in
         (style, Dictionary(uniqueKeysWithValues: Coat.allCases.map { ($0, PawRenderer.thumbnail($0, style: style)) }))
     })
+    private static let portraits = Dictionary(uniqueKeysWithValues: Design.Kind.offered.map { ($0, PawRenderer.portrait($0)) })
+}
+
+/// Something to pick by its picture.
+private struct Tile: View {
+    let title: String
+    let image: CGImage
+    let isSelected: Bool
+    let pick: () -> Void
 
     var body: some View {
-        let isSelected = coat == selection
-        Button { selection = coat } label: {
+        Button(action: pick) {
             VStack(spacing: 4) {
-                Image(Self.thumbnails[style]![coat]!, scale: 2, label: Text(coat.title))
+                Image(image, scale: 2, label: Text(title))
                     .frame(maxWidth: .infinity)
                     .background(Color(white: 0.72), in: .rect(cornerRadius: 8))
                     .overlay {
                         RoundedRectangle(cornerRadius: 8)
                             .strokeBorder(Color.accentColor, lineWidth: isSelected ? 3 : 0)
                     }
-                Text(coat.title).font(.caption).foregroundStyle(isSelected ? .primary : .secondary)
+                Text(title).font(.caption).foregroundStyle(isSelected ? .primary : .secondary)
             }
             .contentShape(.rect)
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(coat.title)
+        .accessibilityLabel(title)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 }

@@ -106,8 +106,47 @@ private final class PawLayer {
         for (i, layer) in pool.enumerated() {
             let shape = i < drawing.shapes.count ? drawing.shapes[i] : nil
             layer.contentsScale = contentsScale
-            layer.path = shape?.path
-            layer.fillColor = shape?.tint.cgColor
+            if let shape, let picture = shape.picture {
+                layer.show(picture, within: picture.isClipped ? shape.path : nil)
+            } else {
+                layer.showNoPicture()
+                layer.path = shape?.path
+                layer.fillColor = shape?.tint.cgColor
+            }
         }
+    }
+}
+
+/// A shape layer can show an image instead: contents go under the path.
+private extension CAShapeLayer {
+    func show(_ picture: Picture, within path: CGPath?) {
+        self.path = nil
+        // Uploaded once, then only moved about.
+        if (contents as AnyObject?) !== picture.image {
+            contents = picture.image
+            minificationFilter = .trilinear
+        }
+        anchorPoint = .zero
+        bounds = picture.frame
+        position = picture.frame.origin.applying(picture.place)
+        let place = picture.place
+        setAffineTransform(CGAffineTransform(a: place.a, b: place.b, c: place.c, d: place.d, tx: 0, ty: 0))
+        opacity = Float(picture.opacity)
+        guard let path else { return mask = nil }
+        let clip = mask as? CAShapeLayer ?? CAShapeLayer()
+        var back = place.inverted()
+        clip.path = path.copy(using: &back)
+        clip.contentsScale = contentsScale * hypot(place.a, place.b)
+        if mask !== clip { mask = clip }
+    }
+
+    func showNoPicture() {
+        guard contents != nil else { return }
+        contents = nil
+        mask = nil
+        bounds = .zero
+        position = .zero
+        setAffineTransform(.identity)
+        opacity = 1
     }
 }

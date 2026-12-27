@@ -12,3 +12,6 @@ build/
 # Xcode (if opened later)
 *.xcodeproj/xcuserdata/
 DerivedData/
+
+# Python
+__pycache__/

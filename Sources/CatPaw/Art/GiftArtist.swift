@@ -127,10 +127,15 @@ enum GiftArtist {
     }
 
     /// For the diary.
-    static func icon(_ gift: Gift) -> NSImage {
+    static func icon(_ gift: Gift, by artist: any ThingArtist.Type) -> NSImage {
         let size = CGSize(width: 18, height: 18)
+        let bounds = artist.gift(gift, .identity).reduce(CGRect.null) { $0.union($1.path.boundingBoxOfPath) }
+        // The longer ones shrink until they fit.
+        let scale = min(0.34, size.width / max(bounds.width, bounds.height))
+        let x = min(max(9, -bounds.minX * scale), size.width - bounds.maxX * scale)
+        let y = min(max(9, -bounds.minY * scale), size.height - bounds.maxY * scale)
         let image = PawRenderer.image(size: size, pixelScale: 3) { context in
-            PawRenderer.draw(shapes(gift, transform: CGAffineTransform(translationX: 9, y: 9).scaledBy(x: 0.34, y: 0.34)), in: context, shadow: false)
+            PawRenderer.draw(artist.gift(gift, CGAffineTransform(translationX: x, y: y).scaledBy(x: scale, y: scale)), in: context, shadow: false)
         }
         return NSImage(cgImage: image, size: size)
     }

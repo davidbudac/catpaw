@@ -5,6 +5,20 @@ import CoreGraphics
 struct PawShape {
     var path: CGPath
     var tint: Tint
+    /// Drawn instead of the tint.
+    var picture: Picture?
+}
+
+/// A piece of a photograph, or something that looks like one.
+struct Picture {
+    let image: CGImage
+    /// What the image fills in its own frame, y down.
+    let frame: CGRect
+    /// From its own frame to where the shape's path is.
+    var place: CGAffineTransform
+    var opacity: CGFloat = 1
+    /// Only shows inside the path, which otherwise just says where it is.
+    var isClipped = false
 }
 
 /// Turns a pose into flat vector shapes, back to front.
@@ -181,7 +195,7 @@ enum PawArtist {
 }
 
 /// The arm's centreline from shoulder to palm, with a width at every point.
-private struct Limb {
+struct Limb {
     private struct Joint {
         var point: CGPoint
         /// Heading: 0 points along +y, positive turns toward +x.
@@ -193,7 +207,7 @@ private struct Limb {
     private var joints: [Joint] = []
     private let metrics: PawStyle.Metrics
 
-    private static let pawLength: CGFloat = 40
+    static let pawLength: CGFloat = 40
     /// How far above the wrist a mitten ends.
     private static let cuff: CGFloat = 20
 
@@ -275,7 +289,14 @@ private struct Limb {
         return CGPoint(x: joint.point.x + cos(joint.angle) * half, y: joint.point.y - sin(joint.angle) * half)
     }
 
-    private func surface(at distance: CGFloat, across: CGFloat) -> CGPoint {
+    /// How far the arm reaches back from the wrist.
+    var length: CGFloat { joints.first?.distance ?? 0 }
+
+    func heading(at distance: CGFloat) -> CGFloat {
+        (joints.first { $0.distance <= distance } ?? joints[joints.count - 1]).angle
+    }
+
+    func surface(at distance: CGFloat, across: CGFloat) -> CGPoint {
         // Joints run from the shoulder (largest distance) to the palm (smallest).
         guard let i = joints.indices.dropFirst().first(where: { joints[$0].distance <= distance })
         else { return surface(joints[joints.count - 1], across: across) }

@@ -23,6 +23,7 @@ struct HuntPlayer: Visitor {
         isPouncing ? paw.advance(dt, cursor: cursor) : face.advance(dt, cursor: cursor)
     }
 
+    mutating func wear(_ look: Look) { face.wear(look) }
     mutating func poke(at point: CGPoint) { isPouncing ? paw.poke(at: point) : face.poke(at: point) }
     func catchesClick(at point: CGPoint) -> Bool { face.catchesClick(at: point) }
     mutating func collectHappenings() -> [Happening] { face.collectHappenings() }
@@ -70,6 +71,7 @@ struct WashPlayer: Visitor {
     var isFinished: Bool { face.isFinished && paw.isFinished }
     var isPurring: Bool { face.isPurring }
 
+    mutating func wear(_ look: Look) { face.wear(look) }
     mutating func poke(at point: CGPoint) { face.poke(at: point) }
     func catchesClick(at point: CGPoint) -> Bool { face.catchesClick(at: point) }
     mutating func collectHappenings() -> [Happening] { face.collectHappenings() }
@@ -116,12 +118,15 @@ struct WashPlayer: Visitor {
     func drawings(_ look: Look, in transform: CGAffineTransform) -> [Drawing] {
         var drawings = face.drawings(look, in: transform)
         guard !paw.isFinished else { return drawings }
-        drawings.append(paw.drawing(look, in: transform))
+        // Next to the mouth, not in front of it.
+        let aside = CGFloat(side) * (look.design?.kind.artist.elbowRoom ?? 0), turn = face.headTransform
+        drawings.append(paw.drawing(look, in: CGAffineTransform(translationX: turn.a * aside, y: turn.b * aside).concatenating(transform)))
         if task == .licking || task == .caught {
             // Long strokes, and stuck halfway when caught.
             let reach = task == .caught ? 0.45 : 0.5 + 0.5 * sin(face.time * 2 * .pi * 2.6)
-            let shapes = FaceArtist.tongue(toward: side, reach: reach, transform: face.headTransform.concatenating(transform))
-            drawings.append(Drawing(shapes: [shapes], lift: nil))
+            let mouth = face.headTransform.concatenating(transform)
+            let own = look.design?.tongue(toward: side, reach: reach, transform: mouth) ?? []
+            drawings.append(Drawing(shapes: own.isEmpty ? [FaceArtist.tongue(toward: side, reach: reach, transform: mouth)] : own, lift: nil))
         }
         return drawings
     }

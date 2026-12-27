@@ -5,6 +5,7 @@ import AppKit
 //   CatPaw                    run as a menu-bar app
 //   CatPaw play <act> [x y]   do one thing at the cursor (or a point), then quit
 //   CatPaw render <folder>    draw every move to image files, no window
+//   CatPaw render-designs <folder>   draw the designs being tried out
 //   CatPaw icon <file> <px>   draw the app icon
 
 private func fail(_ message: String) -> Never {
@@ -20,6 +21,10 @@ switch arguments.first {
 case "render":
     guard let folder = arguments.dropFirst().first else { fail("usage: CatPaw render <folder>") }
     try PreviewRenderer.render(to: URL(filePath: folder))
+    exit(0)
+case "render-designs":
+    guard let folder = arguments.dropFirst().first else { fail("usage: CatPaw render-designs <folder>") }
+    try PreviewRenderer.renderDesigns(to: URL(filePath: folder))
     exit(0)
 case "icon":
     guard let file = arguments.dropFirst().first, let pixels = arguments.dropFirst(2).first.flatMap(Int.init)

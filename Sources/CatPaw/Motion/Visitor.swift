@@ -4,6 +4,8 @@ import CoreGraphics
 ///
 /// Points are in the perch's local frame, in paw units.
 protocol Visitor {
+    /// Some looks are easier to touch than others.
+    mutating func wear(_ look: Look)
     mutating func advance(_ dt: Double, cursor: CGPoint)
     /// The mouse button went down at `point`, which may be nowhere near.
     mutating func poke(at point: CGPoint)
@@ -28,6 +30,7 @@ protocol Visitor {
 }
 
 extension Visitor {
+    mutating func wear(_ look: Look) {}
     mutating func release() {}
     var needsWholeScreen: Bool { false }
 }

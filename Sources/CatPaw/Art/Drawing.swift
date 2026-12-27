@@ -13,12 +13,15 @@ struct Look {
     var coat: Coat
     var style: PawStyle
     var costume: Costume?
+    /// Drawn in an entirely different manner; the coat and the paw don't apply.
+    var design: Design?
 }
 
 extension PerformancePlayer: Visitor {
     func drawings(_ look: Look, in transform: CGAffineTransform) -> [Drawing] {
         prints.map { print in
-            Drawing(shapes: PawArtist.print(for: print.pose, shoulder: print.shoulder, coat: look.coat, style: look.style,
+            Drawing(shapes: look.design?.print(for: print.pose, shoulder: print.shoulder, transform: transform)
+                        ?? PawArtist.print(for: print.pose, shoulder: print.shoulder, coat: look.coat, style: look.style,
                                             transform: transform),
                     lift: nil, opacity: print.opacity * PawArtist.printStrength)
         } + paws.filter { !$0.isFinished }.map { $0.drawing(look, in: transform) }
@@ -28,7 +31,8 @@ extension PerformancePlayer: Visitor {
 extension PawPlayer {
     func drawing(_ look: Look, in transform: CGAffineTransform) -> Drawing {
         let pose = pose
-        return Drawing(shapes: PawArtist.shapes(for: pose, shoulder: shoulder, coat: look.coat, style: look.style, costume: look.costume,
+        return Drawing(shapes: look.design?.paw(for: pose, shoulder: shoulder, costume: look.costume, transform: transform)
+                           ?? PawArtist.shapes(for: pose, shoulder: shoulder, coat: look.coat, style: look.style, costume: look.costume,
                                                 transform: transform),
                        lift: pose.lift)
     }
