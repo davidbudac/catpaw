@@ -132,7 +132,7 @@ extension PictureArtist {
                     .rotated(by: -toe.angle * (1 + 0.15 * splay)).translatedBy(x: 0, y: 9 * (min(pose.claws, 1.1) - 1)).concatenating(paw))
             }
         }
-        canvas.add(cat["paw"], at: (splay + 1.2) / 2.5, paw)
+        canvas.add(cat[canvas.palmDown ? "paw-back" : "paw"], at: (splay + 1.2) / 2.5, paw)
     }
 
     func drawPrint(on canvas: inout Canvas) {

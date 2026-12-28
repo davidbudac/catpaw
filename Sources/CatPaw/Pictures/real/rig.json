@@ -140,6 +140,13 @@
    "height": 96,
    "frames": 9
   },
+  "paw-back": {
+   "x": -52,
+   "y": -40,
+   "width": 104,
+   "height": 96,
+   "frames": 9
+  },
   "claw": {
    "x": -9,
    "y": -11,

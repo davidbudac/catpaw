@@ -11,6 +11,21 @@ final class DesignTests: XCTestCase {
         }
     }
 
+    /// Gifts are slid along under the toes, so the beans must not show.
+    func testGiftsArePushedWithThePalmDown() {
+        for kind in Design.Kind.allCases where kind != .doodle {    // always seen from the back
+            let pose = Pose(y: 120), design = Design(kind: kind)
+            func look(_ shapes: [PawShape]) -> [String] { shapes.map { "\($0.path.boundingBoxOfPath) \($0.tint) \($0.picture.map { ObjectIdentifier($0.image).hashValue } ?? 0)" } }
+            let back = look(design.paw(for: pose, shoulder: 0, palmDown: true, transform: .identity))
+            XCTAssertNotEqual(back, look(design.paw(for: pose, shoulder: 0, transform: .identity)), "\(kind)")
+            var rng = SeededGenerator(seed: 1)
+            var gift = GiftPlayer(.key, edge: .top, temperament: .feline, using: &rng)
+            while gift.time < 1 { gift.advance(1.0 / 60, cursor: .zero) }
+            let paw = gift.drawings(Look(coat: .ginger, style: .jelly, design: design), in: .identity).last!
+            XCTAssertEqual(look(paw.shapes), look(design.paw(for: gift.paw.pose, shoulder: 0, palmDown: true, transform: .identity)), "\(kind)")
+        }
+    }
+
     /// Drawn on every refresh of the display, up to 120 times a second.
     func testDrawingIsQuick() {
         for kind in Design.Kind.allCases {

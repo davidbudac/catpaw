@@ -46,6 +46,7 @@ struct Dumpling: DesignArtist {
             for toe in toes { canvas.add(.ellipse(toe.x + toward.dx * 22 * t, toe.y + toward.dy * 22 * t, 18.5 * size, 19 * size), tint, paw) }
         }
         canvas.local = paw
+        if canvas.palmDown { return canvas.add(CGPath.creases([-0.4, 0.4], from: 24, to: 35).stroked(2.6), deep) }
         // The faintest of beans.
         for (t, amount) in [(1, 0.45), (0.8, 0.62), (0.58, 0.72)] as [(CGFloat, CGFloat)] {
             let tint = pale.mixed(with: blush, amount)

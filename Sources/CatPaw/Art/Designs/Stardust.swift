@@ -60,6 +60,11 @@ struct Stardust: DesignArtist {
         for (i, distance) in stride(from: CGFloat(12), to: limb.length, by: 15).enumerated() {
             glint(i, 3.1, on: &canvas, limb.place(distance, across: [0.1, -0.62, 0.55, -0.2, 0.7, -0.5, 0.28][i % 7]))
         }
+        if canvas.palmDown {
+            canvas.local = paw
+            canvas.add(CGPath.creases([-0.7, 0, 0.7], from: 26, to: 39).stroked(2.2), rim)
+            return canvas.add(.sparkle(8), moon, .init(translationX: 0, y: -4))
+        }
         // Each bean has a halo.
         for (i, place) in toes.enumerated() {
             for (t, amount) in [(1, 0.35), (0.76, 0.6)] as [(CGFloat, CGFloat)] { canvas.add(.ellipse(0, 1, 9.6 * t, 10.4 * t), night.mixed(with: violet, amount), place) }

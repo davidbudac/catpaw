@@ -62,6 +62,10 @@ struct Folk: DesignArtist {
         }
         canvas.add(.ellipse(0, 0, 36, 33), fur)
         for toe in toes { canvas.add(.ellipse(0, 0, 15.5, 17), fur, toe) }
+        if canvas.palmDown {
+            canvas.add(CGPath.creases([-0.72, 0, 0.72], from: 26, to: 40).stroked(2.4), light)
+            return rosette(17, on: &canvas, .init(translationX: 0, y: -4))
+        }
         // One big flower: the toes are its outer petals.
         for toe in toes { canvas.add(.petal(20, 13.5), red, toe.translatedBy(x: 0, y: -8.5)) }
         for toe in toes { canvas.add(.petal(10, 5.5), gold, toe.translatedBy(x: 0, y: -4)) }

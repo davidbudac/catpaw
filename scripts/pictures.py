@@ -228,6 +228,35 @@ def make_ears(kit, cat, head, box):
     return face
 
 
+def turn_over(im, box):
+    """The back of a paw, for which there is no picture: fur from the arm above it goes over the beans."""
+    x, y = points(box)
+    h, w = x.shape
+    paw = crop(im, (box[0], box[1] - 96, box[2], box[3]), box)
+    alpha = paw[..., 3]
+    b, g, r = (paw[..., i] for i in range(3))
+    beans = cv2.dilate(((r - g) - (g - b) > .11).astype(np.uint8) * (y > -26), np.ones((5 * K, 5 * K), np.uint8)).astype(np.float32)
+    # The light on the paw, going by the fur around the beans.
+    known = (alpha * (1 - beans))[..., None]
+    soft = lambda v, s: cv2.GaussianBlur(v, (0, 0), s * K).reshape(h, w, -1)
+    light = soft(paw[..., :3] * known, 9) / np.maximum(soft(known, 9), 1e-3)
+    # The hairs are those of the arm, which is narrower.
+    wide = cv2.remap(im, ((x * .62 - box[0]) * K).astype(np.float32), ((y + 40) * .9 * K).astype(np.float32), cv2.INTER_CUBIC)[..., :3]
+    fur = light * 1.02 + (wide - soft(wide, 3)) * 1.1
+    # Its own hairs stay along the edge.
+    deep = cv2.distanceTransform((np.pad(alpha, 1) > .9).astype(np.uint8), cv2.DIST_L2, 5)[1:-1, 1:-1] / K
+    cover = np.maximum(smooth((deep - 1) / 5), beans * smooth(deep / 2)) * smooth((y + 34) / 12)
+    # Toes are round, with a fold between them, where the fur looks deeper in colour.
+    r, a = np.hypot(x, y), np.arctan2(x, y)
+    shade = np.ones_like(x)
+    for at, start in ((-.56, 20), (0, 22), (.56, 20)):
+        across, along = (a - at) * r, smooth((r - start) / 18) * (np.abs(a - at) < 1)
+        shade *= 1 - along * (.3 * np.exp(-(across / 1.2) ** 2) + .2 * np.exp(-(across / 4.5) ** 2))
+    fur = np.clip(fur, 0, 1) * alpha[..., None]
+    out = np.dstack([(paw[..., :3] * (1 - cover[..., None]) + fur * cover[..., None]) * shade[..., None] ** np.array([1.3, 1.05, .8]), alpha])
+    return cap(out.astype(np.float32))
+
+
 def make_paw(kit, cat, sources):
     paw = cat["paw"]
     im, m = load(sources / f"{kit.name}-paw.png"), similarity(paw["at"], (0, 0), paw["scale"])
@@ -241,10 +270,11 @@ def make_paw(kit, cat, sources):
     # The toes fan out from the middle of the palm.
     weight = smooth((r - 10) / 18) * (1 - smooth((np.abs(a) - 1.25) / .8))
     fade = smooth((y + 36) / 16)[..., None].astype(np.float32)
-    def splayed(s):
+    def splayed(whole, s):
         b, far = a / (1 + .13 * s * weight), r - 3.2 * s * weight
         return bend(whole, box, far * np.sin(b), far * np.cos(b)) * fade
-    kit.add("paw", box, *[splayed(-1.2 + 2.5 * i / 8) for i in range(9)])
+    back = turn_over(pick(im, m, (box[0], box[1] - 96, box[2], box[3])), box)
+    for key, side in (("paw", whole), ("paw-back", back)): kit.add(key, box, *[splayed(side, -1.2 + 2.5 * i / 8) for i in range(9)])
 
     # A claw, with its root at the top: ivory, darker where it leaves the toe.
     n = 96

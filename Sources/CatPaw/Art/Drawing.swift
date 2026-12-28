@@ -29,11 +29,11 @@ extension PerformancePlayer: Visitor {
 }
 
 extension PawPlayer {
-    func drawing(_ look: Look, in transform: CGAffineTransform) -> Drawing {
+    func drawing(_ look: Look, palmDown: Bool = false, in transform: CGAffineTransform) -> Drawing {
         let pose = pose
-        return Drawing(shapes: look.design?.paw(for: pose, shoulder: shoulder, costume: look.costume, transform: transform)
+        return Drawing(shapes: look.design?.paw(for: pose, shoulder: shoulder, costume: look.costume, palmDown: palmDown, transform: transform)
                            ?? PawArtist.shapes(for: pose, shoulder: shoulder, coat: look.coat, style: look.style, costume: look.costume,
-                                                transform: transform),
+                                                palmDown: palmDown, transform: transform),
                        lift: pose.lift)
     }
 }

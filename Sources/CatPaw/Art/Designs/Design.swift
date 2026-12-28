@@ -48,8 +48,8 @@ struct Design: Equatable {
         DispatchQueue.global(qos: .utility).async { [kind] in kind.artist.prepare() }
     }
 
-    func paw(for pose: Pose, shoulder: Double, costume: Costume? = nil, transform: CGAffineTransform) -> [PawShape] {
-        var canvas = Canvas(transform: transform, costume: costume)
+    func paw(for pose: Pose, shoulder: Double, costume: Costume? = nil, palmDown: Bool = false, transform: CGAffineTransform) -> [PawShape] {
+        var canvas = Canvas(transform: transform, costume: costume, palmDown: palmDown)
         let limb = Limb(pose: pose, shoulder: shoulder, metrics: kind.artist.metrics)
         kind.artist.init(colorway: colorway).drawPaw(pose, limb, on: &canvas)
         return canvas.shapes
@@ -145,9 +145,13 @@ struct Canvas {
     /// Applied before `transform`; set it to draw in the paw's own frame.
     var local = CGAffineTransform.identity
     let costume: Costume?
+    /// The paw is seen from the back, without its beans.
+    let palmDown: Bool
     private(set) var shapes: [PawShape] = []
 
-    init(transform: CGAffineTransform, costume: Costume? = nil) { (self.transform, self.costume) = (transform, costume) }
+    init(transform: CGAffineTransform, costume: Costume? = nil, palmDown: Bool = false) {
+        (self.transform, self.costume, self.palmDown) = (transform, costume, palmDown)
+    }
 
     mutating func add(_ path: CGPath, _ tint: Tint, _ place: CGAffineTransform = .identity) {
         var full = place.concatenating(local).concatenating(transform)
@@ -366,6 +370,13 @@ extension CGPath {
                 break
             }
         }
+        return path
+    }
+
+    /// The lines between the toes on the back of a paw, given the angles at which they run.
+    static func creases(_ angles: [CGFloat], from: CGFloat, to: CGFloat) -> CGPath {
+        let path = CGMutablePath()
+        for a in angles { path.addPath(.line(CGPoint(x: sin(a) * from, y: cos(a) * from), CGPoint(x: sin(a) * to, y: cos(a) * to))) }
         return path
     }
 

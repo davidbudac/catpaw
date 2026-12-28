@@ -39,6 +39,8 @@ struct Plush: DesignArtist {
         mend(limb, on: &canvas)
 
         canvas.local = paw
+        // Toes on the back of a toy's paw are two long stitches.
+        if canvas.palmDown { return canvas.add(CGPath.creases([-0.4, 0.4], from: 20, to: 40).stroked(2.8), thread) }
         canvas.add(.heart, accent.darkened(by: 0.2), CGAffineTransform(translationX: 0, y: -8.4).scaledBy(x: 1.68, y: 1.68))
         canvas.add(.heart, accent, CGAffineTransform(translationX: 0, y: -9).scaledBy(x: 1.56, y: 1.56))
         canvas.add(CGPath.heart.placed(CGAffineTransform(translationX: 0, y: -9).scaledBy(x: 1.16, y: 1.16)).dashed(1.8, 3.4, 4), thread)

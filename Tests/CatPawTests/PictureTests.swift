@@ -9,7 +9,7 @@ final class PictureTests: XCTestCase {
 
     func testNothingIsMissing() {
         let needed = ["neck", "face", "ear-left", "ear-right", "yawn", "blep", "shut-left", "shut-right", "content-left", "content-right",
-                      "eyeball", "iris", "pupil", "shade", "glint", "tongue", "arm", "sleeve", "claw", "paw", "tail"]
+                      "eyeball", "iris", "pupil", "shade", "glint", "tongue", "arm", "sleeve", "claw", "paw", "paw-back", "tail"]
             + Costume.allCases.map { "hat-\($0.rawValue)" }
         for (name, cat) in Self.cats {
             for piece in needed { XCTAssertNotNil(cat[piece], "\(name) has no \(piece)") }

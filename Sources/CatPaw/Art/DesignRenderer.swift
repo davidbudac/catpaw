@@ -65,11 +65,11 @@ extension PreviewRenderer {
         let paws = [Pose(y: 150, splay: -1.2), Pose(y: 150), Pose(y: 150, splay: 1.3, lift: 1), Pose(y: 150, squash: 0.8, claws: 1),
                     Pose(x: -50, y: 140, wrist: -0.5, bow: 0.8), Pose(x: 60, y: 130, wrist: 0.8, bow: -0.8, claws: 0.5), Pose(x: 90, y: 60, wrist: 0.4)]
         let cell = CGSize(width: 210, height: 220), columns = 7
-        return PawRenderer.image(size: CGSize(width: cell.width * CGFloat(columns), height: cell.height * 6)) { context in
+        return PawRenderer.image(size: CGSize(width: cell.width * CGFloat(columns), height: cell.height * 7)) { context in
             context.setFillColor(CGColor(gray: 0.93, alpha: 1))
-            context.fill(CGRect(x: 0, y: 0, width: cell.width * CGFloat(columns), height: cell.height * 6))
+            context.fill(CGRect(x: 0, y: 0, width: cell.width * CGFloat(columns), height: cell.height * 7))
             let design = Design(kind: kind)
-            for i in 0..<(columns * 6) {
+            for i in 0..<(columns * 7) {
                 let tile = CGRect(x: CGFloat(i % columns) * cell.width, y: CGFloat(i / columns) * cell.height, width: cell.width, height: cell.height)
                 let middle = CGAffineTransform(translationX: tile.midX, y: tile.midY + 18), top = CGAffineTransform(translationX: tile.midX, y: tile.minY)
                 context.saveGState()
@@ -84,7 +84,7 @@ extension PreviewRenderer {
                     PawRenderer.draw(Drawing(shapes: design.tongue(toward: 1, reach: 1, transform: middle), lift: nil), in: context)
                 default:
                     let pose = paws[i % columns]
-                    PawRenderer.draw(Drawing(shapes: design.paw(for: pose, shoulder: 0, costume: i < 35 ? nil : .santa, transform: top), lift: pose.lift), in: context)
+                    PawRenderer.draw(Drawing(shapes: design.paw(for: pose, shoulder: 0, costume: 35..<42 ~= i ? .santa : nil, palmDown: i >= 42, transform: top), lift: pose.lift), in: context)
                 }
                 context.restoreGState()
             }
@@ -148,7 +148,7 @@ extension PreviewRenderer {
         let faces: [(FaceMood, Double, Edge)] = [(.curious, 2.6, .top), (.happy, 0.8, .bottom), (.grumpy, 1.9, .bottom), (.sleepy, 3.1, .top), (.curious, 2.6, .left)]
         let poses = [Pose(y: 44, splay: -0.4), Pose(x: 6, y: 140, wrist: 0.3, bow: 0.3, splay: 1, lift: 0.8),
                      Pose(x: 30, y: 130, wrist: -0.2, bow: -0.5, splay: -0.8, squash: 0.86, claws: 1)]
-        let columns = faces.count + poses.count + 1
+        let columns = faces.count + poses.count + 2
         return PawRenderer.image(size: CGSize(width: cell.width * CGFloat(columns), height: cell.height * 3), pixelScale: sheetScale) { context in
             for row in 0..<3 {
                 let look = Look(coat: .ginger, style: .chubby, design: Design(kind: kind, colorway: row))
@@ -173,6 +173,11 @@ extension PreviewRenderer {
                     } else if column < faces.count + poses.count {
                         let pose = poses[column - faces.count]
                         drawings = [Drawing(shapes: look.design!.paw(for: pose, shoulder: 0, transform: .init(translationX: tile.midX, y: tile.minY)), lift: pose.lift)]
+                    } else if column == columns - 1 {
+                        var rng = SeededGenerator(seed: 4)
+                        var gift = GiftPlayer(.key, edge: .top, temperament: .feline, using: &rng)
+                        while gift.time < 1.2 { gift.advance(1.0 / 60, cursor: CGPoint(x: 400, y: 400)) }
+                        drawings = gift.drawings(look, in: .init(translationX: tile.midX, y: tile.minY))
                     } else {
                         var rng = SeededGenerator(seed: 4)
                         var tail = TailPlayer(temperament: .feline, using: &rng)
