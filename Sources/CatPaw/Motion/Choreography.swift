@@ -11,7 +11,7 @@ enum Choreography {
         var parts: [Performance.Part]
         switch move {
         case .boop: parts = [.init(beats: boop(side))]
-        case .bap: parts = [.init(beats: bap(side, count: .random(in: 2...4, using: &rng)))]
+        case .bap: parts = [.init(beats: bap(side, count: .random(in: 2...4, using: &rng), using: &rng))]
         case .chase: parts = [.init(beats: chase(side, using: &rng))]
         case .wave: parts = [.init(beats: wave(side, count: .random(in: 3...4, using: &rng)))]
         case .investigate: parts = [.init(beats: investigate(side))]
@@ -148,23 +148,36 @@ enum Choreography {
     }
 
     /// Bats at the cursor like it is a toy, from alternating sides.
-    private static func bap(_ s: Double, count: Int) -> [Beat] {
-        var beats = [
-            Beat(hold: 0.16, aim: .edge(x: 0, depth: 34), bow: 0.3 * s, lift: 0.5, spring: .brisk),
-            Beat(hold: 0.40, aim: .cursor(closeness: 0.95, side: 14 * s, short: 22), wrist: 0.3 * s,
-                 bow: 0.5 * s, splay: 0.6, lift: 1.2, spring: Spring(response: 0.32, damping: 0.82)),
-        ]
-        for tap in 0..<count {
-            let k = tap.isMultiple(of: 2) ? s : -s
-            beats.append(Beat(hold: 0.115, aim: .cursor(closeness: 1, side: -4 * k), wrist: -0.12 * k,
-                              bow: 0.3 * s, splay: -0.1, squash: 0.84, lift: 0,
-                              spring: Spring(response: 0.12, damping: 0.8)))
-            beats.append(Beat(hold: 0.155, aim: .cursor(closeness: 0.97, side: -16 * k, short: 20),
-                              wrist: -0.3 * k, bow: 0.5 * s, splay: 0.6, squash: 1.04, lift: 1.1,
-                              spring: .quick))
+    private static func bap(_ s: Double, count: Int, using rng: inout some RandomNumberGenerator) -> [Beat] {
+        // Left, right, left, and never quite the same spot twice. Close enough
+        // that the paw still covers the cursor, far enough apart for two prints.
+        let spots = (0..<count).map { tap in
+            (side: (tap.isMultiple(of: 2) ? s : -s) * Double.random(in: 27...35, using: &rng), short: Double.random(in: -5...7, using: &rng))
         }
-        beats.append(Beat(hold: 0.35, aim: .cursor(closeness: 1), bow: 0.3 * s, splay: 0.2,
-                          squash: 0.93, lift: 0, spring: .quick))
+        /// Held up, outside of where it comes down next.
+        func windUp(_ spot: (side: Double, short: Double), hold: Double, spring: Spring) -> Beat {
+            let k: Double = spot.side < 0 ? -1 : 1
+            return Beat(hold: hold, aim: .cursor(closeness: 0.97, side: spot.side + 12 * k, short: spot.short + 22), wrist: 0.32 * k,
+                        bow: 0.5 * s, splay: 0.6, squash: 1.04, lift: 1.2, spring: spring)
+        }
+        func tap(_ spot: (side: Double, short: Double), hold: Double) -> Beat {
+            Beat(hold: hold, aim: .cursor(closeness: 1, side: spot.side, short: spot.short), wrist: spot.side < 0 ? -0.1 : 0.1,
+                 bow: 0.3 * s, splay: -0.1, squash: 0.84, lift: 0, spring: Spring(response: 0.12, damping: 0.8))
+        }
+
+        var beats = [Beat(hold: 0.16, aim: .edge(x: 0, depth: 34), bow: 0.3 * s, lift: 0.5, spring: .brisk)]
+        for (i, spot) in spots.enumerated() {
+            beats.append(i == 0 ? windUp(spot, hold: 0.4, spring: Spring(response: 0.32, damping: 0.82))
+                                : windUp(spot, hold: 0.19, spring: .quick))
+            beats.append(tap(spot, hold: 0.115))
+        }
+        // The last one stays down for a moment.
+        if let last = spots.last {
+            var rest = tap(last, hold: 0.35)
+            rest.splay = 0.2
+            rest.squash = 0.93
+            beats.append(rest)
+        }
         beats.append(leave(s))
         return beats
     }

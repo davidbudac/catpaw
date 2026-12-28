@@ -28,6 +28,23 @@ final class PrintTests: XCTestCase {
         }
     }
 
+    func testBapsLandOnBothSidesOfTheCursor() {
+        let cursor = CGPoint(x: 0, y: 200)
+        for temperament in Temperament.allCases {
+            for seed in 1...20 as ClosedRange<UInt64> {
+                var rng = SeededGenerator(seed: seed)
+                var player = PerformancePlayer(Choreography.perform(.bap, using: &rng), temperament: temperament)
+                var left = false, right = false
+                while !player.isFinished, player.time < 20 {
+                    player.advance(1.0 / 60, cursor: cursor)
+                    left = left || player.prints.contains { $0.pose.x < -15 }
+                    right = right || player.prints.contains { $0.pose.x > 15 }
+                }
+                XCTAssertTrue(left && right, "\(temperament) seed \(seed)")
+            }
+        }
+    }
+
     func testPrintsNeverOverlapAndFadeAfterThePawHasLeft() {
         var player = player(.chase)
         var most = 0, faintest = 1.0
