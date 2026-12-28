@@ -9,11 +9,15 @@ final class ArtTests: XCTestCase {
         for (coat, style) in PawStyle.allCases.flatMap({ [(Coat.ginger, $0), (.tuxedo, $0)] }) {
             for (wrist, splay) in [(0.0, -1.0), (0.4, 0.0), (-0.4, 1.0), (0.2, 1.3)] {
                 let pose = Pose(x: 20, y: 180, wrist: wrist, bow: 0.5, splay: splay)
-                let image = PawRenderer.image(size: size, pixelScale: 1) { context in
-                    PawRenderer.draw(PawArtist.shapes(for: pose, coat: coat, style: style, transform: .init(translationX: 130, y: 0)),
-                                     in: context, shadow: false)
+                for palmDown in [false, true] {
+                    let image = PawRenderer.image(size: size, pixelScale: 1) { context in
+                        PawRenderer.draw(PawArtist.shapes(for: pose, coat: coat, style: style, palmDown: palmDown,
+                                                          transform: .init(translationX: 130, y: 0)),
+                                         in: context, shadow: false)
+                    }
+                    XCTAssertEqual(try enclosedTransparentPixels(image), 0,
+                                   "\(coat) \(style) wrist \(wrist) splay \(splay) palm down \(palmDown)")
                 }
-                XCTAssertEqual(try enclosedTransparentPixels(image), 0, "\(coat) \(style) wrist \(wrist) splay \(splay)")
             }
         }
     }

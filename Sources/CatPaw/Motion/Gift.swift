@@ -102,7 +102,8 @@ struct GiftPlayer: Visitor {
             let shapes = GiftArtist.shapes(gift, transform: upright.rotated(by: 0.18 * side).concatenating(transform))
             drawings.append(Drawing(shapes: shapes, lift: 0.1))
         }
-        if !hasLeft { drawings.append(paw.drawing(look, in: transform)) }
+        // It slides things along under its toes, so the beans are underneath.
+        if !hasLeft { drawings.append(paw.drawing(look, palmDown: true, in: transform)) }
         if let kept, kept < Self.farewell {
             // Up it goes, with a little gratitude on either side.
             let s = kept / Self.farewell, fade = min((1 - s) / 0.45, 1)

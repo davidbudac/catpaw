@@ -29,6 +29,17 @@ final class PlayTests: XCTestCase {
         XCTAssertLessThan(player.time, 7)
     }
 
+    func testAGiftIsPushedWithThePalmDown() {
+        for style in PawStyle.allCases {
+            var player = gift()
+            while !player.isFinished, player.time < 40 {
+                player.advance(1.0 / 60, cursor: away)
+                guard !player.hasLeft, let paw = player.drawings(Look(coat: .ginger, style: style), in: .identity).last else { continue }
+                XCTAssertFalse(paw.shapes.contains { $0.tint == Coat.ginger.palette.beans }, "\(style) shows its beans")
+            }
+        }
+    }
+
     func testAnIgnoredGiftGoesHome() {
         var player = gift()
         while !player.isFinished, player.time < 40 { player.advance(1.0 / 60, cursor: away) }

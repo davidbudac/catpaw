@@ -12,7 +12,8 @@ struct PawShape {
 /// Arm and paw share one centreline, so the wrist bends like a joint and the
 /// limb widens into the palm with no seam.
 enum PawArtist {
-    static func shapes(for pose: Pose, shoulder: Double = 0, coat: Coat, style: PawStyle, costume: Costume? = nil,
+    /// With `palmDown` you see the back of the paw: fur and knuckles, no beans.
+    static func shapes(for pose: Pose, shoulder: Double = 0, coat: Coat, style: PawStyle, costume: Costume? = nil, palmDown: Bool = false,
                        transform: CGAffineTransform) -> [PawShape] {
         let palette = coat.palette
         let pawTint = palette.mitten ?? palette.fur
@@ -47,9 +48,12 @@ enum PawArtist {
             for toe in toes { add(claw(metrics, out: min(pose.claws, 1.1)), Tint(0xEDE6D8), toe.concatenating(paw)) }
         }
         for toe in toes { add(ellipse(metrics.toe), pawTint, toe.concatenating(paw)) }
-        if metrics.hasCreases {
-            for i in 0..<3 { add(crease(between: i, splay: splay, metrics), palette.crease, paw) }
+        if metrics.hasCreases || palmDown {
+            // Without beans, they are all that tells the toes apart.
+            let length: CGFloat = palmDown ? 14 : 7
+            for i in 0..<3 { add(crease(between: i, length: length, splay: splay, metrics), palette.crease, paw) }
         }
+        if palmDown { return shapes }
 
         for (path, local) in beans(splay: splay, metrics) { add(path, palette.beans, local.concatenating(paw)) }
 
@@ -169,12 +173,12 @@ enum PawArtist {
         return path
     }()
 
-    private static func crease(between i: Int, splay: CGFloat, _ m: PawStyle.Metrics) -> CGPath {
+    private static func crease(between i: Int, length: CGFloat, splay: CGFloat, _ m: PawStyle.Metrics) -> CGPath {
         let angle = (toeAngle(i, splay: splay, m) + toeAngle(i + 1, splay: splay, m)) / 2
         // The gap between toes hardly moves as they spread; stay just inside it.
         let outer: CGFloat = i == 1 ? 38.5 : 37.5
         let path = CGMutablePath()
-        path.move(to: CGPoint(x: sin(angle) * (outer - 7), y: cos(angle) * (outer - 7)))
+        path.move(to: CGPoint(x: sin(angle) * (outer - length), y: cos(angle) * (outer - length)))
         path.addLine(to: CGPoint(x: sin(angle) * outer, y: cos(angle) * outer))
         return path.copy(strokingWithWidth: 2.2, lineCap: .round, lineJoin: .round, miterLimit: 1)
     }
