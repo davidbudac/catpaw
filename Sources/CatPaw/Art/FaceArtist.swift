@@ -181,9 +181,9 @@ enum FaceArtist {
         return path
     }()
 
-    /// What connects a head that hangs down to the cat above it.
-    private static let neck = CGPath(roundedRect: CGRect(x: -40, y: -190, width: 80, height: 180), cornerWidth: 26,
-                                     cornerHeight: 26, transform: nil)
+    /// What connects a head that hangs down to the cat above it: fat and round,
+    /// widest about where the edge of the screen cuts it off.
+    private static let neck = ellipse(0, -92, 64, 60).union(ellipse(0, -150, 50, 60))
 
     private static let warmPatch = ellipse(50, -22, 42, 40).intersection(head)
     private static let darkPatch = ellipse(-52, -40, 38, 28).intersection(head)

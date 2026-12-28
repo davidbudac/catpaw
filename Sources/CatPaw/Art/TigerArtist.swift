@@ -42,7 +42,11 @@ enum TigerArtist {
 
         if hangs {
             add(neck, fur.darkened(by: 0.22))
-            for y in [-150, -122, -94, -66] as [CGFloat] { both(fang(length: 46, width: 11), ink, .init(translationX: 62, y: y).rotated(by: 1.75)) }
+            for y in [-150, -122, -94, -66] as [CGFloat] {
+                // Cut to the neck, which is round.
+                var place = CGAffineTransform(translationX: 76, y: y).rotated(by: 1.75)
+                if let stripe = fang(length: 58, width: 11).copy(using: &place) { both(stripe.intersection(neck), ink) }
+            }
         }
         // Laid back when it means it.
         let ear = CGAffineTransform(translationX: 49, y: -40 + 5 * (1 - pose.ears) / 2).rotated(by: (1 - pose.ears) * 0.25)
@@ -106,7 +110,7 @@ enum TigerArtist {
 
     // MARK: Parts, for the right side where there are two
 
-    private static let neck = CGPath(roundedRect: CGRect(x: -62, y: -190, width: 124, height: 200), cornerWidth: 26, cornerHeight: 26, transform: nil)
+    private static let neck = FaceArtist.ellipse(0, -88, 74, 62).union(FaceArtist.ellipse(0, -150, 58, 60))
 
     private static let head: CGPath = {
         let path = CGMutablePath()
