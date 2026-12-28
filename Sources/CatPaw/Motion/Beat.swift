@@ -27,6 +27,8 @@ struct Beat: Equatable {
     var lift = 0.0
     var claws = 0.0
     var spring = Spring.easy
+    /// Whether its claws leave marks while it is down.
+    var isScratch = false
 
     /// Whether the paw is pressed down on something it went for.
     var isTap: Bool {

@@ -33,11 +33,22 @@ struct PawPrint: Equatable {
     var shoulder: Double
     var age = 0.0
 
-    private static let fresh = 0.7, fade = 1.3
+    private static let fresh = 0.7
+    static let fade = 1.3
     static let lifetime = fresh + fade
 
     var spot: CGPoint { CGPoint(x: pose.x + shoulder, y: pose.y) }
     var opacity: Double { min(max((Self.lifetime - age) / Self.fade, 0), 1) }
+}
+
+/// What the claws leave behind, and where the paw was while they did.
+struct Scratch: Equatable {
+    var poses: [Pose]
+    var shoulder: Double
+    var age = 0.0
+
+    /// They fade like prints do.
+    var opacity: Double { min(max((PawPrint.lifetime - age) / PawPrint.fade, 0), 1) }
 }
 
 /// Plays one paw's beats through the spring simulation.
@@ -57,6 +68,9 @@ struct PawPlayer {
     private var focus: CGPoint?
     /// Where the paw was when it last lifted off after a tap, until collected.
     private var footprint: Pose?
+    /// The marks it is making right now, and the last ones until collected.
+    private(set) var scratch: Scratch?
+    private var finishedScratch: Scratch?
 
     init(_ part: Performance.Part, temperament: Temperament) {
         shoulder = part.shoulder
@@ -95,6 +109,18 @@ struct PawPlayer {
         let beat = beats[index]
         body.step(toward: target(for: beat, cursor: focus ?? cursor), spring: temperament.tune(beat.spring), dt: dt)
 
+        if beat.isScratch, body.pose.lift < 0.15 {
+            // Every few units is enough for a smooth line.
+            if let last = scratch?.poses.last {
+                if hypot(last.x - body.pose.x, last.y - body.pose.y) > 5 { scratch?.poses.append(body.pose) }
+            } else {
+                scratch = Scratch(poses: [body.pose], shoulder: shoulder)
+            }
+        } else if let made = scratch {
+            finishedScratch = made
+            scratch = nil
+        }
+
         // The last beat always leaves; done as soon as nothing shows.
         if !repeats, index == beats.count - 1, body.pose.y < Pose.hiddenDepth { isFinished = true }
     }
@@ -128,6 +154,11 @@ struct PawPlayer {
     mutating func collectPrint() -> PawPrint? {
         defer { footprint = nil }
         return footprint.map { PawPrint(pose: $0, shoulder: shoulder) }
+    }
+
+    mutating func collectScratch() -> Scratch? {
+        defer { finishedScratch = nil }
+        return finishedScratch
     }
 
     /// Whether it is on its way down onto something, or there already.
@@ -219,6 +250,7 @@ struct PerformancePlayer {
     let move: Move
     private(set) var paws: [PawPlayer]
     private(set) var prints: [PawPrint] = []
+    private(set) var scratches: [Scratch] = []
     private(set) var time = 0.0
     private var remainder = 0.0
 
@@ -239,9 +271,9 @@ struct PerformancePlayer {
         paws = performance.parts.map { PawPlayer($0, temperament: temperament) }
     }
 
-    /// The cat is gone, though its prints may still be fading.
+    /// The cat is gone, though its marks may still be fading.
     var hasLeft: Bool { paws.allSatisfy(\.isFinished) }
-    var isFinished: Bool { hasLeft && prints.isEmpty }
+    var isFinished: Bool { hasLeft && prints.isEmpty && scratches.isEmpty }
 
     mutating func advance(_ dt: Double, cursor: CGPoint) {
         let dt = min(max(dt, 0), 0.1)   // don't fast-forward after a stall
@@ -256,9 +288,12 @@ struct PerformancePlayer {
             // Fresh until the paw moves off it, or it would fade unseen.
             for i in prints.indices where distance(to: prints[i].spot) > Self.cover { prints[i].age += Self.timeStep }
             prints.removeAll { $0.age >= PawPrint.lifetime }
+            for i in scratches.indices { scratches[i].age += Self.timeStep }
+            scratches.removeAll { $0.age >= PawPrint.lifetime }
             for i in paws.indices {
                 paws[i].step(Self.timeStep, cursor: cursor, stay: stay)
                 if let print = paws[i].collectPrint() { add(print) }
+                if let scratch = paws[i].collectScratch() { scratches.append(scratch) }
             }
         }
     }

@@ -21,6 +21,9 @@ extension PerformancePlayer: Visitor {
             Drawing(shapes: PawArtist.print(for: print.pose, shoulder: print.shoulder, coat: look.coat, style: look.style,
                                             transform: transform),
                     lift: nil, opacity: print.opacity * PawArtist.printStrength)
+        } + (scratches + paws.compactMap(\.scratch)).map { scratch in
+            Drawing(shapes: PawArtist.scratches(scratch, coat: look.coat, style: look.style, transform: transform),
+                    lift: nil, opacity: scratch.opacity * PawArtist.scratchStrength)
         } + paws.filter { !$0.isFinished }.map { $0.drawing(look, palmDown: !move.showsBeans, in: transform) }
     }
 }

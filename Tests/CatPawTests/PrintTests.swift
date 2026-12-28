@@ -45,6 +45,24 @@ final class PrintTests: XCTestCase {
         }
     }
 
+    func testScratchesAreMadeByBothPawsAndFade() {
+        for temperament in Temperament.allCases {
+            var player = player(.scratch, temperament), made: [Scratch] = [], faintest = 1.0
+            while !player.isFinished, player.time < 20 {
+                player.advance(1.0 / 60, cursor: CGPoint(x: 400, y: 500))
+                made += player.scratches.filter { $0.age < 1.0 / 60 }
+                if player.hasLeft { faintest = min(faintest, player.scratches.map(\.opacity).min() ?? 1) }
+            }
+            XCTAssertTrue(player.isFinished)
+            XCTAssertEqual(made.filter { $0.shoulder < 0 }.count, 3, "\(temperament)")
+            XCTAssertEqual(made.filter { $0.shoulder > 0 }.count, 3, "\(temperament)")
+            for scratch in made {
+                XCTAssertGreaterThan(scratch.poses[0].y - scratch.poses.last!.y, 35, "\(temperament): too short to see")
+            }
+            XCTAssertLessThan(faintest, 0.1, "they should fade, not vanish")
+        }
+    }
+
     func testPrintsNeverOverlapAndFadeAfterThePawHasLeft() {
         var player = player(.chase)
         var most = 0, faintest = 1.0

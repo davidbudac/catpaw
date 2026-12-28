@@ -227,6 +227,20 @@ final class PlayTests: XCTestCase {
         }
     }
 
+    func testItWaitsAndThenStrikesInAFlash() {
+        for temperament in Temperament.allCases {
+            for start in [CGPoint(x: 0, y: 80), prey, CGPoint(x: -120, y: 120), CGPoint(x: 120, y: 185)] {
+                var player = snatcher(temperament), struck: Double?
+                _ = play(&player, from: start, until: {
+                    if struck == nil, $0.paw.body.pose.y > 10 { struck = $0.time }
+                    return $0.hold != nil
+                })
+                XCTAssertGreaterThan(struck ?? 0, 1.2, "\(temperament) \(start) gave itself away")
+                XCTAssertLessThan(player.time - (struck ?? 0), 0.3, "\(temperament) \(start) was slow")
+            }
+        }
+    }
+
     func testYouCanPullTheCursorFree() {
         for direction in [CGVector(dx: 8, dy: 0), CGVector(dx: -8, dy: 0), CGVector(dx: 0, dy: 8), CGVector(dx: 0, dy: -8)] {
             var player = snatcher(), pulls = 0

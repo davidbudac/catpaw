@@ -91,6 +91,45 @@ enum PawArtist {
         }
     }
 
+    static let scratchStrength: CGFloat = 0.7
+
+    /// Four thin lines, one per claw. Each has a pale edge, so that they show
+    /// on dark windows too.
+    static func scratches(_ scratch: Scratch, coat: Coat, style: PawStyle, transform: CGAffineTransform) -> [PawShape] {
+        guard scratch.poses.count > 1 else { return [] }
+        let metrics = (coat == .tiger ? TigerArtist.paw : style.metrics)
+        let paws = scratch.poses.map { ($0, Limb(pose: $0, shoulder: scratch.shoulder, metrics: metrics).pawTransform($0)) }
+        let lines = (0..<4).map { i in
+            tapered(paws.map { pose, paw in
+                let tip = CGPoint(x: 1, y: metrics.toe.height / 2 + metrics.claw * min(pose.claws, 1.1) - 1.5)
+                return tip.applying(toe(i, splay: CGFloat(min(max(pose.splay, -1.2), 1.3)), metrics).concatenating(paw))
+            }, width: 2.6)
+        }
+        return [(CGFloat(1.1), Tint(0xFFFFFF)), (0, Tint(0x7A716A))].flatMap { offset, tint in
+            lines.compactMap { line in
+                var full = transform.concatenating(CGAffineTransform(translationX: offset, y: offset))
+                return line.copy(using: &full).map { PawShape(path: $0, tint: tint) }
+            }
+        }
+    }
+
+    /// A line that starts and ends in a point.
+    private static func tapered(_ points: [CGPoint], width: CGFloat) -> CGPath {
+        var left: [CGPoint] = [], right: [CGPoint] = []
+        for (i, point) in points.enumerated() {
+            let a = points[max(i - 1, 0)], b = points[min(i + 1, points.count - 1)]
+            let length = max(hypot(b.x - a.x, b.y - a.y), 0.001)
+            let half = width / 2 * max(sin(.pi * CGFloat(i) / CGFloat(points.count - 1)), 0).squareRoot()
+            let across = CGVector(dx: -(b.y - a.y) / length * half, dy: (b.x - a.x) / length * half)
+            left.append(CGPoint(x: point.x + across.dx, y: point.y + across.dy))
+            right.append(CGPoint(x: point.x - across.dx, y: point.y - across.dy))
+        }
+        let path = CGMutablePath()
+        path.addLines(between: left + right.reversed())
+        path.closeSubpath()
+        return path
+    }
+
     // MARK: Paw parts, with the palm's centre at the origin and toes toward +y
 
     private static func toeAngle(_ i: Int, splay: CGFloat, _ m: PawStyle.Metrics) -> CGFloat {

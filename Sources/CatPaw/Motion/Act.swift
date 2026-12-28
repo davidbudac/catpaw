@@ -66,7 +66,7 @@ enum Act: Hashable {
         case .wash: FaceArtist.halfWidth + 12    // and an elbow
         case .tail: TailPlayer.halfWidth
         case .chaseTail: ChaseTailPlayer.halfWidth
-        case .move(.zoomies), .move(.grabby): Choreography.sprawl
+        case .move(.zoomies), .move(.grabby), .move(.scratch): Choreography.sprawl
         case .yarn: Yarn.halfWidth
         default: nil
         }

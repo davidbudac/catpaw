@@ -19,6 +19,7 @@ enum Choreography {
         case .toes: parts = [.init(beats: toes(side))]
         case .stretch: parts = [.init(beats: stretch(side))]
         case .knead: parts = knead(side)
+        case .scratch: parts = scratch(side)
         case .zoomies: parts = zoomies(side, using: &rng)
         case .grabby: parts = grabby(side)
         }
@@ -367,20 +368,29 @@ enum Choreography {
         ]
     }
 
-    /// Slinks around the side of the cursor and hooks it.
+    /// Goes very still, wiggles, and shoots out to hook the cursor.
     static func stalk(_ s: Double) -> [Beat] {
-        [
-            Beat(hold: 0.3, aim: .edge(x: 78 * s, depth: 12), wrist: 0.1 * s, bow: 0.5 * s, splay: -0.4, lift: 0.1, spring: .easy),
-            Beat(hold: 0.36, aim: .cursor(closeness: 0.9, side: 54 * s), wrist: -0.4 * s, bow: 0.8 * s, splay: 0.1, lift: 0.3, spring: .easy),
-        ] + hook(s)
+        [Beat(hold: 0.55, aim: .edge(x: 44 * s, depth: -10), splay: -0.6, lift: 0.1, spring: .easy)]
+        + (0..<4).map { i in
+            let k: Double = i.isMultiple(of: 2) ? 1 : -1
+            return Beat(hold: 0.13, aim: .edge(x: 44 * s + 5 * k, depth: -6), wrist: 0.12 * k, splay: 0.3 * k, lift: 0.1, spring: .quick)
+        } + [
+            Beat(hold: 0.16, aim: .edge(x: 50 * s, depth: -18), splay: -0.8, squash: 0.92, lift: 0.1, spring: .quick),
+            Beat(hold: 0.13, aim: .cursor(closeness: 1, side: 34 * s, short: 6), wrist: -0.5 * s, bow: 0.4 * s, splay: 1.2, squash: 1.08, lift: 0.7,
+                 claws: 1, spring: strike),
+            Beat(hold: 0.3, aim: .cursor(closeness: 1, side: 24 * s, short: 4), wrist: -0.6 * s, bow: 0.5 * s, splay: -0.6, squash: 0.92, lift: 0.05,
+                 claws: 1, spring: strike),
+        ]
     }
+    private static let strike = Spring(response: 0.13, damping: 0.85)
     /// The beats on which `stalk` commits to it, and closes its toes.
-    static let stalkPounce = 2, stalkGrab = 4
+    static let stalkPounce = 6, stalkGrab = 7
 
     /// Makes off with it, but not all the way.
     static func haul(_ s: Double) -> [Beat] {
         [
-            Beat(hold: 0.32, aim: .cursor(closeness: 0.85, side: -10 * s), wrist: -0.4 * s, bow: 0.8 * s, splay: -0.9, squash: 0.94, lift: 0.05, claws: 1),
+            Beat(hold: 0.24, aim: .cursor(closeness: 0.85, side: -10 * s), wrist: -0.4 * s, bow: 0.8 * s, splay: -0.9, squash: 0.94, lift: 0.05, claws: 1,
+                 spring: Spring(response: 0.3, damping: 0.9)),
             Beat(hold: 0.4, aim: .edge(x: -30 * s, depth: 26), wrist: -0.2 * s, bow: 0.6 * s, splay: -0.9, squash: 0.94, lift: 0.05, claws: 1,
                  spring: Spring(response: 0.34, damping: 0.95)),
             // Had enough. It was never about the cursor.
@@ -533,6 +543,34 @@ enum Choreography {
                     : Beat(hold: 0.36, aim: .edge(x: 0, depth: 50), wrist: -0.06 * paw, bow: 0.35 * paw,
                            splay: -0.8, squash: 1.0, lift: 0.7, spring: press))
             }
+            beats.append(Beat(hold: 0.5, aim: .hidden, bow: 0.3 * paw, splay: -0.3, lift: 0.3))
+            return .init(shoulder: 46 * paw, beats: beats)
+        }
+    }
+
+    /// Reaches up and pulls down with its claws, one paw after the other. Your
+    /// screen is a fine scratching post, and it is careful with it.
+    private static func scratch(_ s: Double) -> [Performance.Part] {
+        let strokes = 6
+        return [-1.0, 1.0].map { paw in
+            func reach(_ hold: Double) -> Beat {
+                Beat(hold: hold, aim: .edge(x: 3 * paw, depth: 136), wrist: -0.04 * paw, bow: 0.15 * paw, splay: 0.9, squash: 1.04, lift: 0.8,
+                     claws: 0.7, spring: Spring(response: 0.3, damping: 0.85))
+            }
+            // One paw is ready before the other.
+            var beats = [paw == s ? reach(0.5) : Beat(hold: 0.5, aim: .edge(x: 0, depth: 52), bow: 0.25 * paw, splay: 0.2, lift: 0.4)]
+            for i in 0..<strokes {
+                guard i.isMultiple(of: 2) == (paw == s) else {
+                    beats.append(reach(0.5))
+                    continue
+                }
+                // Claws in first, then a long, slow pull.
+                beats.append(Beat(hold: 0.12, aim: .edge(x: 3 * paw, depth: 134), bow: 0.15 * paw, splay: 0.6, squash: 0.95, claws: 1, spring: .quick))
+                beats.append(Beat(hold: 0.38, aim: .edge(x: -5 * paw, depth: 58), wrist: 0.04 * paw, bow: 0.4 * paw, splay: 0.3, squash: 0.95, claws: 1,
+                                  spring: Spring(response: 0.42, damping: 0.95), isScratch: true))
+            }
+            // There. Much better.
+            beats.append(Beat(hold: 0.5, aim: .edge(x: 0, depth: 48), bow: 0.3 * paw, splay: -0.3, lift: 0.3))
             beats.append(Beat(hold: 0.5, aim: .hidden, bow: 0.3 * paw, splay: -0.3, lift: 0.3))
             return .init(shoulder: 46 * paw, beats: beats)
         }

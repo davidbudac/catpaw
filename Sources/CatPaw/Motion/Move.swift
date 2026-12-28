@@ -2,7 +2,7 @@ import Foundation
 
 /// The cat's repertoire. `Choreography` turns each case into beats.
 enum Move: String, CaseIterable, Identifiable {
-    case boop, bap, chase, wave, investigate, peek, toes, knead, stretch, zoomies, grabby
+    case boop, bap, chase, wave, investigate, peek, toes, knead, stretch, scratch, zoomies, grabby
 
     var id: String { rawValue }
 
@@ -17,6 +17,7 @@ enum Move: String, CaseIterable, Identifiable {
         case .toes: "Just the Toes"
         case .knead: "Make Biscuits"
         case .stretch: "Big Stretch"
+        case .scratch: "Scratch the Screen"
         case .zoomies: "Zoomies"
         case .grabby: "Grabby Paws"
         }
@@ -34,6 +35,7 @@ enum Move: String, CaseIterable, Identifiable {
         case .toes: 5
         case .knead: 3
         case .stretch: 0
+        case .scratch: 6
         case .zoomies: 5
         case .grabby: 8
         }
@@ -43,7 +45,7 @@ enum Move: String, CaseIterable, Identifiable {
     var isAtCursor: Bool {
         switch self {
         case .boop, .bap, .chase, .investigate: true
-        case .wave, .peek, .toes, .knead, .stretch, .zoomies, .grabby: false
+        case .wave, .peek, .toes, .knead, .stretch, .scratch, .zoomies, .grabby: false
         }
     }
 
@@ -58,7 +60,7 @@ enum Move: String, CaseIterable, Identifiable {
     var showsBeans: Bool { self == .wave || self == .grabby }
 
     /// Moves the cat does unprompted, away from the cursor.
-    static let idle: [Move] = [.stretch, .knead, .toes, .peek, .zoomies]
+    static let idle: [Move] = [.stretch, .knead, .scratch, .toes, .peek, .zoomies]
 
     /// Small moves that stay by the edge, used when Reduce Motion is on.
     static let calm: [Move] = [.toes, .peek, .wave]

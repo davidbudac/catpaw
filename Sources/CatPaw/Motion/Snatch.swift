@@ -1,8 +1,8 @@
 import CoreGraphics
 import Foundation
 
-/// Lies in wait with only its toes showing. Come too close and it slinks
-/// around the cursor, hooks it and makes off with it, unless you pull.
+/// Lies in wait with only its toes showing. Come too close and it goes still,
+/// then hooks the cursor in a flash and makes off with it, unless you pull.
 struct SnatchPlayer: Visitor {
     private(set) var paw: PawPlayer
     private(set) var time = 0.0
@@ -14,7 +14,7 @@ struct SnatchPlayer: Visitor {
     private let side: Double
     private let room: CGRect
     /// How much longer it will wait for you.
-    private var patience = 4.0
+    private var patience = 5.0
     private var tries = 0
     /// How far the toes have closed.
     private var curl = 0.0
@@ -89,7 +89,7 @@ struct SnatchPlayer: Visitor {
         time += dt
         paw.step(dt, cursor: cursor)
         let isClosing = game == .stalking && paw.index >= Choreography.stalkGrab || hold != nil
-        curl = min(max(curl + (isClosing ? dt : -dt) / 0.12, 0), 1)
+        curl = min(max(curl + (isClosing ? dt / 0.08 : -dt / 0.12), 0), 1)
 
         switch game {
         case .waiting:

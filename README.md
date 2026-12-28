@@ -45,10 +45,11 @@ open the app a second time to get Settings.
 | **Just the Toes** | Did you see it? |
 | **Make Biscuits** | Both paws, kneading |
 | **Big Stretch** | Only when it feels like it |
+| **Scratch the Screen** | Gently, one paw after the other. The marks fade |
 | **Zoomies** | No reason |
 | **Grabby Paws** | Gimme |
 | **Sneak Attack** | Stares, wiggles, ducks, pounces. Pet it in time and it forgets why it came |
-| **Snatch the Cursor** | Only its toes show, until you come too close. Then it hooks the cursor and makes off with it |
+| **Snatch the Cursor** | Only its toes show, until you come too close. It goes very still, wiggles, and has your cursor before you know it |
 | **Wash Up** | Licks a paw, does behind the ears, notices you looking |
 | **Peekaboo** | The whole face, watching your cursor. A slow blink means it likes you |
 | **Big Yawn** | What a face turns into after eleven at night |
