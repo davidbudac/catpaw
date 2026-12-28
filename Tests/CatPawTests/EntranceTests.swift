@@ -5,36 +5,37 @@ import XCTest
 /// makes a difference. In two classes, so that they can run side by side.
 final class EntranceTests: XCTestCase {
     func testTheCat() { check(Act.tricks + FaceMood.allCases.map(Act.face)) }
+    func testTheTiger() { check([.face(.roaring), .hunt, .move(.bap), .move(.chase)], coat: .tiger) }
 }
 
 final class ToyEntranceTests: XCTestCase {
-    func testToysAndGifts() { check(Act.toys + [.gift(.feather)]) }
+    func testToysAndGifts() { check(Act.toys + [.gift(.feather), .theft(.feather)]) }
 }
 
 private extension XCTestCase {
-    func check(_ acts: [Act]) {
+    func check(_ acts: [Act], coat: Coat = .calico) {
         let room = CGRect(x: -700, y: 0, width: 1400, height: 850)
         for act in acts {
             // Some things know which way is up.
             let isUpright = switch act {
-            case .face, .treat, .gift, .hunt, .wash: true
+            case .face, .treat, .gift, .theft, .hunt, .wash: true
             default: false
             }
-            // The laser is a light, and the fish falls from above.
+            // The laser is a light, and the fish and the loot fall from above.
             let leavesPrints = act == .treat || act == .hunt
-            let isHiddenAtFirst = act != .laser && act != .treat
+            let isHiddenAtFirst = act != .laser && act != .treat && act != .theft(.feather)
             for edge in isUpright ? Edge.allCases : [.top] {
                 for temperament in Temperament.allCases {
                     var rng = SeededGenerator(seed: 2)
                     var visitor = act.visitor(from: edge, in: room, toward: CGPoint(x: 60, y: 240), temperament: temperament, using: &rng)
                     if isHiddenAtFirst {
                         for costume in Costume.allCases + [nil] {
-                            XCTAssertLessThanOrEqual(depth(of: visitor, costume), 0.5, "\(act) \(edge) starts in view")
+                            XCTAssertLessThanOrEqual(depth(of: visitor, costume, coat), 0.5, "\(act) \(edge) starts in view")
                         }
                     }
                     var last = 0.0, deepest = 0.0
                     while !visitor.hasLeft, visitor.time < 60 {
-                        last = depth(of: visitor, .witch, withPrints: !leavesPrints)
+                        last = depth(of: visitor, .witch, coat, withPrints: !leavesPrints)
                         deepest = max(deepest, last)
                         visitor.advance(1.0 / 60, cursor: CGPoint(x: 400, y: 500))
                     }
@@ -50,8 +51,8 @@ private extension XCTestCase {
 
     /// How far into the screen the furthest part of it is.
     /// Prints lie flat, and are meant to stay a little longer.
-    func depth(of visitor: any Visitor, _ costume: Costume?, withPrints: Bool = true) -> Double {
-        visitor.drawings(Look(coat: .calico, style: .jelly, costume: costume), in: .identity)
+    func depth(of visitor: any Visitor, _ costume: Costume?, _ coat: Coat, withPrints: Bool = true) -> Double {
+        visitor.drawings(Look(coat: coat, style: .jelly, costume: costume), in: .identity)
             .filter { withPrints || $0.lift != nil }.flatMap(\.shapes)
             .map(\.path.boundingBoxOfPath).filter { !$0.isNull }.map { Double($0.maxY) }.max() ?? 0
     }

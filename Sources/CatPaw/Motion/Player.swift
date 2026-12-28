@@ -146,6 +146,27 @@ struct PawPlayer {
         return CGPoint(x: shoulder + body.pose.x + sin(angle) * Reach.toes, y: body.pose.y + cos(angle) * Reach.toes)
     }
 
+    /// Which way the paw points as drawn: 0 is straight out, positive toward +x.
+    var heading: Double {
+        let pose = pose
+        return atan2(pose.x, max(pose.y + Reach.shoulderDepth, 70)) * 1.12 + pose.wrist
+    }
+
+    /// Where a point is as seen by the paw, so that it can swing along with it.
+    func grip(on point: CGPoint) -> SIMD2<Double> {
+        Self.turn(SIMD2(point.x - shoulder - body.pose.x, point.y - body.pose.y), by: heading)
+    }
+
+    /// Where something it holds like that has got to.
+    func held(_ grip: SIMD2<Double>) -> CGPoint {
+        let reach = Self.turn(grip, by: -heading)
+        return CGPoint(x: shoulder + body.pose.x + reach.x, y: body.pose.y + reach.y)
+    }
+
+    private static func turn(_ v: SIMD2<Double>, by angle: Double) -> SIMD2<Double> {
+        SIMD2(v.x * cos(angle) - v.y * sin(angle), v.x * sin(angle) + v.y * cos(angle))
+    }
+
     var isLeaving: Bool { !repeats && index == beats.count - 1 }
 
     /// On its last visible beat, with nothing left to do but go.
@@ -179,6 +200,10 @@ struct PawPlayer {
             let near = 30.0
             pose.x = palm.x * closeness - direction.dx * short + direction.dy * side
             pose.y = near + (palm.y - near) * closeness - direction.dy * short - direction.dx * side
+        case let .toward(depth):
+            // Wide of this, the arm would show beside the notch.
+            pose.x = min(max(cursor.x * 0.4, -52), 52)
+            pose.y = depth * min(max(cursor.y / 200, 0.6), 1)
         case .nuzzle:
             // Stays under the hand, and reaches after it a little when it goes.
             pose.x = min(max((cursor.x - shoulder) * 0.35, -18), 18)
@@ -314,7 +339,7 @@ struct PerformancePlayer {
         move.wantsHighFive && isTouching(point)
     }
 
-    private static let touch = 52.0
+    static let touch = 52.0
 
     private func distance(to point: CGPoint) -> Double {
         paws.map { $0.distance(to: point) }.min() ?? .infinity

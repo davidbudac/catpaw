@@ -14,6 +14,7 @@ struct SettingsView: View {
     @AppStorage(Preferences.Key.name) private var name = ""
     @AppStorage(Preferences.Key.costumes) private var costumes = Preferences.Default.costumes
     @AppStorage(Preferences.Key.purr) private var purr = Preferences.Default.purr
+    @AppStorage(Preferences.Key.snatches) private var snatches = Preferences.Default.snatches
 
     var body: some View {
         Form {
@@ -22,7 +23,7 @@ struct SettingsView: View {
             }
             Section("Looks") {
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 6), spacing: 8) {
-                    ForEach(Coat.allCases) { CoatButton(coat: $0, style: pawStyle ?? .jelly, selection: $coat) }
+                    ForEach(Coat.choices) { CoatButton(coat: $0, style: pawStyle ?? .jelly, selection: $coat) }
                 }
                 .padding(.vertical, 4)
                 Picker("Paw", selection: $pawStyle) {
@@ -49,6 +50,11 @@ struct SettingsView: View {
                     ForEach(HidingSpot.allCases) { Text($0.title).tag($0) }
                 }
                 Toggle("Comes out on its own now and then", isOn: $idle)
+                Toggle(isOn: $snatches) {
+                    Text("Grabs the cursor if it comes too close")
+                    Text("Now and then. It lets go if you pull, or click.")
+                }
+                .disabled(!idle)
                 Toggle(isOn: $purr) {
                     Text("Purrs through the trackpad")
                     Text("While you pet it, on trackpads with haptic feedback.")

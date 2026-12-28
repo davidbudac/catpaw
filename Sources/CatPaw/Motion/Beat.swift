@@ -9,6 +9,8 @@ enum Aim: Equatable {
     /// Toward the live cursor: 0 is at the edge, 1 rests the toes on it.
     /// `side` and `short` shift the palm sideways and back toward the edge.
     case cursor(closeness: Double, side: Double = 0, short: Double = 0)
+    /// Held out to the cursor, wherever it is, without straying from the edge.
+    case toward(depth: Double)
     /// Near the edge, leaning into the hand that strokes it.
     case nuzzle
 }

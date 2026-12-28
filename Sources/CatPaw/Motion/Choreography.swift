@@ -19,6 +19,8 @@ enum Choreography {
         case .toes: parts = [.init(beats: toes(side))]
         case .stretch: parts = [.init(beats: stretch(side))]
         case .knead: parts = knead(side)
+        case .zoomies: parts = zoomies(side, using: &rng)
+        case .grabby: parts = grabby(side)
         }
         for part in parts.indices {
             for beat in parts[part].beats.indices { parts[part].beats[beat].hold *= tempo }
@@ -31,6 +33,51 @@ enum Choreography {
         Beat(hold: 0.4, aim: .hidden, splay: -1, squash: 0.9, lift: 0.8,
              spring: Spring(response: 0.2, damping: 0.9)),
     ]
+
+    // MARK: Whims
+
+    static func perform(_ move: Move, hasWhims: Bool, using rng: inout some RandomNumberGenerator) -> Performance {
+        let performance = perform(move, using: &rng)
+        return hasWhims ? whim(performance, using: &rng) : performance
+    }
+
+    /// Now and then a trick doesn't go as written.
+    static func whim(_ performance: Performance, using rng: inout some RandomNumberGenerator) -> Performance {
+        switch Double.random(in: 0..<1, using: &rng) {
+        case ..<0.1: distracted(performance, using: &rng)
+        case ..<0.2: encore(performance)
+        default: performance
+        }
+    }
+
+    /// Stops halfway: what was that? Goes to look, and forgets why it came.
+    static func distracted(_ performance: Performance, using rng: inout some RandomNumberGenerator) -> Performance {
+        guard performance.move.isAtCursor, performance.parts.count == 1, let last = performance.parts[0].beats.last else { return performance }
+        let s: Double = last.bow < 0 ? -1 : 1, k: Double = Bool.random(using: &rng) ? 1 : -1
+        var performance = performance
+        let beats = performance.parts[0].beats
+        performance.parts[0].beats = beats.prefix(.random(in: 2..<beats.count - 1, using: &rng)) + [
+            Beat(hold: 0.6, aim: .cursor(closeness: 0.85, short: 28), bow: 0.4 * s, splay: 1.2, squash: 1.04, lift: 1.2, spring: .brisk),
+            Beat(hold: 0.8, aim: .edge(x: 84 * k, depth: 92), wrist: 0.4 * k, bow: 0.4 * k, splay: 0.7, lift: 0.8),
+            Beat(hold: 0.5, aim: .edge(x: 66 * k, depth: 62), wrist: 0.15 * k, bow: 0.5 * k, splay: -0.2, lift: 0.4, spring: .lazy),
+            Beat(hold: 0.5, aim: .hidden, bow: 0.5 * k, splay: -0.3, lift: 0.3, spring: .lazy),
+        ]
+        return performance
+    }
+
+    /// Leaves, and comes straight back out. And another thing!
+    static func encore(_ performance: Performance) -> Performance {
+        guard [.boop, .bap, .wave].contains(performance.move), let last = performance.parts[0].beats.last else { return performance }
+        let s: Double = last.bow < 0 ? -1 : 1
+        var performance = performance
+        performance.parts[0].beats.append(Beat(hold: 0.6, aim: .hidden, splay: -0.3, lift: 0.4))
+        performance.parts[0].beats += performance.move == .wave ? wave(s, count: 1) : [
+            Beat(hold: 0.3, aim: .cursor(closeness: 0.95, short: 22), wrist: -0.24 * s, bow: 0.5 * s, splay: 0.7, lift: 1.1, spring: .brisk),
+            Beat(hold: 0.16, aim: .cursor(closeness: 1), wrist: 0.06 * s, bow: 0.3 * s, squash: 0.84, spring: .quick),
+            leave(s),
+        ]
+        return performance
+    }
 
     // MARK: Being touched
 
@@ -211,6 +258,30 @@ enum Choreography {
         ]
     }
 
+    /// Finds a tail, watches it, bats at the tip. Then it is gone, and pats
+    /// where it was.
+    static func batTail(_ s: Double) -> [Beat] {
+        func watch(_ hold: Double, _ k: Double) -> Beat {
+            Beat(hold: hold, aim: .cursor(closeness: 0.95, side: 14 * k, short: 38), wrist: 0.25 * k, bow: 0.5 * s, splay: 0.6, lift: 1.1,
+                 spring: Spring(response: 0.3, damping: 0.75))
+        }
+        let tap = Beat(hold: 0.18, aim: .cursor(closeness: 1), bow: 0.3 * s, squash: 0.86, spring: .quick)
+        return [
+            Beat(hold: 1.3, aim: .hidden),
+            Beat(hold: 0.5, aim: .edge(x: 8 * s, depth: 46), wrist: -0.2 * s, bow: 0.4 * s, splay: 0.3, lift: 0.4),
+            watch(0.5, s), watch(0.4, -s), tap,
+            // Leaning over the tail: there is only so much room where they come out.
+            watch(0.55, -s), tap,
+            watch(0.4, -s), tap,
+            // Where did it go?
+            watch(0.45, s), tap, watch(0.2, -s), tap,
+            Beat(hold: 0.8, aim: .cursor(closeness: 0.9, short: 26), wrist: 0.4 * s, bow: 0.5 * s, splay: 1, lift: 1.1),
+            leave(s),
+        ]
+    }
+    /// The beat on which `batTail` finds nothing left to bat at.
+    static let tailLost = 9
+
     // MARK: Washing. These repeat until the paw has something else to do.
 
     static let wipe = [Beat(hold: 1, aim: .cursor(closeness: 1), wrist: 0, splay: -0.3, lift: 0.25, spring: .brisk)]
@@ -238,6 +309,91 @@ enum Choreography {
     }
     /// The beats on which `offer` lets go, and on which it changes its mind.
     static let offerLetGo = 2, offerTakeBack = 8
+
+    /// Slinks along the edge, curls around something that isn't its own and
+    /// hooks it from the far side. Eases it out sideways, then whips it away.
+    static func steal(_ s: Double) -> [Beat] {
+        let creep = Spring(response: 0.6, damping: 0.95)
+        return [
+            Beat(hold: 1.1, aim: .hidden),
+            // Nobody looking?
+            Beat(hold: 0.45, aim: .edge(x: 30 * s, depth: -8), wrist: 0.1 * s, splay: 0.5, lift: 0.1),
+            Beat(hold: 0.6, aim: .edge(x: 92 * s, depth: 16), wrist: 0.1 * s, bow: 0.5 * s, splay: -0.4, lift: 0.1, spring: creep),
+            Beat(hold: 0.5, aim: .cursor(closeness: 0.72, side: 66 * s), wrist: -0.15 * s, bow: 0.8 * s, splay: -0.2, lift: 0.2, spring: creep),
+            Beat(hold: 0.5, aim: .cursor(closeness: 1, side: 50 * s, short: -4), wrist: -0.6 * s, bow: 0.8 * s, splay: 0.3, lift: 0.4, spring: creep),
+        ] + hook(s) + [
+            // Easy does it, and then not.
+            Beat(hold: 0.6, aim: .cursor(closeness: 0.88, side: -16 * s), wrist: -0.4 * s, bow: 0.8 * s, splay: -0.9, squash: 0.94, lift: 0.05, claws: 1,
+                 spring: Spring(response: 0.8, damping: 0.95)),
+            Beat(hold: 0.4, aim: .edge(x: -46 * s, depth: 58), wrist: -0.3 * s, bow: 0.7 * s, splay: -0.9, squash: 0.94, lift: 0.05, claws: 1,
+                 spring: Spring(response: 0.55, damping: 0.95)),
+            Beat(hold: 0.4, aim: .hidden, wrist: -0.1 * s, bow: 0.4 * s, splay: -0.9, lift: 0.05, claws: 1, spring: Spring(response: 0.28, damping: 0.95)),
+        ]
+    }
+    /// The beat on which `steal` closes its toes.
+    static let stealGrab = 7
+
+    /// Opens wide, comes down with its toes turned in, and closes them.
+    private static func hook(_ s: Double) -> [Beat] {
+        [
+            Beat(hold: 0.24, aim: .cursor(closeness: 1, side: 36 * s, short: 8), wrist: -0.5 * s, bow: 0.6 * s, splay: 1.2, lift: 1, claws: 0.4, spring: .brisk),
+            Beat(hold: 0.14, aim: .cursor(closeness: 1, side: 24 * s, short: 3), wrist: -0.6 * s, bow: 0.5 * s, splay: 0.9, squash: 0.95, lift: 0.05, claws: 1,
+                 spring: .quick),
+            Beat(hold: 0.24, aim: .cursor(closeness: 1, side: 24 * s, short: 5), wrist: -0.6 * s, bow: 0.5 * s, splay: -0.8, squash: 0.92, lift: 0.05, claws: 1,
+                 spring: .quick),
+        ]
+    }
+
+    // MARK: Snatching the cursor
+
+    /// Only the toes show, off to one side. Repeats until you come close.
+    static func lieInWait(_ s: Double) -> [Beat] {
+        [
+            Beat(hold: 0.9, aim: .edge(x: 40 * s, depth: -12), wrist: 0.08 * s, splay: -0.3, lift: 0.1, spring: .easy),
+            Beat(hold: 0.22, aim: .edge(x: 40 * s, depth: -8), wrist: -0.08 * s, splay: 0.6, lift: 0.1, spring: .brisk),
+        ]
+    }
+
+    /// Slinks around the side of the cursor and hooks it.
+    static func stalk(_ s: Double) -> [Beat] {
+        [
+            Beat(hold: 0.3, aim: .edge(x: 78 * s, depth: 12), wrist: 0.1 * s, bow: 0.5 * s, splay: -0.4, lift: 0.1, spring: .easy),
+            Beat(hold: 0.36, aim: .cursor(closeness: 0.9, side: 54 * s), wrist: -0.4 * s, bow: 0.8 * s, splay: 0.1, lift: 0.3, spring: .easy),
+        ] + hook(s)
+    }
+    /// The beats on which `stalk` commits to it, and closes its toes.
+    static let stalkPounce = 2, stalkGrab = 4
+
+    /// Makes off with it, but not all the way.
+    static func haul(_ s: Double) -> [Beat] {
+        [
+            Beat(hold: 0.32, aim: .cursor(closeness: 0.85, side: -10 * s), wrist: -0.4 * s, bow: 0.8 * s, splay: -0.9, squash: 0.94, lift: 0.05, claws: 1),
+            Beat(hold: 0.4, aim: .edge(x: -30 * s, depth: 26), wrist: -0.2 * s, bow: 0.6 * s, splay: -0.9, squash: 0.94, lift: 0.05, claws: 1,
+                 spring: Spring(response: 0.34, damping: 0.95)),
+            // Had enough. It was never about the cursor.
+            Beat(hold: 0.28, aim: .edge(x: -30 * s, depth: 14), splay: 1, lift: 0.4, spring: .brisk),
+            leave(s),
+        ]
+    }
+    /// The beat on which `haul` lets go.
+    static let haulLetGo = 2
+
+    /// It got away! One last swipe after it.
+    static func outpulled(_ s: Double) -> [Beat] {
+        [
+            Beat(hold: 0.2, aim: .cursor(closeness: 0.95, short: 22), wrist: 0.3 * s, bow: 0.4 * s, splay: 1.2, lift: 1, claws: 1, spring: .brisk),
+            Beat(hold: 0.3, aim: .edge(x: 0, depth: 60), wrist: -0.1 * s, bow: 0.4 * s, splay: 0.3, lift: 0.4),
+            leave(s),
+        ]
+    }
+
+    /// Who, me? Lets go, shows an empty paw and backs off.
+    static func caught(_ s: Double) -> [Beat] {
+        [
+            Beat(hold: 0.5, aim: .edge(x: 6 * s, depth: 74), wrist: 0.12 * s, bow: 0.4 * s, splay: 1.2, squash: 1.04, lift: 0.7, spring: .brisk),
+            leave(s),
+        ]
+    }
 
     /// You took it! Makes happy little fists and goes.
     static func pleased(_ s: Double) -> [Beat] {
@@ -365,6 +521,58 @@ enum Choreography {
                            splay: -0.8, squash: 1.0, lift: 0.7, spring: press))
             }
             beats.append(Beat(hold: 0.5, aim: .hidden, bow: 0.3 * paw, splay: -0.3, lift: 0.3))
+            return .init(shoulder: 46 * paw, beats: beats)
+        }
+    }
+
+    /// In and out all over the place, for no reason. Then nothing happened.
+    private static func zoomies(_ s: Double, using rng: inout some RandomNumberGenerator) -> [Performance.Part] {
+        let bolt = Spring(response: 0.17, damping: 0.8)
+        var parts: [Performance.Part] = [], wait = 0.0, k = s
+        for _ in 0..<Int.random(in: 4...6, using: &rng) {
+            let depth = Double.random(in: 90...165, using: &rng), lean = Double.random(in: 0...36, using: &rng) * k
+            // It comes out somewhere else every time, so each dash is a paw of its own.
+            parts.append(.init(shoulder: k * .random(in: 14...zoomiesReach, using: &rng), beats: [
+                Beat(hold: wait, aim: .hidden, splay: 0.6, lift: 0.6),
+                Beat(hold: 0.14, aim: .edge(x: lean, depth: depth), wrist: 0.15 * k, bow: 0.2 * k, splay: 1.2, squash: 1.08, lift: 0.6, spring: bolt),
+                Beat(hold: 0.07, aim: .edge(x: lean, depth: depth - 12), wrist: -0.3 * k, bow: 0.4 * k, splay: 1.2, squash: 0.88, lift: 0.2, spring: bolt),
+                Beat(hold: 0.2, aim: .hidden, splay: 0.6, squash: 1.06, lift: 0.6, spring: bolt),
+            ]))
+            wait += 0.36
+            k = -k
+        }
+        parts.append(.init(beats: [
+            Beat(hold: wait + 0.7, aim: .hidden),
+            Beat(hold: 0.8, aim: .edge(x: 0, depth: 20), wrist: 0.08 * s, splay: -0.3, lift: 0.2, spring: .lazy),
+            // Who, me?
+            Beat(hold: 0.6, aim: .edge(x: 6 * s, depth: 34), wrist: -0.24 * s, bow: 0.3 * s, splay: 0.3, lift: 0.2, spring: .lazy),
+            Beat(hold: 0.5, aim: .hidden, splay: -0.3, lift: 0.3, spring: .lazy),
+        ]))
+        return parts
+    }
+    /// How far aside it bolts from.
+    private static let zoomiesReach = 46.0
+    /// Half the room needed by paws that come out side by side.
+    static let sprawl: CGFloat = 96
+
+    /// Two paws open and close at something they can't have. Gimme.
+    private static func grabby(_ s: Double) -> [Performance.Part] {
+        [-1.0, 1.0].map { paw in
+            func reach(_ hold: Double, _ depth: Double, isOpen: Bool) -> Beat {
+                Beat(hold: hold, aim: .toward(depth: depth), wrist: (isOpen ? 0.1 : -0.08) * paw, bow: 0.25 * paw,
+                     splay: isOpen ? 1.3 : -1.2, squash: isOpen ? 1.06 : 0.9, lift: isOpen ? 0.9 : 0.5, spring: .brisk)
+            }
+            var beats = [
+                Beat(hold: paw == s ? 0.36 : 0.48, aim: .edge(x: 0, depth: 46), bow: 0.3 * paw, lift: 0.4),
+                reach(0.45, 138, isOpen: true),
+            ]
+            for _ in 0..<4 { beats += [reach(0.22, 122, isOpen: false), reach(0.26, 146, isOpen: true)] }
+            beats += [
+                reach(0.4, 158, isOpen: true),
+                // Fine.
+                Beat(hold: 0.4, aim: .edge(x: 0, depth: 58), wrist: 0.12 * paw, bow: 0.5 * paw, splay: -0.4, lift: 0.3, spring: .lazy),
+                Beat(hold: 0.5, aim: .hidden, bow: 0.4 * paw, splay: -0.3, lift: 0.3),
+            ]
             return .init(shoulder: 46 * paw, beats: beats)
         }
     }

@@ -40,6 +40,29 @@ final class PlayTests: XCTestCase {
         }
     }
 
+    func testBeansOnlyShowWhenThePawIsHeldUp() {
+        let look = Look(coat: .ginger, style: .jelly), beans = Coat.ginger.palette.beans
+        func showsBeans(_ visitor: some Visitor) -> Bool {
+            var visitor = visitor, isShowing = false
+            var time = 0.0
+            while !visitor.isFinished, time < 20 {
+                visitor.advance(1.0 / 60, cursor: CGPoint(x: 40, y: 170))
+                time += 1.0 / 60
+                // Prints lie flat, and are darker anyway.
+                isShowing = isShowing || visitor.drawings(look, in: .identity).contains { $0.lift != nil && $0.shapes.contains { $0.tint == beans } }
+            }
+            return isShowing
+        }
+        var rng = SeededGenerator(seed: 1)
+        for move in Move.allCases {
+            let player = PerformancePlayer(Choreography.perform(move, using: &rng), temperament: .feline)
+            XCTAssertEqual(showsBeans(player), move == .wave || move == .grabby, "\(move)")
+        }
+        XCTAssertFalse(showsBeans(TreatPlayer(edge: .top, temperament: .feline, using: &rng)), "treat")
+        XCTAssertFalse(showsBeans(LaserPlayer(temperament: .feline, using: &rng)), "laser")
+        XCTAssertFalse(showsBeans(ChaseTailPlayer(temperament: .feline, using: &rng)), "tail")
+    }
+
     func testAnIgnoredGiftGoesHome() {
         var player = gift()
         while !player.isFinished, player.time < 40 { player.advance(1.0 / 60, cursor: away) }
@@ -62,6 +85,203 @@ final class PlayTests: XCTestCase {
             XCTAssertGreaterThan(alone, 2, "\(temperament): the paw should not hang around")
             XCTAssertGreaterThan(offered, 5, "\(temperament): long enough to get there with the mouse")
         }
+    }
+
+    // MARK: Thefts
+
+    private func thief(_ edge: Edge = .top, seed: UInt64 = 1, _ temperament: Temperament = .feline) -> TheftPlayer {
+        var rng = SeededGenerator(seed: seed)
+        return TheftPlayer(.key, edge: edge, in: room, temperament: temperament, using: &rng)
+    }
+
+    func testItMakesOffWithTheLoot() {
+        for temperament in Temperament.allCases {
+            for seed in 1...6 as ClosedRange<UInt64> {
+                var player = thief(seed: seed, temperament)
+                let bed = player.spot
+                var last = bed, isHeld = false, warning = 0.0
+                while !player.isFinished, player.time < 20 {
+                    player.advance(1.0 / 240, cursor: away)
+                    if player.catchesClick(at: player.spot) { warning += 1.0 / 240 }
+                    if !player.isGrabbing { XCTAssertEqual(player.spot, bed, "nothing moves until it is held") }
+                    if player.isGrabbing, !isHeld {
+                        isHeld = true
+                        let toes = player.paw.held(SIMD2(0, 42))
+                        XCTAssertLessThan(hypot(toes.x - bed.x, toes.y - bed.y), 30, "\(temperament) grabs thin air")
+                    }
+                    // Slow and smooth, but for the getaway.
+                    XCTAssertLessThan(hypot(player.spot.x - last.x, player.spot.y - last.y), player.paw.isLeaving ? 18 : 5, "it doesn't jump")
+                    last = player.spot
+                }
+                XCTAssertTrue(isHeld)
+                XCTAssertLessThan(player.spot.y, -20)
+                XCTAssertGreaterThan(warning, 3, "\(temperament): long enough to get there with the mouse")
+                XCTAssertEqual(player.collectHappenings(), [.theft])
+            }
+        }
+    }
+
+    func testTheLootLandsOnTheScreen() {
+        // As close to either corner as a paw comes out.
+        for corner in [CGRect(x: -80, y: 0, width: 1400, height: 850), CGRect(x: -1320, y: 0, width: 1400, height: 850)] {
+            for seed in 1...40 as ClosedRange<UInt64> {
+                var rng = SeededGenerator(seed: seed)
+                let player = TheftPlayer(.key, edge: .top, in: corner, temperament: .feline, using: &rng)
+                XCTAssertTrue(corner.insetBy(dx: TheftPlayer.margin, dy: TheftPlayer.margin).contains(player.spot), "\(player.spot)")
+            }
+        }
+    }
+
+    func testAThiefCanBeCaught() {
+        // Before it comes out, while it looks around, and with its claws in it.
+        for (moment, isHeld) in [(0.6, false), (2, false), (4, true)] {
+            for edge in Edge.allCases {
+                var player = thief(edge)
+                while player.time < moment { player.advance(1.0 / 60, cursor: away) }
+                XCTAssertEqual(player.isGrabbing, isHeld)
+                let spot = player.spot
+                player.poke(at: CGPoint(x: spot.x + 60, y: spot.y))
+                XCTAssertNil(player.saved)
+                XCTAssertTrue(player.catchesClick(at: spot))
+                player.poke(at: spot)
+                player.poke(at: spot)
+                XCTAssertFalse(player.catchesClick(at: spot))
+                while !player.isFinished, player.time < 20 { player.advance(1.0 / 60, cursor: away) }
+                XCTAssertEqual(player.spot, spot, "it lets go")
+                XCTAssertLessThan(player.time, moment + 2)
+                XCTAssertEqual(player.collectHappenings(), [.rescue], "caught once, and nothing stolen")
+            }
+        }
+    }
+
+    func testAThiefFreezesWhileYouAreClose() {
+        for temperament in Temperament.allCases {
+            var player = thief(.top, temperament)
+            while player.time < 2.6 { player.advance(1.0 / 60, cursor: away) }
+            let toes = player.paw.toes, near = CGPoint(x: toes.x, y: toes.y + 40)
+            while player.time < 3.6 { player.advance(1.0 / 60, cursor: near) }
+            XCTAssertTrue(player.isFrozen)
+            XCTAssertLessThan(hypot(player.paw.toes.x - toes.x, player.paw.toes.y - toes.y), 1, "a statue")
+            XCTAssertTrue(player.catchesClick(at: player.spot), "you can still save it")
+            player.advance(1.0 / 60, cursor: away)
+            XCTAssertFalse(player.isFrozen, "coast is clear")
+            while player.time < 4 { player.advance(1.0 / 60, cursor: away) }
+            XCTAssertGreaterThan(hypot(player.paw.toes.x - toes.x, player.paw.toes.y - toes.y), 5)
+        }
+    }
+
+    func testAThiefCannotBeStaredDownForever() {
+        for temperament in Temperament.allCases {
+            var player = thief(.top, temperament)
+            while !player.isFinished, player.time < 20 { player.advance(1.0 / 60, cursor: player.paw.toes) }
+            XCTAssertLessThan(player.time, 9.5, "\(temperament)")
+            XCTAssertEqual(player.collectHappenings(), [.theft])
+        }
+    }
+
+    // MARK: Snatching the cursor
+
+    private func snatcher(_ temperament: Temperament = .feline, seed: UInt64 = 1, in room: CGRect? = nil) -> SnatchPlayer {
+        var rng = SeededGenerator(seed: seed)
+        return SnatchPlayer(in: room ?? self.room, temperament: temperament, using: &rng)
+    }
+
+    private let prey = CGPoint(x: 30, y: 150)
+
+    /// The cursor goes where it is dragged, as the stage sees to, plus
+    /// whatever `hand` adds on each frame.
+    private func play(_ player: inout SnatchPlayer, from start: CGPoint, until isDone: (SnatchPlayer) -> Bool = { _ in false },
+                      hand: (Double) -> CGVector = { _ in .zero }) -> CGPoint {
+        var cursor = start
+        while !player.isFinished, !isDone(player), player.time < 20 {
+            player.advance(1.0 / 60, cursor: cursor)
+            cursor = player.hold ?? cursor
+            if player.hold != nil {
+                let push = hand(1.0 / 60)
+                cursor.x += push.dx
+                cursor.y += push.dy
+            }
+        }
+        return cursor
+    }
+
+    func testItMakesOffWithTheCursor() {
+        for temperament in Temperament.allCases {
+            for start in [CGPoint(x: 0, y: 80), prey, CGPoint(x: -120, y: 120), CGPoint(x: 120, y: 185)] {
+                for seed in 1...6 as ClosedRange<UInt64> {
+                    var player = snatcher(temperament, seed: seed), cursor = start, held = 0.0
+                    while !player.isFinished, player.time < 20 {
+                        player.advance(1.0 / 60, cursor: cursor)
+                        guard let hold = player.hold else { continue }
+                        XCTAssertLessThan(hypot(hold.x - cursor.x, hold.y - cursor.y), 30, "it drags, it doesn't teleport")
+                        XCTAssertGreaterThanOrEqual(hold.y, 40, "never all the way to the edge")
+                        cursor = hold
+                        held += 1.0 / 60
+                    }
+                    XCTAssertEqual(player.collectHappenings(), [.snatch], "\(temperament) \(start) \(seed)")
+                    XCTAssertTrue((0.4...1.1).contains(held), "\(temperament) held on for \(held)")
+                    XCTAssertGreaterThan(hypot(cursor.x - start.x, cursor.y - start.y), 25, "\(temperament) \(start)")
+                    XCTAssertLessThan(player.time, 7)
+                }
+            }
+        }
+    }
+
+    func testYouCanPullTheCursorFree() {
+        for direction in [CGVector(dx: 8, dy: 0), CGVector(dx: -8, dy: 0), CGVector(dx: 0, dy: 8), CGVector(dx: 0, dy: -8)] {
+            var player = snatcher(), pulls = 0
+            _ = play(&player, from: prey, until: { $0.hold != nil })
+            XCTAssertNotNil(player.hold)
+            _ = play(&player, from: player.hold!, until: { $0.hold == nil }) { _ in pulls += 1; return direction }
+            XCTAssertLessThan(pulls, 8, "a flick is enough")
+            _ = play(&player, from: prey)
+            XCTAssertTrue(player.isFinished)
+            XCTAssertEqual(player.collectHappenings(), [.snatch], "once is enough")
+        }
+    }
+
+    func testANudgeIsNotEnough() {
+        var player = snatcher()
+        _ = play(&player, from: prey, until: { $0.hold != nil })
+        let caught = player.time
+        _ = play(&player, from: player.hold!, until: { $0.hold == nil }) { _ in CGVector(dx: 0.8, dy: 0.5) }
+        XCTAssertGreaterThan(player.time - caught, 0.4)
+    }
+
+    func testClicksComeFirst() {
+        // It lets go when you click, or if a button is down.
+        for isClick in [true, false] {
+            var player = snatcher()
+            _ = play(&player, from: prey, until: { $0.hold != nil })
+            let hold = player.hold!
+            if isClick { player.poke(at: hold) } else { player.letGo() }
+            XCTAssertNil(player.hold)
+        }
+        // And it never goes for a cursor that is dragging something.
+        var player = snatcher()
+        while !player.isFinished, player.time < 20 {
+            player.letGo()
+            player.advance(1.0 / 60, cursor: prey)
+            XCTAssertNil(player.hold)
+        }
+        XCTAssertLessThan(player.time, 7)
+        XCTAssertEqual(player.collectHappenings(), [])
+    }
+
+    func testItOnlyGrabsWhatComesClose() {
+        for cursor in [away, CGPoint(x: 0, y: 30), CGPoint(x: 0, y: 260), CGPoint(x: 200, y: 120)] {
+            var player = snatcher()
+            _ = play(&player, from: cursor)
+            XCTAssertTrue(player.isFinished)
+            XCTAssertEqual(player.collectHappenings(), [])
+        }
+        // Coming past and leaving again before it has made up its mind.
+        var player = snatcher()
+        while !player.isFinished, player.time < 20 {
+            player.advance(1.0 / 60, cursor: (1...1.3).contains(player.time) ? prey : away)
+            XCTAssertNil(player.hold)
+        }
+        XCTAssertTrue(player.isFinished)
     }
 
     // MARK: Yarn

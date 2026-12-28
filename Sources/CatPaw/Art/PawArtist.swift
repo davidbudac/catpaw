@@ -13,11 +13,12 @@ struct PawShape {
 /// limb widens into the palm with no seam.
 enum PawArtist {
     /// With `palmDown` you see the back of the paw: fur and knuckles, no beans.
-    static func shapes(for pose: Pose, shoulder: Double = 0, coat: Coat, style: PawStyle, costume: Costume? = nil, palmDown: Bool = false,
+    /// `curl` closes the toes over something, up to 1.
+    static func shapes(for pose: Pose, shoulder: Double = 0, coat: Coat, style: PawStyle, costume: Costume? = nil, palmDown: Bool = false, curl: Double = 0,
                        transform: CGAffineTransform) -> [PawShape] {
         let palette = coat.palette
         let pawTint = palette.mitten ?? palette.fur
-        let metrics = style.metrics
+        let metrics = (coat == .tiger ? TigerArtist.paw : style.metrics)
         let limb = Limb(pose: pose, shoulder: shoulder, metrics: metrics)
         var shapes: [PawShape] = []
         func add(_ path: CGPath, _ tint: Tint, _ local: CGAffineTransform = .identity) {
@@ -27,25 +28,28 @@ enum PawArtist {
 
         add(limb.outline(sleeveOnly: palette.mitten != nil), palette.fur)
         if let stripe = palette.stripe {
-            for path in limb.stripes() { add(path, stripe) }
+            for path in limb.stripes(isTiger: coat == .tiger) { add(path, stripe) }
         }
         if let patches = palette.patches {
             for (i, path) in limb.patches().enumerated() { add(path, i.isMultiple(of: 2) ? patches.warm : patches.dark) }
         }
         if let mitten = palette.mitten { add(limb.mitten(), mitten) }
-        if costume == .santa {
+        if costume == .santa, coat != .tiger {
             let sleeve = limb.sleeve()
             add(sleeve.cloth, Tint(0xD93A3F))
             add(sleeve.trim, Tint(0xFBF8F3))
         }
 
-        let splay = CGFloat(min(max(pose.splay, -1.2), 1.3))
+        // Toes can't be fanned out and closed at once.
+        let splay = CGFloat(min(max(pose.splay, -1.2), 1.3 * (1 - curl)))
         let paw = limb.pawTransform(pose)
-        let toes = (0..<4).map { toe($0, splay: splay, metrics) }
+        let toes = (0..<4).map { toe($0, splay: splay, curl: curl, metrics) }
         if metrics.hasFluff { add(fluff(metrics), pawTint, paw) }
         add(palm(metrics), pawTint, paw)
-        if pose.claws > 0.05 {
-            for toe in toes { add(claw(metrics, out: min(pose.claws, 1.1)), Tint(0xEDE6D8), toe.concatenating(paw)) }
+        // A tiger doesn't bother to put them away.
+        let claws = coat == .tiger ? max(pose.claws, 0.8) : pose.claws
+        if claws > 0.05 {
+            for toe in toes { add(claw(metrics, out: min(claws, 1.1)), Tint(0xEDE6D8), toe.concatenating(paw)) }
         }
         for toe in toes { add(ellipse(metrics.toe), pawTint, toe.concatenating(paw)) }
         if metrics.hasCreases || palmDown {
@@ -77,7 +81,7 @@ enum PawArtist {
     /// The mark the paw leaves: only its beans touch the ground.
     static func print(for pose: Pose, shoulder: Double = 0, coat: Coat, style: PawStyle,
                       transform: CGAffineTransform) -> [PawShape] {
-        let metrics = style.metrics
+        let metrics = (coat == .tiger ? TigerArtist.paw : style.metrics)
         let paw = Limb(pose: pose, shoulder: shoulder, metrics: metrics).pawTransform(pose)
         // Darker than the beans, which can be too pale to see on a white window.
         let tint = coat.palette.beans.darkened(by: 0.25)
@@ -93,11 +97,12 @@ enum PawArtist {
         [-m.outerAngle, -m.innerAngle, m.innerAngle, m.outerAngle][i] * (1 + 0.15 * splay)
     }
 
-    private static func toe(_ i: Int, splay: CGFloat, _ m: PawStyle.Metrics) -> CGAffineTransform {
+    private static func toe(_ i: Int, splay: CGFloat, curl: CGFloat = 0, _ m: PawStyle.Metrics) -> CGAffineTransform {
         let angle = toeAngle(i, splay: splay, m)
-        let distance = (i == 1 || i == 2 ? m.innerDistance : m.outerDistance) + 4 * splay
+        let distance = (i == 1 || i == 2 ? m.innerDistance : m.outerDistance) + 4 * splay - 3 * curl
+        // Bent toes are seen from above, so they look shorter, and turn inward.
         return CGAffineTransform(translationX: sin(angle) * distance, y: cos(angle) * distance)
-            .rotated(by: -angle * 0.72)
+            .rotated(by: -angle * (0.72 - 0.75 * curl)).scaledBy(x: 1, y: 1 - 0.14 * curl)
     }
 
     private static func beans(splay: CGFloat, _ m: PawStyle.Metrics) -> [(CGPath, CGAffineTransform)] {
@@ -110,7 +115,7 @@ enum PawArtist {
 
     /// Slides out from behind the toe.
     private static func claw(_ m: PawStyle.Metrics, out: CGFloat) -> CGPath {
-        let root = m.toe.height / 2 - 6, tip = m.toe.height / 2 + 8.5 * out
+        let root = m.toe.height / 2 - 6, tip = m.toe.height / 2 + m.claw * out
         let path = CGMutablePath()
         path.move(to: CGPoint(x: -4, y: root))
         path.addQuadCurve(to: CGPoint(x: 1.5, y: tip), control: CGPoint(x: -3.6, y: tip - 4))
@@ -319,7 +324,7 @@ private struct Limb {
     }
 
     /// Tabby markings wrapped around alternate sides of the arm.
-    func stripes() -> [CGPath] { markings(from: 16, every: 34, thickness: 6.5) }
+    func stripes(isTiger: Bool) -> [CGPath] { markings(from: isTiger ? 6 : 16, every: isTiger ? 21 : 34, thickness: isTiger ? 6 : 6.5) }
 
     /// Large blotches, never reaching all the way around.
     func patches() -> [CGPath] { markings(from: 44, every: 72, thickness: 27) }

@@ -76,7 +76,7 @@ final class MannersTests: XCTestCase {
 
     /// With a paw or a wiggle added, a face must still fit the notch.
     func testNothingShowsBesideTheNotch() {
-        for act in [Act.hunt, .wash, .face(.sneezy)] {
+        for act in [Act.hunt, .wash, .face(.sneezy), .chaseTail, .move(.zoomies), .move(.grabby)] {
             for seed in 1...4 as ClosedRange<UInt64> {
                 var rng = SeededGenerator(seed: seed), widest = 0.0
                 var visitor = act.visitor(from: .top, in: CGRect(x: -700, y: 0, width: 1400, height: 850), toward: away, temperament: .toon, using: &rng)
@@ -91,6 +91,88 @@ final class MannersTests: XCTestCase {
                     }
                 }
                 XCTAssertLessThanOrEqual(widest, act.halfWidth!, "\(act) \(seed)")
+            }
+        }
+    }
+
+    // MARK: Its own tail
+
+    private func chaseTail(seed: UInt64 = 1, _ temperament: Temperament = .feline) -> ChaseTailPlayer {
+        var rng = SeededGenerator(seed: seed)
+        return ChaseTailPlayer(temperament: temperament, using: &rng)
+    }
+
+    func testItBatsAtItsTailUntilTheTailHasHadEnough() {
+        for temperament in Temperament.allCases {
+            for seed in 1...6 as ClosedRange<UInt64> {
+                var player = chaseTail(seed: seed, temperament), hits = 0, pats = 0.0
+                while !player.isFinished, player.time < 20 {
+                    let tip = player.tip
+                    player.advance(1.0 / 240, cursor: away)
+                    if player.hits > hits {
+                        hits = player.hits
+                        let toes = player.paw.toes
+                        XCTAssertLessThan(hypot(toes.x - tip.x, toes.y - tip.y), 34, "\(temperament) \(seed) misses")
+                    }
+                    if player.tail.hasLeft, !player.paw.isFinished { pats += 1.0 / 240 }
+                }
+                XCTAssertEqual(hits, 3, "\(temperament) \(seed)")
+                XCTAssertGreaterThan(pats, 0.8, "it should wonder where it went")
+                XCTAssertLessThan(player.time, 8)
+                XCTAssertEqual(player.collectHappenings(), [], "it is allowed to do that itself")
+            }
+        }
+    }
+
+    func testItsTailCanStillBePulled() {
+        for (moment, x) in [(1.0, -900.0), (2.2, 900), (3.2, -900)] {
+            var player = chaseTail()
+            while player.time < moment { player.advance(1.0 / 60, cursor: away) }
+            let grip = CGPoint(x: player.tip.x, y: player.tip.y - 4)
+            XCTAssertTrue(player.catchesClick(at: grip))
+            player.poke(at: grip)
+            player.poke(at: grip)
+            XCTAssertEqual(player.collectHappenings(), [.tailPull])
+            while player.time < moment + 1 {
+                player.advance(1.0 / 60, cursor: CGPoint(x: x, y: 0))
+                for shape in player.tail.drawings(Look(coat: .ginger, style: .jelly), in: .identity).flatMap(\.shapes) {
+                    let slice = shape.path.intersection(CGPath(rect: CGRect(x: -300, y: 0, width: 600, height: 1), transform: nil))
+                    guard !slice.isEmpty else { continue }
+                    XCTAssertLessThanOrEqual(max(-slice.boundingBoxOfPath.minX, slice.boundingBoxOfPath.maxX) + 18, ChaseTailPlayer.halfWidth)
+                }
+            }
+            XCTAssertTrue(player.paw.isFinished, "that was not the paw's idea")
+            XCTAssertFalse(player.hasLeft, "someone is holding on to it")
+            player.release()
+            while !player.isFinished, player.time < 20 { player.advance(1.0 / 60, cursor: away) }
+            XCTAssertLessThan(player.time, moment + 2)
+        }
+    }
+
+    func testAClickOnThePawEndsTheChase() {
+        var player = chaseTail()
+        while player.time < 4.8 { player.advance(1.0 / 60, cursor: away) }
+        XCTAssertTrue(player.tail.hasLeft)
+        XCTAssertFalse(player.catchesClick(at: player.paw.toes))
+        player.poke(at: player.paw.toes)
+        while !player.isFinished, player.time < 20 { player.advance(1.0 / 60, cursor: away) }
+        XCTAssertLessThan(player.time, 5.4)
+        XCTAssertEqual(player.collectHappenings(), [])
+    }
+
+    func testGrabbyArmsStayUnderTheNotch() {
+        for cursor in [CGPoint(x: -700, y: 420), CGPoint(x: 900, y: 0), CGPoint(x: 60, y: 700)] {
+            for temperament in Temperament.allCases {
+                var rng = SeededGenerator(seed: 1), widest = 0.0
+                var player = PerformancePlayer(Choreography.perform(.grabby, using: &rng), temperament: temperament)
+                while !player.isFinished, player.time < 20 {
+                    player.advance(1.0 / 30, cursor: cursor)
+                    for shape in player.drawings(Look(coat: .ginger, style: .fluffy, costume: .santa), in: .identity).flatMap(\.shapes) {
+                        let slice = shape.path.intersection(CGPath(rect: CGRect(x: -400, y: 0, width: 800, height: 1), transform: nil))
+                        if !slice.isEmpty { widest = max(widest, -slice.boundingBoxOfPath.minX, slice.boundingBoxOfPath.maxX) }
+                    }
+                }
+                XCTAssertLessThanOrEqual(widest, Act.move(.grabby).halfWidth!, "\(cursor) \(temperament)")
             }
         }
     }

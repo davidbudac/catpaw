@@ -59,7 +59,7 @@ final class TouchTests: XCTestCase {
     }
 
     func testBusyAndShyPawsIgnorePetting() {
-        for move in [Move.chase, .boop, .peek] {
+        for move in [Move.chase, .boop, .peek, .zoomies] {
             var player = player(move)
             while !player.isFinished, player.time < 20 { player.advance(1.0 / 60, cursor: rub(player)) }
             XCTAssertLessThan(player.time, 8, "\(move)")

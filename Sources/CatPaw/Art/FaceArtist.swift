@@ -7,6 +7,7 @@ enum FaceArtist {
 
     static func shapes(for pose: FacePose, isContent: Bool, showsTongue: Bool, yawn: CGFloat = 0, hangs: Bool, coat: Coat,
                        costume: Costume?, transform: CGAffineTransform) -> [PawShape] {
+        if coat == .tiger { return TigerArtist.face(for: pose, isContent: isContent, roar: yawn, hangs: hangs, transform: transform) }
         let palette = coat.palette, fur = palette.fur
         // A dark mitten goes with a dark nose and ears; a white one with a white muzzle.
         let mask = palette.mitten.flatMap { $0.isDark ? $0 : nil }
@@ -239,7 +240,7 @@ enum FaceArtist {
     private static let tongue = CGPath(roundedRect: CGRect(x: -5, y: 28, width: 10, height: 13.5), cornerWidth: 5,
                                        cornerHeight: 5, transform: nil)
 
-    private static func ellipse(_ x: CGFloat, _ y: CGFloat, _ rx: CGFloat, _ ry: CGFloat) -> CGPath {
+    static func ellipse(_ x: CGFloat, _ y: CGFloat, _ rx: CGFloat, _ ry: CGFloat) -> CGPath {
         CGPath(ellipseIn: CGRect(x: x - rx, y: y - ry, width: rx * 2, height: ry * 2), transform: nil)
     }
 
@@ -254,11 +255,11 @@ enum FaceArtist {
         return path
     }
 
-    private static func stroke(_ path: CGPath, _ width: CGFloat) -> CGPath {
+    static func stroke(_ path: CGPath, _ width: CGFloat) -> CGPath {
         path.copy(strokingWithWidth: width, lineCap: .round, lineJoin: .round, miterLimit: 1)
     }
 
-    private static func rounded(_ corners: [CGPoint], radius: CGFloat) -> CGPath {
+    static func rounded(_ corners: [CGPoint], radius: CGFloat) -> CGPath {
         let path = CGMutablePath()
         let last = corners[corners.count - 1]
         path.move(to: CGPoint(x: (last.x + corners[0].x) / 2, y: (last.y + corners[0].y) / 2))

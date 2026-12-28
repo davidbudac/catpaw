@@ -41,6 +41,23 @@ struct Tint: Equatable {
 /// The cat's colouring: flat fills only.
 enum Coat: String, CaseIterable, Identifiable {
     case socks, ginger, peach, tan, lilac, silver, tuxedo, snow, siamese, midnight, marmalade, calico
+    /// Not a cat you can choose.
+    case tiger
+
+    /// The ones to pick from.
+    static let choices = allCases.filter { $0 != .tiger }
+
+    /// How often something else entirely lives behind the edge.
+    static let tigerChance = 0.02
+
+    /// What comes out this time: nearly always the cat you chose. A tiger is
+    /// far too much with Reduce Motion on.
+    static func next(for chosen: Coat, isCalm: Bool, using rng: inout some RandomNumberGenerator) -> Coat {
+        !isCalm && Double.random(in: 0..<1, using: &rng) < tigerChance ? .tiger : chosen
+    }
+
+    /// How big the animal is, next to the cat.
+    var size: Double { self == .tiger ? TigerArtist.size : 1 }
 
     struct Palette {
         var fur: Tint
@@ -74,6 +91,7 @@ enum Coat: String, CaseIterable, Identifiable {
         case .midnight: "Midnight"
         case .marmalade: "Marmalade"
         case .calico: "Calico"
+        case .tiger: "Tiger"
         }
     }
 
@@ -101,6 +119,7 @@ enum Coat: String, CaseIterable, Identifiable {
         case .midnight: coat(0x36363F, beans: 0x6E6470, crease: 0x25252C, eyes: 0xF4C542, innerEar: 0x8A6B7C, nose: 0xB07F90)
         case .marmalade: coat(0xFF9F52, stripe: 0xF27A2B, beans: 0xF7A8B4, mitten: 0xFBF5EC, crease: 0xDCD0C2, eyes: 0x8DBF5A)
         case .calico: coat(0xFAF4EA, beans: 0xF7A8B4, crease: 0xD9CFC3, eyes: 0x9CC36B, patches: (warm: 0xF29A4C, dark: 0x4A4048))
+        case .tiger: coat(0xE8731C, stripe: 0x1E1719, beans: 0x4A3538, crease: 0x9C4710, eyes: 0xF5C22E, nose: 0xB5535A)
         }
     }
 }

@@ -6,17 +6,17 @@ final class ArtTests: XCTestCase {
     func testPawHasNoHoles() throws {
         let size = CGSize(width: 260, height: 300)
         // One plain coat and one with a mitten cover every way of drawing the limb.
-        for (coat, style) in PawStyle.allCases.flatMap({ [(Coat.ginger, $0), (.tuxedo, $0)] }) {
+        for (coat, style) in PawStyle.allCases.flatMap({ [(Coat.ginger, $0), (.tuxedo, $0), (.tiger, $0)] }) {
             for (wrist, splay) in [(0.0, -1.0), (0.4, 0.0), (-0.4, 1.0), (0.2, 1.3)] {
                 let pose = Pose(x: 20, y: 180, wrist: wrist, bow: 0.5, splay: splay)
-                for palmDown in [false, true] {
+                for (palmDown, curl) in [(false, 0.0), (true, 0), (true, 0.5), (true, 1)] {
                     let image = PawRenderer.image(size: size, pixelScale: 1) { context in
-                        PawRenderer.draw(PawArtist.shapes(for: pose, coat: coat, style: style, palmDown: palmDown,
+                        PawRenderer.draw(PawArtist.shapes(for: pose, coat: coat, style: style, palmDown: palmDown, curl: curl,
                                                           transform: .init(translationX: 130, y: 0)),
                                          in: context, shadow: false)
                     }
                     XCTAssertEqual(try enclosedTransparentPixels(image), 0,
-                                   "\(coat) \(style) wrist \(wrist) splay \(splay) palm down \(palmDown)")
+                                   "\(coat) \(style) wrist \(wrist) splay \(splay) palm down \(palmDown) curl \(curl)")
                 }
             }
         }

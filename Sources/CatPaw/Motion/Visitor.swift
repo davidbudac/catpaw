@@ -20,6 +20,11 @@ protocol Visitor {
     var isPurring: Bool { get }
     mutating func collectHappenings() -> [Happening]
 
+    /// Where it is holding the cursor, while it has it.
+    var hold: CGPoint? { get }
+    /// Called before `advance` while a mouse button is down: hands off.
+    mutating func letGo()
+
     /// Whether it draws beyond the reach of a paw.
     var needsWholeScreen: Bool { get }
 
@@ -29,12 +34,14 @@ protocol Visitor {
 
 extension Visitor {
     mutating func release() {}
+    var hold: CGPoint? { nil }
+    mutating func letGo() {}
     var needsWholeScreen: Bool { false }
 }
 
 /// Things a cat would remember.
 enum Happening: String, CaseIterable {
-    case petted, highFive, noseBoop, treat, yarn, gift, tailPull
+    case petted, highFive, noseBoop, treat, yarn, gift, theft, rescue, snatch, tailPull
 }
 
 /// Tells a cursor that rubs from one that rests or just passes by.

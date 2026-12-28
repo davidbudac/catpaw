@@ -12,6 +12,18 @@ final class PerchTests: XCTestCase {
         return Perch.choose(for: cursor, displays: displays, spot: spot, scale: scale, using: &rng)!
     }
 
+    func testLocalAndGlobalAgree() {
+        for edge in Edge.allCases {
+            // A second screen, below and to the left of the first.
+            let perch = Perch(edge: edge, origin: CGPoint(x: -400, y: -120), display: CGRect(x: -1000, y: -900, width: 1000, height: 780))
+            for point in [CGPoint(x: -300, y: -300), CGPoint(x: -700, y: -121)] {
+                let back = perch.global(perch.local(point))
+                XCTAssertEqual(back.x, point.x, accuracy: 1e-9)
+                XCTAssertEqual(back.y, point.y, accuracy: 1e-9)
+            }
+        }
+    }
+
     func testComesFromNearestEdge() {
         XCTAssertEqual(choose(CGPoint(x: 1900, y: 1500), [plain]).edge, .top)
         XCTAssertEqual(choose(CGPoint(x: 1900, y: 100), [plain]).edge, .bottom)

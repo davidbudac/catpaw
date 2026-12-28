@@ -28,6 +28,10 @@ struct Diary {
 
     func keep(_ gift: Gift) { store.set(count(gift) + 1, forKey: key(gift)) }
 
+    /// Everything you have kept. What the cat steals it only borrows, so this
+    /// never shrinks.
+    var keepsakes: [Gift] { Gift.allCases.filter { count($0) > 0 } }
+
     /// Whether you took it or not, it was a lot of work to find.
     func offered(on date: Date = Date()) { store.set(date, forKey: Self.lastGiftKey) }
 
@@ -65,6 +69,9 @@ struct Diary {
             case .treat: times("Ate a fish", "fish eaten")
             case .yarn: times("Played with a ball of yarn", "balls of yarn played with")
             case .gift: n == 1 ? "Brought you a gift" : "Brought you \(n) gifts"
+            case .theft: n == 1 ? "Borrowed one of your gifts" : "Borrowed your gifts \(n) times"
+            case .rescue: n == 1 ? "Was caught stealing" : "Was caught stealing \(n) times"
+            case .snatch: n == 1 ? "Caught the cursor" : "Caught the cursor \(n) times"
             case .tailPull: times("Had its tail pulled. Rude.", "tail pulls. Rude.")
             }
         }

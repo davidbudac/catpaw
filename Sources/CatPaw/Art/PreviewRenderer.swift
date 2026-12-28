@@ -12,11 +12,13 @@ enum PreviewRenderer {
         for move in Move.allCases {
             try write(filmstrip(Scene(.move(move))), to: folder.appending(path: "move-\(move.rawValue).png"))
         }
+        try write(tigerSheet(), to: folder.appending(path: "tiger.png"))
         try write(giftSheet(), to: folder.appending(path: "gifts.png"))
+        try write(gripSheet(), to: folder.appending(path: "grip.png"))
         try write(washSheet(), to: folder.appending(path: "wash-edges.png"))
         try write(wholeScreen(), to: folder.appending(path: "to-scale.png"))
         try write(wardrobe(), to: folder.appending(path: "wardrobe.png"))
-        for (name, scene) in touches { try write(filmstrip(scene), to: folder.appending(path: "touch-\(name).png")) }
+        for (name, scene) in touches + whims { try write(filmstrip(scene), to: folder.appending(path: "touch-\(name).png")) }
         try writeDemo(to: folder.appending(path: "demo.gif"))
     }
 
@@ -58,6 +60,8 @@ enum PreviewRenderer {
         var clicks: [Double] = []
         var release: Double?
         var costume: Costume?
+        /// How the move turns out, if not as written.
+        var whim: ((Performance) -> Performance)?
 
         init(_ act: Act, hand: ((Double) -> CGPoint)? = nil, clicks: [Double] = [], release: Double? = nil, costume: Costume? = nil) {
             self.costume = costume
@@ -80,11 +84,34 @@ enum PreviewRenderer {
 
         func advance(_ player: inout any Visitor, _ dt: Double) {
             let before = player.time
-            player.advance(dt, cursor: cursor(at: before))
+            // Something that has hold of the cursor takes it along.
+            player.advance(dt, cursor: player.hold ?? cursor(at: before))
             if let release, release >= before, release < player.time { player.release() }
             for click in clicks where click >= before && click < player.time { player.poke(at: cursor(at: click)) }
         }
     }
+
+    /// Where the previews' thief is once it has started to pull.
+    private static let theftSpot: CGPoint = {
+        var thief = player(.theft(.shell))
+        while thief.time < 4 { thief.advance(1.0 / 240, cursor: CGPoint(x: 0, y: 600)) }
+        return (thief as? TheftPlayer)?.spot ?? .zero
+    }()
+
+    private static let whims: [(String, Scene)] = {
+        func scene(_ move: Move, _ whim: @escaping (Performance) -> Performance) -> Scene {
+            var scene = Scene(.move(move))
+            scene.whim = whim
+            return scene
+        }
+        return [
+            ("distracted", scene(.bap) {
+                var rng = SeededGenerator(seed: 2)
+                return Choreography.distracted($0, using: &rng)
+            }),
+            ("encore", scene(.boop, Choreography.encore)),
+        ]
+    }()
 
     private static let touches: [(String, Scene)] = {
         // Rubs until three seconds in, then lets go.
@@ -99,6 +126,11 @@ enum PreviewRenderer {
             ("tail", Scene(.tail, hand: { _ in CGPoint(x: 140, y: 280) })),
             ("tail-pull", Scene(.tail, hand: { CGPoint(x: 4 + max($0 - 1.8, 0) * 90, y: 50 + max($0 - 1.8, 0) * 140) },
                                 clicks: [1.8], release: 2.9)),
+            ("chasetail", Scene(.chaseTail, hand: { _ in CGPoint(x: 140, y: 280) })),
+            ("chasetail-pull", Scene(.chaseTail, hand: { CGPoint(x: -18 + max($0 - 2.6, 0) * 60, y: 50 + max($0 - 2.6, 0) * 140) },
+                                     clicks: [2.6], release: 3.6)),
+            ("grabby", Scene(.move(.grabby), hand: { _ in CGPoint(x: 70, y: 230) })),
+            ("grabby-far", Scene(.move(.grabby), hand: { _ in CGPoint(x: -700, y: 420) })),
             ("treat", Scene(.treat)),
             ("laser", Scene(.laser)),
             ("yarn", Scene(.yarn, hand: { _ in CGPoint(x: 130, y: 290) })),
@@ -106,6 +138,11 @@ enum PreviewRenderer {
                                  clicks: [1.2], release: 1.85)),
             ("gift", Scene(.gift(.mouse), hand: { _ in CGPoint(x: 90, y: 260) })),
             ("gift-kept", Scene(.gift(.feather), hand: { _ in CGPoint(x: 6, y: 164) }, clicks: [2.6])),
+            ("steal", Scene(.theft(.key), hand: { _ in CGPoint(x: 120, y: 270) })),
+            // Comes over for a look, and goes away again.
+            ("steal-frozen", Scene(.theft(.key), hand: { CGPoint(x: (2.4...3.6).contains($0) ? 110 : 140, y: (2.4...3.6).contains($0) ? 120 : 300) })),
+            ("snatch", Scene(.snatch, hand: { CGPoint(x: 20, y: max(300 - $0 * 160, 150)) })),
+            ("steal-foiled", Scene(.theft(.shell), hand: { $0 < 4 ? CGPoint(x: 0, y: 600) : theftSpot }, clicks: [4.2])),
             ("yawn", Scene(.face(.sleepy))),
             ("sneeze", Scene(.face(.sneezy))),
             ("hunt", Scene(.hunt)),
@@ -160,6 +197,35 @@ enum PreviewRenderer {
         }
     }
 
+    /// The tiger from every edge, next to the cat at the same scale.
+    private static func tigerSheet() -> CGImage {
+        let cell = CGSize(width: 440, height: 400)
+        let moments: [(Act, Double, Coat)] = [(.face(.curious), 2.6, .ginger), (.face(.roaring), 1, .tiger), (.face(.roaring), 2, .tiger),
+                                              (.face(.roaring), 2.95, .tiger), (.face(.roaring), 4.6, .tiger), (.hunt, 2.9, .tiger)]
+        return PawRenderer.image(size: CGSize(width: cell.width * CGFloat(moments.count), height: cell.height * 4), pixelScale: 1) { context in
+            for (row, edge) in Edge.allCases.enumerated() {
+                for (column, (act, time, coat)) in moments.enumerated() {
+                    let tile = CGRect(x: CGFloat(column) * cell.width, y: CGFloat(row) * cell.height, width: cell.width, height: cell.height)
+                    let origin = switch edge {
+                    case .top: CGPoint(x: tile.midX, y: tile.minY)
+                    case .bottom: CGPoint(x: tile.midX, y: tile.maxY)
+                    case .left: CGPoint(x: tile.minX, y: tile.midY)
+                    case .right: CGPoint(x: tile.maxX, y: tile.midY)
+                    }
+                    var visitor = player(act, from: edge)
+                    while visitor.time < time { visitor.advance(1.0 / 60, cursor: CGPoint(x: 50, y: 130)) }
+                    context.saveGState()
+                    context.clip(to: tile)
+                    context.setFillColor(CGColor(gray: (row + column).isMultiple(of: 2) ? 0.95 : 0.86, alpha: 1))
+                    context.fill(tile)
+                    let transform = CGAffineTransform(translationX: origin.x, y: origin.y).rotated(by: edge.angle).scaledBy(x: coat.size, y: coat.size)
+                    for drawing in visitor.drawings(Look(coat: coat, style: .chubby), in: transform) { PawRenderer.draw(drawing, in: context, scale: coat.size) }
+                    context.restoreGState()
+                }
+            }
+        }
+    }
+
     /// Every gift, large, and as it looks in the diary.
     private static func giftSheet() -> CGImage {
         let cell = 150.0
@@ -171,6 +237,35 @@ enum PreviewRenderer {
                 for (y, size) in [(cell / 2, 2.6), (cell * 1.2, 0.8)] as [(CGFloat, CGFloat)] {
                     PawRenderer.draw(GiftArtist.shapes(gift, transform: CGAffineTransform(translationX: x, y: y).scaledBy(x: size, y: size)),
                                      in: context, lift: 0.1)
+                }
+            }
+        }
+    }
+
+    /// A theft up close: open, closed, pulling and nearly gone, with a different
+    /// paw from each edge.
+    private static func gripSheet() -> CGImage {
+        let cell = CGSize(width: 330, height: 330), times = [3.3, 3.7, 4.3, 4.7, 4.85]
+        return PawRenderer.image(size: CGSize(width: cell.width * CGFloat(times.count), height: cell.height * 4), pixelScale: 1) { context in
+            for (row, edge) in Edge.allCases.enumerated() {
+                for (column, time) in times.enumerated() {
+                    let tile = CGRect(x: CGFloat(column) * cell.width, y: CGFloat(row) * cell.height, width: cell.width, height: cell.height)
+                    var thief = player(.theft([.key, .mouse, .feather, .button][row]), from: edge)
+                    while thief.time < time { thief.advance(1.0 / 240, cursor: CGPoint(x: 0, y: 600)) }
+                    let origin = switch edge {
+                    case .top: CGPoint(x: tile.midX, y: tile.minY)
+                    case .bottom: CGPoint(x: tile.midX, y: tile.maxY)
+                    case .left: CGPoint(x: tile.minX, y: tile.midY)
+                    case .right: CGPoint(x: tile.maxX, y: tile.midY)
+                    }
+                    context.saveGState()
+                    context.clip(to: tile)
+                    context.setFillColor(CGColor(gray: (row + column).isMultiple(of: 2) ? 0.95 : 0.86, alpha: 1))
+                    context.fill(tile)
+                    let look = Look(coat: [.ginger, .lilac, .calico, .tuxedo][row], style: PawStyle.allCases[row])
+                    let transform = CGAffineTransform(translationX: origin.x, y: origin.y).rotated(by: edge.angle).scaledBy(x: 1.4, y: 1.4)
+                    for drawing in thief.drawings(look, in: transform) { PawRenderer.draw(drawing, in: context, scale: 1.4) }
+                    context.restoreGState()
                 }
             }
         }
@@ -275,8 +370,14 @@ enum PreviewRenderer {
         return act.visitor(from: edge, in: room, toward: CGPoint(x: 70, y: 200), temperament: .feline, using: &rng)
     }
 
+    private static func player(_ scene: Scene) -> any Visitor {
+        guard case let .move(move) = scene.act, let whim = scene.whim else { return player(scene.act) }
+        var rng = SeededGenerator(seed: 11)
+        return PerformancePlayer(whim(Choreography.perform(move, using: &rng)), temperament: .feline)
+    }
+
     private static func duration(of scene: Scene) -> Double {
-        var player = player(scene.act)
+        var player = player(scene)
         while !player.isFinished, player.time < 30 { scene.advance(&player, 1.0 / 60) }
         return player.time
     }
@@ -287,7 +388,7 @@ enum PreviewRenderer {
         let step = duration(of: scene) / Double(frames)
         let size = CGSize(width: cell.width * shrink * CGFloat(columns), height: cell.height * shrink * CGFloat(frames / columns))
         return PawRenderer.image(size: size, pixelScale: 1) { context in
-            var player = player(scene.act)
+            var player = player(scene)
             context.scaleBy(x: shrink, y: shrink)
             for frame in 0..<frames {
                 while player.time < Double(frame) * step {
@@ -300,7 +401,7 @@ enum PreviewRenderer {
                 context.setFillColor(CGColor(gray: frame.isMultiple(of: 2) ? 0.95 : 0.9, alpha: 1))
                 context.fill(tile)
                 draw(player, coat: .ginger, style: .chubby, costume: scene.costume, origin: CGPoint(x: tile.midX, y: tile.minY),
-                     cursor: scene.showsCursor ? scene.cursor(at: player.time) : nil,
+                     cursor: scene.showsCursor ? player.hold ?? scene.cursor(at: player.time) : nil,
                      scale: 1, in: context)
                 context.restoreGState()
             }

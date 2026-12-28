@@ -78,6 +78,112 @@ final class MotionTests: XCTestCase {
         XCTAssertLessThan(closest, 12)
     }
 
+    func testZoomiesGoEverywhereOneAtATime() {
+        for temperament in Temperament.allCases {
+            for seed in 1...6 as ClosedRange<UInt64> {
+                var player = player(.zoomies, seed: seed, temperament)
+                var spots: [Double] = [], last = -1, isOut = false, gaps = 0
+                while !player.isFinished, player.time < 15 {
+                    player.advance(1.0 / 60, cursor: .zero)
+                    let out = player.paws.indices.filter { player.paws[$0].body.pose.y > 60 }
+                    XCTAssertLessThan(out.count, 2, "it has only so many paws")
+                    let isShowing = player.paws.contains { $0.body.pose.y > -30 }
+                    if isOut, !isShowing { gaps += 1 }
+                    isOut = isShowing
+                    if let i = out.first, i != last {
+                        last = i
+                        spots.append(player.paws[i].shoulder)
+                    }
+                }
+                XCTAssertTrue((4...6).contains(spots.count), "\(spots)")
+                XCTAssertGreaterThanOrEqual(Set(spots.map { Int($0 / 10) }).count, 3, "\(spots)")
+                for (a, b) in zip(spots, spots.dropFirst()) { XCTAssertLessThan(a * b, 0, "from side to side") }
+                XCTAssertGreaterThanOrEqual(gaps, spots.count, "gone in between")
+            }
+        }
+    }
+
+    func testGrabbyPawsOnlyWantIt() {
+        for cursor in [CGPoint(x: 60, y: 220), CGPoint(x: 0, y: 40), CGPoint(x: -900, y: 500), CGPoint(x: 900, y: 0)] {
+            var player = player(.grabby), grabs = 0, isOpen = false
+            while !player.isFinished, player.time < 15 {
+                player.advance(1.0 / 60, cursor: cursor)
+                XCTAssertEqual(player.prints, [], "\(cursor)")
+                let splay = player.paws[0].body.pose.splay
+                if isOpen, splay < -0.5 { grabs += 1 }
+                isOpen = splay > 0.5 || isOpen && splay >= -0.5
+            }
+            XCTAssertTrue(player.isFinished)
+            XCTAssertGreaterThanOrEqual(grabs, 4)
+        }
+    }
+
+    // MARK: Whims
+
+    private func whims(_ move: Move, count: Int = 400) -> [(plain: Performance, whim: Performance)] {
+        (1...UInt64(count)).map { seed in
+            var a = SeededGenerator(seed: seed), b = SeededGenerator(seed: seed)
+            return (Choreography.perform(move, using: &a), Choreography.perform(move, hasWhims: true, using: &b))
+        }
+    }
+
+    func testNowAndThenATrickGoesDifferently() {
+        for move in [Move.boop, .bap, .chase, .investigate, .wave] {
+            let odd = whims(move).filter { $0.plain != $0.whim }.count
+            let expected = [.boop, .bap].contains(move) ? 80 : 40
+            XCTAssertTrue((expected / 2...expected * 2).contains(odd), "\(move): \(odd) of 400")
+        }
+        for move in [Move.toes, .peek, .knead, .stretch, .zoomies, .grabby] {
+            XCTAssertTrue(whims(move).allSatisfy { $0.plain == $0.whim }, "\(move)")
+        }
+        XCTAssertEqual(whims(.boop).map(\.whim), whims(.boop).map(\.whim), "a seed decides everything")
+    }
+
+    func testAWhimStillEndsBehindTheEdge() {
+        for move in [Move.boop, .bap, .chase, .investigate, .wave] {
+            for temperament in Temperament.allCases {
+                for (plain, whim) in whims(move, count: 100) where plain != whim {
+                    XCTAssertEqual(whim.parts[0].beats.last?.aim, .hidden)
+                    var player = PerformancePlayer(whim, temperament: temperament)
+                    while !player.hasLeft, player.time < 15 { player.advance(1.0 / 60, cursor: CGPoint(x: 120, y: 260)) }
+                    XCTAssertLessThan(player.time, 9.5, "\(move) \(temperament)")
+                    XCTAssertLessThan(player.paws[0].body.pose.y, Pose.hiddenDepth)
+                }
+            }
+        }
+    }
+
+    func testAnEncoreComesBackOut() {
+        for move in [Move.boop, .bap, .wave] {
+            for temperament in Temperament.allCases {
+                var rng = SeededGenerator(seed: 1)
+                var player = PerformancePlayer(Choreography.encore(Choreography.perform(move, using: &rng)), temperament: temperament)
+                var visits = 0, isOut = false
+                while !player.isFinished, player.time < 15 {
+                    player.advance(1.0 / 60, cursor: CGPoint(x: 120, y: 260))
+                    let y = player.paws[0].body.pose.y
+                    if !isOut, y > 40 { visits += 1 }
+                    isOut = y > 40 || isOut && y > Pose.hiddenDepth
+                }
+                XCTAssertEqual(visits, 2, "\(move) \(temperament)")
+            }
+        }
+    }
+
+    func testReduceMotionHasNoWhims() {
+        // Without being asked for them, a visitor has none.
+        for move in Move.calm {
+            for seed in 1...60 as ClosedRange<UInt64> {
+                var a = SeededGenerator(seed: seed), b = a
+                var plain = PerformancePlayer(Choreography.perform(move, using: &a), temperament: .feline)
+                var calm = Act.move(move).visitor(from: .top, in: .zero, toward: .zero, temperament: .feline, using: &b)
+                while !plain.isFinished { plain.advance(1.0 / 60, cursor: CGPoint(x: 400, y: 500)) }
+                while !calm.isFinished, calm.time < 15 { calm.advance(1.0 / 60, cursor: CGPoint(x: 400, y: 500)) }
+                XCTAssertEqual(plain.time, calm.time, "\(move) \(seed)")
+            }
+        }
+    }
+
     func testMotionIsIndependentOfRefreshRate() {
         var slow = player(.bap), fast = player(.bap)
         for _ in 0..<60 { slow.advance(1.0 / 60, cursor: CGPoint(x: 50, y: 200)) }

@@ -16,8 +16,13 @@ final class Stage: NSObject {
     private var link: CADisplayLink?
     private var lastFrame: CFTimeInterval?
 
-    /// What the cat is after; replaceable so a move can be aimed at a fixed point.
-    var cursor: () -> CGPoint = { NSEvent.mouseLocation }
+    /// A fixed point for the cat to be after instead of the cursor.
+    var target: CGPoint?
+    /// What the cat is after.
+    var cursor: CGPoint { target ?? NSEvent.mouseLocation }
+    /// Where the cursor was last dragged to, and where that put it: it only
+    /// stops at whole points. Any further and it was you.
+    private var tether: (asked: CGPoint, landed: CGPoint)?
 
     /// Called when the last paw has left, or the show was cut short.
     var onLeave: () -> Void = {}
@@ -71,6 +76,7 @@ final class Stage: NSObject {
         link?.invalidate()
         link = nil
         show = nil
+        tether = nil
         window.stage.show([], scale: 1)
         window.orderOut(nil)
         window.ignoresMouseEvents = true
@@ -80,7 +86,12 @@ final class Stage: NSObject {
         guard var show else { return }
         let elapsed = link.timestamp - (lastFrame ?? link.timestamp)
         lastFrame = link.timestamp
-        show.player.advance(elapsed, cursor: localUnits(cursor(), in: show))
+        var cursor = cursor
+        if let tether { cursor = CGPoint(x: tether.asked.x + cursor.x - tether.landed.x, y: tether.asked.y + cursor.y - tether.landed.y) }
+        // Whatever you are clicking or dragging is yours.
+        if NSEvent.pressedMouseButtons != 0 { show.player.letGo() }
+        show.player.advance(elapsed, cursor: localUnits(cursor, in: show))
+        drag(in: show)
         let happenings = show.player.collectHappenings()
         let isLeaving = isPlaying && show.player.hasLeft
         self.show = show
@@ -91,6 +102,19 @@ final class Stage: NSObject {
 
         guard !show.player.isFinished else { return clear() }
         window.stage.show(show.player.drawings(show.look, in: show.transform), scale: show.scale)
+    }
+
+    /// Takes the cursor along while the paw has hold of it. Moving it, like
+    /// watching it, needs no permission.
+    private func drag(in show: Show) {
+        guard let hold = show.player.hold, target == nil, NSEvent.pressedMouseButtons == 0 else { return tether = nil }
+        let asked = show.perch.global(CGPoint(x: hold.x * show.scale, y: hold.y * show.scale))
+        // Quartz counts down from the top of the first screen.
+        guard let top = NSScreen.screens.first?.frame.maxY,
+              CGWarpMouseCursorPosition(CGPoint(x: asked.x, y: top - asked.y)) == .success else { return tether = nil }
+        // Or the mouse would go dead for a moment, and you couldn't pull back.
+        CGAssociateMouseAndMouseCursorPosition(1)
+        tether = (asked, NSEvent.mouseLocation)
     }
 
     /// Takes the mouse only while it is on a paw that wants the click.

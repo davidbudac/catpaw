@@ -41,6 +41,8 @@ enum FaceMood: String, CaseIterable {
     case stalking
     /// Has its eyes shut and a paw to lick. See `WashPlayer`.
     case washing
+    /// Isn't a cat. Has come to say so.
+    case roaring
 }
 
 struct FaceBeat: Equatable {
@@ -108,6 +110,9 @@ struct FacePlayer: Visitor {
 
     private enum State { case looking, basking, upset }
     private var state = State.looking
+    /// Won't be petted, booped or chased off.
+    private let isFierce: Bool
+    private var hasAnswered = false
     private var stroking = Stroking()
     private var happenings: [Happening] = []
     private var boops = 0
@@ -127,7 +132,8 @@ struct FacePlayer: Visitor {
         pose = FacePose(depth: Self.depth(.hidden, edge))
         nextBlink = .random(in: 1.6...3, using: &rng)
         // Prey that comes closer is no reason to wait.
-        if mood == .stalking { patience = 0 }
+        if mood == .stalking || mood == .roaring { patience = 0 }
+        isFierce = mood == .roaring
     }
 
     var beat: FaceBeat { beats[index] }
@@ -214,6 +220,13 @@ struct FacePlayer: Visitor {
                 FaceBeat(hold: 0.95, depth: .shy, open: 1.1, pupil: 1.25, ears: -0.2, nod: 3, isWiggling: true, spring: .quick),
                 FaceBeat(hold: 0.3, depth: .hidden, open: 1.1, pupil: 1.25, ears: -0.6, spring: Spring(response: 0.3, damping: 0.95)),
             ]
+        case .roaring:
+            return [
+                // Just the eyes, for longer than is comfortable.
+                FaceBeat(hold: 1.2, depth: .shy, open: 0.8, pupil: 0.8, ears: 0.2, spring: Spring(response: 0.9, damping: 1)),
+                FaceBeat(hold: 0.9, depth: .full, open: 0.9, pupil: 0.7, ears: -0.4, tilt: 0.05 * s, spring: .lazy),
+                FaceBeat(hold: 0.3, depth: .full, open: 0.7, pupil: 0.6, ears: -0.7, gape: 0.2, nod: 7),
+            ] + roar(s) + [away]
         case .washing:
             // `WashPlayer.Task` says what the paw does meanwhile.
             let lick = FaceBeat(hold: 0.9, depth: .full, open: 0, ears: 0.5, tilt: 0.1 * s, isContent: true)
@@ -226,6 +239,14 @@ struct FacePlayer: Visitor {
                 away,
             ]
         }
+    }
+
+    private static func roar(_ s: Double) -> [FaceBeat] {
+        [
+            FaceBeat(hold: 0.75, depth: .full, open: 0.75, pupil: 0.55, ears: -1, tilt: -0.09 * s, gape: 1.25, nod: -9, spring: .quick),
+            FaceBeat(hold: 0.65, depth: .full, open: 0.75, pupil: 0.55, ears: -1, tilt: 0.09 * s, gape: 1.25, nod: -5, spring: .brisk),
+            FaceBeat(hold: 1.1, depth: .full, open: 0.8, pupil: 0.6, ears: -0.8, tilt: 0.03 * s, gape: 0.15),
+        ]
     }
 
     private static func bask(_ s: Double) -> [FaceBeat] {
@@ -280,6 +301,12 @@ struct FacePlayer: Visitor {
 
     mutating func poke(at point: CGPoint) {
         guard state != .upset, isOnFace(point) else { return }
+        if isFierce {
+            // Go on, do that again.
+            guard !hasAnswered else { return }
+            hasAnswered = true
+            return begin(Self.roar(pose.tilt < 0 ? -1 : 1) + [FaceBeat(hold: 0.5, depth: .hidden, open: 0.8, pupil: 0.6)])
+        }
         // The second half of a double-click isn't another boop.
         if boops > 0, time - lastBoop < 0.5 { return }
         let p = onHead(point)
@@ -318,7 +345,7 @@ struct FacePlayer: Visitor {
 
     mutating func advance(_ dt: Double, cursor: CGPoint) {
         let dt = min(max(dt, 0), 0.1)
-        if state != .upset {
+        if state != .upset, !isFierce {
             stroking.feel(cursor, isOver: isOnFace(cursor, margin: state == .basking ? 24 : 0), dt)
             if state == .looking, stroking.isPetting {
                 state = .basking
@@ -363,7 +390,7 @@ struct FacePlayer: Visitor {
         }
         var open = beat.open
         // Something about to pounce doesn't blink.
-        if open > 0.5, beat.pupil < 1.2, time > nextBlink {
+        if open > 0.5, beat.pupil < 1.2, !isFierce, time > nextBlink {
             if time > nextBlink + 0.13 { nextBlink = time + .random(in: 1.8...4.2, using: &rng) }
             open = 0
         }
@@ -371,7 +398,7 @@ struct FacePlayer: Visitor {
         var slide = state == .basking ? min(max(cursor.x - pose.slide, -60), 60) * 0.2 : 0
         if beat.isWiggling { slide += 6 * sin(time * 2 * .pi * 3.4) }
         // From below, the mouth would open out of sight, or the head sink out of it.
-        let stretch = edge != .bottom ? 0 : beat.gape == 1 ? 10.0 : beat.gape > 0 || beat.isSneezing ? 14 : 0
+        let stretch = edge != .bottom ? 0 : beat.gape > 1 ? 38 : beat.gape == 1 ? 10.0 : beat.gape > 0 || beat.isSneezing ? 14 : 0
         let nod = CGPoint(x: 0, y: edge == .bottom ? beat.nod * 0.6 : beat.nod).applying(CGAffineTransform(rotationAngle: -edge.angle))
         let target = FacePose(depth: Self.depth(beat.depth, edge) + stretch + nod.y, slide: slide + nod.x, tilt: beat.tilt, gaze: gaze, open: open,
                               pupil: beat.pupil, ears: beat.ears)

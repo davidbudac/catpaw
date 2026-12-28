@@ -36,9 +36,9 @@ struct GiftPlayer: Visitor {
     private var happenings: [Happening] = []
 
     private static let hold = 46.0
-    private static let radius = 34.0
-    private static let size = 1.2
-    private static let farewell = 1.1
+    static let radius = 34.0
+    static let size = 1.2
+    static let farewell = 1.1
 
     init(_ gift: Gift, edge: Edge, temperament: Temperament, using rng: inout some RandomNumberGenerator) {
         self.gift = gift
@@ -102,20 +102,21 @@ struct GiftPlayer: Visitor {
             let shapes = GiftArtist.shapes(gift, transform: upright.rotated(by: 0.18 * side).concatenating(transform))
             drawings.append(Drawing(shapes: shapes, lift: 0.1))
         }
-        // It slides things along under its toes, so the beans are underneath.
-        if !hasLeft { drawings.append(paw.drawing(look, palmDown: true, in: transform)) }
-        if let kept, kept < Self.farewell {
-            // Up it goes, with a little gratitude on either side.
-            let s = kept / Self.farewell, fade = min((1 - s) / 0.45, 1)
-            let rise = upright.translatedBy(x: 0, y: -34 * (1 - pow(1 - s, 3)))
-            let size = 1 + 0.35 * sin(min(s * 3, 1) * .pi / 2)
-            drawings.append(Drawing(shapes: GiftArtist.shapes(gift, transform: rise.scaledBy(x: size, y: size).concatenating(transform)),
-                                    lift: 0.6, opacity: fade))
-            let hearts = [-1.0, 1].compactMap {
-                FaceArtist.heart(at: CGPoint(x: 34 * $0, y: -8 - 26 * s), size: 0.5 + 0.4 * min(s * 4, 1), transform: rise.concatenating(transform))
-            }
-            drawings.append(Drawing(shapes: hearts, lift: nil, opacity: fade))
-        }
+        if !hasLeft { drawings.append(paw.drawing(look, in: transform)) }
+        if let kept { drawings += Self.farewell(to: gift, after: kept, at: upright, in: transform) }
         return drawings
+    }
+
+    /// Up it goes, with a little gratitude on either side.
+    static func farewell(to gift: Gift, after kept: Double, at upright: CGAffineTransform, in transform: CGAffineTransform) -> [Drawing] {
+        guard kept < farewell else { return [] }
+        let s = kept / farewell, fade = min((1 - s) / 0.45, 1)
+        let rise = upright.translatedBy(x: 0, y: -34 * (1 - pow(1 - s, 3)))
+        let size = 1 + 0.35 * sin(min(s * 3, 1) * .pi / 2)
+        let hearts = [-1.0, 1].compactMap {
+            FaceArtist.heart(at: CGPoint(x: 34 * $0, y: -8 - 26 * s), size: 0.5 + 0.4 * min(s * 4, 1), transform: rise.concatenating(transform))
+        }
+        return [Drawing(shapes: GiftArtist.shapes(gift, transform: rise.scaledBy(x: size, y: size).concatenating(transform)), lift: 0.6, opacity: fade),
+                Drawing(shapes: hearts, lift: nil, opacity: fade)]
     }
 }

@@ -10,6 +10,8 @@ final class RestraintTests: XCTestCase {
 final class ToyRestraintTests: XCTestCase {
     func testToysAndGifts() {
         check([.treat, .laser], limit: 8)
+        // Longer when it is being watched.
+        check([.theft(.key)], limit: 9.5)
         check([.yarn, .gift(.key)], limit: 13)
     }
 }

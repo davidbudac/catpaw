@@ -7,6 +7,10 @@ final class Cat {
     private var clicks: Any?
     private var idleTimer: Timer?
     private var napTimer: Timer?
+    private var trapTimer: Timer?
+    /// Watches the mouse, but only while the cat is lying in wait.
+    private var trap: Any?
+    private var lastSniff = 0.0
     private var restingUntil = Date.distantPast
     private var lastAct: Act?
     private var lastPerch: Perch?
@@ -15,6 +19,7 @@ final class Cat {
     private var purr = Purr()
     private let diary = Diary()
     private var lastStyle: PawStyle?
+    private var lastCoat: Coat?
     private var rng = SystemRandomNumberGenerator()
 
     /// Quiet time after a move, so rapid clicking doesn't summon it again.
@@ -59,13 +64,18 @@ final class Cat {
         }
         homecoming.watch()
         scheduleIdle()
+        scheduleTrap()
     }
 
     /// Performs right away, at the cursor. `nil` lets the cat choose.
     func perform(_ act: Act? = nil, at target: CGPoint? = nil) {
         guard !stage.isPlaying else { return }
-        stage.cursor = { target ?? NSEvent.mouseLocation }
-        let cursor = stage.cursor()
+        stage.target = target
+        // Only a cat does as it is asked.
+        let coat = act == nil ? Coat.next(for: Preferences.coat, isCalm: isCalm, using: &rng) : Preferences.coat
+        if act == nil, coat == .tiger { return prowl(at: stage.cursor) }
+        if coat == .tiger, let act, let perch = lair(near: stage.cursor) { return play(act, from: perch, coat: coat) }
+        let cursor = stage.cursor
         let displays = NSScreen.screens.map(Display.init)
         guard let perch = Perch.choose(for: cursor, displays: displays, spot: Preferences.hidingSpot,
                                        scale: Preferences.size, using: &rng) else { return }
@@ -108,20 +118,34 @@ final class Cat {
         }
     }
 
-    private func play(_ act: Act, from perch: Perch) {
+    /// Somewhere for a tiger to come from. It wouldn't fit behind the notch.
+    private func lair(near cursor: CGPoint) -> Perch? {
+        Perch.choose(for: cursor, displays: NSScreen.screens.map { Display(frame: $0.frame) }, spot: Preferences.hidingSpot,
+                     scale: Preferences.size * Coat.tiger.size, using: &rng)
+    }
+
+    private func prowl(at cursor: CGPoint, unprompted: Bool = false) {
+        guard let perch = lair(near: cursor) else { return }
+        let canReach = !unprompted && perch.reaches(cursor, scale: Preferences.size * Coat.tiger.size)
+        play(.prowl(canReach: canReach, using: &rng), from: perch, coat: .tiger)
+    }
+
+    private func play(_ act: Act, from perch: Perch, coat: Coat? = nil) {
+        let coat = coat ?? Preferences.coat, size = Preferences.size * coat.size
         let style = Preferences.pawStyle ?? PawStyle.next(after: lastStyle, using: &rng)
         lastAct = act
         lastStyle = style
+        lastCoat = coat
         lastPerch = perch
         sequel = nil
         if case .gift = act { diary.offered() }
-        let place = act.halfWidth.map { perch.fitting(halfWidth: $0, scale: Preferences.size) } ?? (perch, Preferences.size)
-        let mouse = place.perch.local(stage.cursor())
+        let place = act.halfWidth.map { perch.fitting(halfWidth: $0, scale: size) } ?? (perch, size)
+        let mouse = place.perch.local(stage.cursor)
         let visitor = act.visitor(from: perch.edge, in: place.perch.room(scale: place.scale),
                                   toward: CGPoint(x: mouse.x / place.scale, y: mouse.y / place.scale),
-                                  temperament: Preferences.temperament, using: &rng)
+                                  temperament: Preferences.temperament, hasWhims: !isCalm, using: &rng)
         let costume = Preferences.costumes ? Costume.worn(on: Date(), movedIn: diary.movedIn) : nil
-        stage.play(visitor, from: place.perch, look: Look(coat: Preferences.coat, style: style, costume: costume), scale: place.scale)
+        stage.play(visitor, from: place.perch, look: Look(coat: coat, style: style, costume: costume), scale: place.scale)
     }
 
     private func remember(_ happening: Happening) {
@@ -138,7 +162,7 @@ final class Cat {
         guard let act = sequel, let perch = lastPerch else { return }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) { [weak self] in
             guard let self, sequel == act, !stage.isPlaying else { return }
-            play(act, from: perch)
+            play(act, from: perch, coat: lastCoat)
         }
     }
 
@@ -158,15 +182,63 @@ final class Cat {
         defer { scheduleIdle() }
         guard Preferences.idle, !isNapping, !stage.isPlaying, Self.isSomeoneWatching else { return }
         let mouse = NSEvent.mouseLocation, displays = NSScreen.screens.map(Display.init)
+        if Coat.next(for: Preferences.coat, isCalm: isCalm, using: &rng) == .tiger { return prowl(at: mouse, unprompted: true) }
         if !isCalm, diary.isGiftDue(),
            // Within sight of you, or it might go unnoticed on a wide display.
            let perch = Perch.choose(for: mouse, displays: displays, spot: Preferences.hidingSpot, scale: Preferences.size, using: &rng) {
             return play(.gift(diary.nextGift(using: &rng)), from: perch)
         }
+        if let theft = Act.theft(after: lastAct, of: diary.keepsakes, isCalm: isCalm, using: &rng),
+           // Near you too: it is only fair that you get to stop it.
+           let perch = Perch.choose(for: mouse, displays: displays, spot: Preferences.hidingSpot, scale: Preferences.size, using: &rng) {
+            return play(theft, from: perch)
+        }
         guard let perch = Perch.idle(near: mouse, displays: displays, spot: Preferences.hidingSpot, scale: Preferences.size, using: &rng),
               let act = Act.idle(after: lastAct, from: repertoire, isCalm: isCalm, using: &rng)
         else { return }
         play(act.at(hour: Self.hour), from: perch)
+    }
+
+    // MARK: Lying in wait
+
+    /// Every so often it is in the mood to grab the cursor, should that come by.
+    private func scheduleTrap() {
+        trapTimer?.invalidate()
+        let timer = Timer(timeInterval: .random(in: 8 * 60...20 * 60), repeats: false) { [weak self] _ in self?.setTrap() }
+        timer.tolerance = 30
+        RunLoop.main.add(timer, forMode: .common)
+        trapTimer = timer
+    }
+
+    private func setTrap() {
+        guard trap == nil else { return }
+        guard Preferences.snatches, Preferences.idle, !isCalm, !isNapping else { return scheduleTrap() }
+        trap = NSEvent.addGlobalMonitorForEvents(matching: .mouseMoved) { [weak self] event in
+            // A few times a second is often enough.
+            guard let self, event.timestamp - lastSniff > 0.1 else { return }
+            lastSniff = event.timestamp
+            sniff()
+        }
+    }
+
+    /// Is that a cursor?
+    private func sniff() {
+        guard Preferences.snatches, Preferences.idle, !isCalm, !isNapping else { return springTrap() }
+        let mouse = NSEvent.mouseLocation, scale = Preferences.size
+        guard !stage.isPlaying, Date() >= restingUntil, NSEvent.pressedMouseButtons == 0,
+              let perch = Perch.choose(for: mouse, displays: NSScreen.screens.map(Display.init), spot: Preferences.hidingSpot, scale: scale, using: &rng)
+        else { return }
+        let local = perch.local(mouse)
+        guard SnatchPlayer.isTempting(CGPoint(x: local.x / scale, y: local.y / scale)) else { return }
+        springTrap()
+        stage.target = nil
+        play(.snatch, from: perch)
+    }
+
+    private func springTrap() {
+        if let trap { NSEvent.removeMonitor(trap) }
+        trap = nil
+        scheduleTrap()
     }
 
     /// No point showing off to an empty chair.

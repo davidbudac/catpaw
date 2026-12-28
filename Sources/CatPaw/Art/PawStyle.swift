@@ -42,6 +42,9 @@ enum PawStyle: String, CaseIterable, Identifiable {
         var shoulderGain: CGFloat = 8
         var palmGain: CGFloat = 12
 
+        /// How far a claw sticks out of its toe.
+        var claw: CGFloat = 8.5
+
         var hasHeartPad = false
         var hasShine = false
         var hasCreases = true

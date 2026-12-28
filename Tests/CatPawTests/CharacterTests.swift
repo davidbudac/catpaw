@@ -57,6 +57,58 @@ final class CharacterTests: XCTestCase {
         _ = diary.nextGift(using: &rng)
     }
 
+    func testItOnlyStealsWhatYouHave() {
+        let store = UserDefaults(suiteName: "CatPawTheftTests")!
+        store.removePersistentDomain(forName: "CatPawTheftTests")
+        defer { store.removePersistentDomain(forName: "CatPawTheftTests") }
+        let diary = Diary(store: store)
+        var rng = SeededGenerator(seed: 5)
+        func thefts(after last: Act? = nil, isCalm: Bool = false) -> [Act] {
+            (0..<400).compactMap { _ in Act.theft(after: last, of: diary.keepsakes, isCalm: isCalm, using: &rng) }
+        }
+        XCTAssertEqual(thefts(), [], "nothing to steal yet")
+        diary.keep(.shell)
+        XCTAssertTrue((30...90).contains(thefts().count), "now and then")
+        XCTAssertEqual(Set(thefts()), [.theft(.shell)])
+        XCTAssertEqual(thefts(after: .theft(.shell)), [])
+        XCTAssertEqual(thefts(isCalm: true), [])
+        diary.record(.theft)
+        XCTAssertEqual(diary.keepsakes, [.shell], "it is only borrowed")
+        XCTAssertEqual(diary.count(.gift), 0)
+        XCTAssertTrue(diary.lines.contains("Borrowed one of your gifts"))
+    }
+
+    func testItIsRarelyATiger() {
+        XCTAssertFalse(Coat.choices.contains(.tiger), "it is a surprise")
+        var rng = SeededGenerator(seed: 5)
+        for chosen in Coat.choices {
+            let coats = (0..<5000).map { _ in Coat.next(for: chosen, isCalm: false, using: &rng) }
+            XCTAssertTrue((50...150).contains(coats.filter { $0 == .tiger }.count), "\(chosen)")
+            XCTAssertEqual(Set(coats), [chosen, .tiger])
+        }
+        XCTAssertFalse((0..<5000).contains { _ in Coat.next(for: .ginger, isCalm: true, using: &rng) == .tiger })
+        XCTAssertEqual(Set((0..<200).map { _ in Act.prowl(canReach: false, using: &rng) }), [.face(.roaring)])
+        XCTAssertFalse((0..<200).contains { _ in Act.prowl(canReach: true, using: &rng) == .move(.wave) })
+    }
+
+    func testATigerCantBePettedOrChasedOff() {
+        var rng = SeededGenerator(seed: 5)
+        var tiger = FacePlayer(.roaring, edge: .top, temperament: .feline, using: &rng)
+        var happenings: [Happening] = [], widest = 0.0, clicks = 0
+        while !tiger.hasLeft, tiger.time < 30 {
+            let cursor = CGPoint(x: 20 * sin(tiger.time * 14), y: 100)
+            tiger.advance(1.0 / 60, cursor: cursor)
+            if Int(tiger.time * 60) % 40 == 0 { tiger.poke(at: cursor); clicks += 1 }
+            widest = max(widest, tiger.yawn)
+            XCTAssertFalse(tiger.isPurring)
+            happenings += tiger.collectHappenings()
+        }
+        XCTAssertTrue(tiger.hasLeft, "but it does leave")
+        XCTAssertGreaterThan(clicks, 3)
+        XCTAssertEqual(happenings, [])
+        XCTAssertGreaterThan(widest, 1)
+    }
+
     func testDiaryRemembers() {
         let store = UserDefaults(suiteName: "CatPawTests")!
         store.removePersistentDomain(forName: "CatPawTests")
@@ -85,6 +137,8 @@ final class CharacterTests: XCTestCase {
             }
             XCTAssert((150...450).contains(counts[.face(.curious)] ?? 0))
             XCTAssertEqual(counts[.tail] == nil, isCalm, "a swishing tail is too much with Reduce Motion on")
+            XCTAssertEqual(counts[.chaseTail] == nil, isCalm)
+            XCTAssertLessThan(counts[.chaseTail] ?? 0, 150, "a rare treat")
             XCTAssertNil(counts[.treat])
             XCTAssertNil(counts[.laser])
         }

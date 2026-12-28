@@ -22,7 +22,7 @@ struct TailPlayer: Visitor {
     private var phase = 0.0
     private(set) var time = 0.0
     private(set) var hasLeft = false
-    private var isPulled = false
+    private(set) var isPulled = false
     /// Seconds since someone took hold of it, while they still do.
     private var held: Double?
     private var happenings: [Happening] = []
@@ -88,6 +88,29 @@ struct TailPlayer: Visitor {
         index = 0
         elapsed = 0
     }
+
+    /// Whips over to the other side, and swishes there for a while.
+    mutating func flick() {
+        guard !isPulled, index < beats.count - 1 else { return }
+        let s: Double = channels[3] > 0 ? -1 : 1
+        beats = [
+            Beat(hold: 0.3, length: 175, sway: 0.1, curl: 1.15 * s, spring: .brisk),
+            Beat(hold: 4, length: 185, sway: 0.45, curl: 0.8 * s),
+            beats[beats.count - 1],
+        ]
+        index = 0
+        elapsed = 0
+    }
+
+    /// Has had enough of this.
+    mutating func leave() {
+        guard !isPulled, index < beats.count - 1 else { return }
+        beats = [Beat(hold: 0.4, length: 0, curl: channels[3] * 0.5, spring: .easy)]
+        index = 0
+        elapsed = 0
+    }
+
+    var tip: CGPoint { spine.last!.point }
 
     mutating func collectHappenings() -> [Happening] {
         defer { happenings = [] }

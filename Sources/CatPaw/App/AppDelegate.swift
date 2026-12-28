@@ -48,7 +48,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(withTitle: "Tricks", action: nil, keyEquivalent: "").submenu = moves
 
         let coats = NSMenu()
-        for coat in Coat.allCases {
+        for coat in Coat.choices {
             let item = item(coat.title, #selector(pickCoat))
             item.representedObject = coat
             item.state = coat == Preferences.coat ? .on : .off
@@ -58,7 +58,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
         let diary = NSMenu()
         for line in Diary().lines { diary.addItem(withTitle: line, action: nil, keyEquivalent: "") }
-        let gifts = Gift.allCases.filter { Diary().count($0) > 0 }
+        let gifts = Diary().keepsakes
         if !gifts.isEmpty {
             diary.addItem(.sectionHeader(title: "Gifts, \(gifts.count) of \(Gift.allCases.count)"))
             for gift in gifts {

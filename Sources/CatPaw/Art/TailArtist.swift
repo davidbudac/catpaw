@@ -42,7 +42,7 @@ enum TailArtist {
         if let patches = palette.patches {
             add(band(0.3, 0.5), patches.warm)
         } else if let stripe = palette.stripe {
-            for s in [0.3, 0.45, 0.6] as [CGFloat] { add(band(s, s + 0.065), stripe) }
+            for s in (coat == .tiger ? [0.12, 0.26, 0.4, 0.54, 0.67] : [0.3, 0.45, 0.6]) as [CGFloat] { add(band(s, s + 0.065), stripe) }
         }
         addEnd(start, tip)
         return shapes

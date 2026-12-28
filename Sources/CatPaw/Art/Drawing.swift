@@ -21,15 +21,16 @@ extension PerformancePlayer: Visitor {
             Drawing(shapes: PawArtist.print(for: print.pose, shoulder: print.shoulder, coat: look.coat, style: look.style,
                                             transform: transform),
                     lift: nil, opacity: print.opacity * PawArtist.printStrength)
-        } + paws.filter { !$0.isFinished }.map { $0.drawing(look, in: transform) }
+        } + paws.filter { !$0.isFinished }.map { $0.drawing(look, palmDown: !move.showsBeans, in: transform) }
     }
 }
 
 extension PawPlayer {
-    func drawing(_ look: Look, palmDown: Bool = false, in transform: CGAffineTransform) -> Drawing {
+    /// Whatever it does on the screen, it does with the beans underneath.
+    func drawing(_ look: Look, palmDown: Bool = true, curl: Double = 0, in transform: CGAffineTransform) -> Drawing {
         let pose = pose
         return Drawing(shapes: PawArtist.shapes(for: pose, shoulder: shoulder, coat: look.coat, style: look.style, costume: look.costume,
-                                                palmDown: palmDown, transform: transform),
+                                                palmDown: palmDown, curl: curl, transform: transform),
                        lift: pose.lift)
     }
 }

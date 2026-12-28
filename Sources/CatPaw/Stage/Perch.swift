@@ -150,6 +150,12 @@ struct Perch: Equatable {
             .applying(CGAffineTransform(rotationAngle: -edge.angle))
     }
 
+    /// And back again.
+    func global(_ local: CGPoint) -> CGPoint {
+        let turned = local.applying(CGAffineTransform(rotationAngle: edge.angle))
+        return CGPoint(x: origin.x + turned.x, y: origin.y - turned.y)
+    }
+
     func reaches(_ point: CGPoint, scale: CGFloat) -> Bool {
         let local = local(point)
         return Reach.covers(CGPoint(x: local.x / scale, y: local.y / scale))

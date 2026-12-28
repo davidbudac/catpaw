@@ -7,12 +7,14 @@ you're up to.
 ![A sneak attack on the cursor, a paw batting a ball of yarn, bringing a key and stealing a fish, then a happy face, a cat washing its ears, and a calico being petted](docs/demo.gif)
 
 The paw itself changes from visit to visit: chubby, jelly-beaned, mochi-round or
-fluffy. Or pick your favorite and it stays that way.
+fluffy. Or pick your favorite and it stays that way. Once in a long while, what
+comes out isn't a cat at all. It is a tiger: twice the size, claws out, and in no mood to be petted
+when it roars. It stays away with Reduce Motion on.
 
 It comes from behind the notch if your screen has one, and otherwise from the
 nearest edge. Its legs are only so long: if you are too far away to reach, it mostly just watches you, or waves. It follows the cursor while it plays, and it notices when you
 [touch it](#touching-the-cat). No permissions needed, no Dock icon, and no CPU use while the cat
-is hiding.
+is hiding, or next to none while it lies in wait for your cursor.
 
 ## Install
 
@@ -43,14 +45,19 @@ open the app a second time to get Settings.
 | **Just the Toes** | Did you see it? |
 | **Make Biscuits** | Both paws, kneading |
 | **Big Stretch** | Only when it feels like it |
+| **Zoomies** | No reason |
+| **Grabby Paws** | Gimme |
 | **Sneak Attack** | Stares, wiggles, ducks, pounces. Pet it in time and it forgets why it came |
+| **Snatch the Cursor** | Only its toes show, until you come too close. Then it hooks the cursor and makes off with it |
 | **Wash Up** | Licks a paw, does behind the ears, notices you looking |
 | **Peekaboo** | The whole face, watching your cursor. A slow blink means it likes you |
 | **Big Yawn** | What a face turns into after eleven at night |
 | **Sneeze** | Bless you |
 | **Swish Tail** | Please don't pull it |
+| **Chase Its Tail** | Gets it every time. Never learns |
 
-A tap leaves a paw print that fades after a moment.
+A tap leaves a paw print that fades after a moment. Sometimes it forgets halfway what it came
+for, or comes back for one more. Not with Reduce Motion on.
 
 Every 4–9 minutes it may also do something small on its own, unless you have
 been away from the computer. When you come back to a Mac that has been asleep for
@@ -75,9 +82,13 @@ back for it. There are eight to find, and they come sooner the more you pet, fee
 the cat. Your collection is in the Diary. With Reduce Motion on, they only come after
 you have been petting.
 
+Once you have kept something, it may want it back. The thing drops onto your screen, a paw slinks
+along the edge, curls around it and whisks it off. Come close and it freezes, as if that helped. **Click it in time to save it.** If you don't, no harm
+done: it only borrows them, and your collection stays complete. It doesn't steal with Reduce Motion on.
+
 ### Touching the cat
 
-- **Pet it.** Rub the cursor over its face, or over a paw that is waving, kneading,
+- **Pet it.** Rub the cursor over its face, or over a paw that is waving, kneading, grabbing,
   stretching or showing its toes. It leans in, works its toes and stays for as long as you keep
   going. It also waits a moment before leaving if your cursor is close.
 - **High five.** Click a waving paw and it claps back. The third click gets you
@@ -101,7 +112,10 @@ It writes the important things down in its **Diary**, in the menu.
 - **Hides behind:** the notch if it can reach you from there, the top edge, or whichever edge
   is nearest.
 - **Purrs through the trackpad** while you pet it, if yours has haptic feedback.
-- **Paw size, unprompted visits (hellos included), open at login.**
+- **Grabs the cursor if it comes too close.** Every now and then the cat lies in wait, and hooks a cursor that
+  passes near its hiding place. It holds on for less than a second. Pull or click and it lets go, and it
+  never touches a cursor that is dragging something. Not with Reduce Motion on.
+- **Paw size, unprompted visits (hellos and lying in wait included), open at login.**
 
 **Nap for an Hour** in the menu gives you some peace. Wake it early and it yawns at you. With Reduce Motion turned
 on in System Settings, the cat keeps to small moves by the edge.
@@ -111,9 +125,10 @@ on in System Settings, the cat keeps to small moves by the edge.
 ```sh
 swift run CatPaw                           # run from source
 swift run CatPaw -coat ginger -chance 1    # override settings for one launch
+swift run CatPaw play roar -coat tiger     # the tiger, without the wait (or hunt, bap, chase)
 swift run CatPaw play chase                # one trick at the cursor, then quit
 swift run CatPaw play boop 900 400         # …or at a fixed point (y goes up)
-swift run CatPaw play peekaboo             # also: hunt, wash, yawn, sneeze, tail, treat, yarn, laser, gift
+swift run CatPaw play peekaboo             # also: hunt, wash, yawn, sneeze, tail, chasetail, treat, yarn, laser, gift, steal, snatch
 swift run CatPaw render previews           # every coat, trick and touch as images
 swift test
 ```
@@ -140,7 +155,7 @@ needs a Developer ID Application certificate and a login saved with
   face, the tail and the toys work the same way; each is a `Visitor`, and an `Act`
   names everything that can happen.
 - **`Stage/`** — `Perch` picks where the paw comes from. The window is
-  click-through except right on a face, a tail, a waving paw, a gift or the yarn. It sits above the
+  click-through except right on a face, a tail, a waving paw, a gift (stolen or not) or the yarn. It sits above the
   menu bar and exists only while the cat is out, drawing at the display's refresh
   rate.
 - **`Art/`** — `PawArtist` turns a pose into flat vector shapes. The arm and paw

@@ -14,6 +14,7 @@ enum Preferences {
         static let name = "name"
         static let costumes = "costumes"
         static let purr = "purr"
+        static let snatches = "snatches"
     }
 
     enum Default {
@@ -25,6 +26,7 @@ enum Preferences {
         static let idle = true
         static let costumes = true
         static let purr = true
+        static let snatches = true
     }
 
     static let sizes = 0.7...1.8
@@ -34,7 +36,7 @@ enum Preferences {
     static func registerDefaults() {
         store.register(defaults: [
             Key.chance: Default.chance, Key.size: Default.size, Key.idle: Default.idle,
-            Key.costumes: Default.costumes, Key.purr: Default.purr,
+            Key.costumes: Default.costumes, Key.purr: Default.purr, Key.snatches: Default.snatches,
         ])
     }
 
@@ -69,6 +71,9 @@ enum Preferences {
 
     /// Whether it dresses up for the holidays.
     static var costumes: Bool { store.bool(forKey: Key.costumes) }
+
+    /// Whether the cursor is fair game when it comes too close.
+    static var snatches: Bool { store.bool(forKey: Key.snatches) }
 
     /// Whether petting can be felt through the trackpad.
     static var purr: Bool { store.bool(forKey: Key.purr) }

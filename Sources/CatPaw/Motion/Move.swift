@@ -2,7 +2,7 @@ import Foundation
 
 /// The cat's repertoire. `Choreography` turns each case into beats.
 enum Move: String, CaseIterable, Identifiable {
-    case boop, bap, chase, wave, investigate, peek, toes, knead, stretch
+    case boop, bap, chase, wave, investigate, peek, toes, knead, stretch, zoomies, grabby
 
     var id: String { rawValue }
 
@@ -17,6 +17,8 @@ enum Move: String, CaseIterable, Identifiable {
         case .toes: "Just the Toes"
         case .knead: "Make Biscuits"
         case .stretch: "Big Stretch"
+        case .zoomies: "Zoomies"
+        case .grabby: "Grabby Paws"
         }
     }
 
@@ -32,6 +34,8 @@ enum Move: String, CaseIterable, Identifiable {
         case .toes: 5
         case .knead: 3
         case .stretch: 0
+        case .zoomies: 5
+        case .grabby: 8
         }
     }
 
@@ -39,19 +43,22 @@ enum Move: String, CaseIterable, Identifiable {
     var isAtCursor: Bool {
         switch self {
         case .boop, .bap, .chase, .investigate: true
-        case .wave, .peek, .toes, .knead, .stretch: false
+        case .wave, .peek, .toes, .knead, .stretch, .zoomies, .grabby: false
         }
     }
 
     /// Whether the paw enjoys being petted, and waits a moment if the cursor
-    /// comes close. Paws at the cursor are too busy, and a shy one runs.
-    var enjoysCompany: Bool { !isAtCursor && self != .peek }
+    /// comes close. Paws at the cursor and mad ones are too busy, and a shy one runs.
+    var enjoysCompany: Bool { !isAtCursor && self != .peek && self != .zoomies }
 
     /// Whether a click on the paw is a high five rather than a nuisance.
     var wantsHighFive: Bool { self == .wave }
 
+    /// Whether it holds the paw up to you, rather than putting it down on the screen.
+    var showsBeans: Bool { self == .wave || self == .grabby }
+
     /// Moves the cat does unprompted, away from the cursor.
-    static let idle: [Move] = [.stretch, .knead, .toes, .peek]
+    static let idle: [Move] = [.stretch, .knead, .toes, .peek, .zoomies]
 
     /// Small moves that stay by the edge, used when Reduce Motion is on.
     static let calm: [Move] = [.toes, .peek, .wave]
