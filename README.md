@@ -56,6 +56,7 @@ open the app a second time to get Settings.
 | **Sneeze** | Bless you |
 | **Swish Tail** | Please don't pull it |
 | **Chase Its Tail** | Gets it every time. Never learns |
+| **Hide the Mouse** | Hooks a toy mouse and tucks it away, under the edge or under its chin. Then sits on it |
 
 A tap leaves a paw print that fades after a moment. Sometimes it forgets halfway what it came
 for, or comes back for one more. Not with Reduce Motion on.
@@ -129,7 +130,7 @@ swift run CatPaw -coat ginger -chance 1    # override settings for one launch
 swift run CatPaw play roar -coat tiger     # the tiger, without the wait (or hunt, bap, chase)
 swift run CatPaw play chase                # one trick at the cursor, then quit
 swift run CatPaw play boop 900 400         # …or at a fixed point (y goes up)
-swift run CatPaw play peekaboo             # also: hunt, wash, yawn, sneeze, tail, chasetail, treat, yarn, laser, gift, steal, snatch
+swift run CatPaw play peekaboo             # also: hunt, wash, yawn, sneeze, tail, chasetail, tuck, treat, yarn, laser, gift, steal, snatch
 swift run CatPaw render previews           # every coat, trick and touch as images
 swift test
 ```

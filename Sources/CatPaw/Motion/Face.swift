@@ -43,6 +43,8 @@ enum FaceMood: String, CaseIterable {
     case washing
     /// Isn't a cat. Has come to say so.
     case roaring
+    /// Is putting something away under its chin. See `TuckPlayer`.
+    case tucking
 }
 
 struct FaceBeat: Equatable {
@@ -86,6 +88,8 @@ struct Heart: Equatable {
 /// comes from, so from below the ears show first, and from above the chin.
 struct FacePlayer: Visitor {
     let edge: Edge
+    /// Something it would rather look at than the cursor.
+    var prey: CGPoint?
     private(set) var pose: FacePose
     private(set) var hearts: [Heart] = []
     /// Seconds since it sneezed.
@@ -132,7 +136,7 @@ struct FacePlayer: Visitor {
         pose = FacePose(depth: Self.depth(.hidden, edge))
         nextBlink = .random(in: 1.6...3, using: &rng)
         // Prey that comes closer is no reason to wait.
-        if mood == .stalking || mood == .roaring { patience = 0 }
+        if mood == .stalking || mood == .roaring || mood == .tucking { patience = 0 }
         isFierce = mood == .roaring
     }
 
@@ -227,6 +231,17 @@ struct FacePlayer: Visitor {
                 FaceBeat(hold: 0.9, depth: .full, open: 0.9, pupil: 0.7, ears: -0.4, tilt: 0.05 * s, spring: .lazy),
                 FaceBeat(hold: 0.3, depth: .full, open: 0.7, pupil: 0.6, ears: -0.7, gape: 0.2, nod: 7),
             ] + roar(s) + [away]
+        case .tucking:
+            return [
+                FaceBeat(hold: 1.2, depth: .full, ears: 0.9, tilt: 0.06 * s, spring: .lazy),
+                // Watches its own paw do it.
+                FaceBeat(hold: 1.2, depth: .full, open: 0.8, ears: 0.7, tilt: -0.1 * s, nod: 4),
+                FaceBeat(hold: 0.7, depth: .full, open: 0.65, ears: 0.5, tilt: -0.05 * s, nod: 1),
+                FaceBeat(hold: 0.65, depth: .full, open: 0.55, ears: 0.4, tilt: 0.03 * s, nod: 5),
+                // And sits on it.
+                FaceBeat(hold: 1.5, depth: .full, open: 0, ears: 0.6, tilt: 0.07 * s, isContent: true, nod: 9, spring: .lazy),
+                away,
+            ]
         case .washing:
             // `WashPlayer.Task` says what the paw does meanwhile.
             let lick = FaceBeat(hold: 0.9, depth: .full, open: 0, ears: 0.5, tilt: 0.1 * s, isContent: true)
@@ -311,8 +326,7 @@ struct FacePlayer: Visitor {
         if boops > 0, time - lastBoop < 0.5 { return }
         let p = onHead(point)
         guard hypot(p.x, p.y - 22) < 20, boops < Self.boopLimit - 1 else {
-            state = .upset
-            return begin(Self.startled)
+            return startle()
         }
         boops += 1
         lastBoop = time
@@ -325,6 +339,12 @@ struct FacePlayer: Visitor {
     mutating func collectHappenings() -> [Happening] {
         defer { happenings = [] }
         return happenings
+    }
+
+    /// Something gave it a fright.
+    mutating func startle() {
+        state = .upset
+        begin(Self.startled)
     }
 
     private mutating func settle() {
@@ -381,7 +401,7 @@ struct FacePlayer: Visitor {
             index = (index + 1) % beats.count
         }
 
-        let head = onHead(cursor)
+        let head = onHead(prey ?? cursor)
         let far = max(hypot(head.x, head.y), 1)
         let reach = min(far / 90, 1) / far
         let gaze = switch beat.gaze {

@@ -16,6 +16,7 @@ enum PreviewRenderer {
         try write(giftSheet(), to: folder.appending(path: "gifts.png"))
         try write(gripSheet(), to: folder.appending(path: "grip.png"))
         try write(washSheet(), to: folder.appending(path: "wash-edges.png"))
+        try write(tuckSheet(), to: folder.appending(path: "tuck.png"))
         try write(wholeScreen(), to: folder.appending(path: "to-scale.png"))
         try write(wardrobe(), to: folder.appending(path: "wardrobe.png"))
         for (name, scene) in touches + whims { try write(filmstrip(scene), to: folder.appending(path: "touch-\(name).png")) }
@@ -305,6 +306,43 @@ enum PreviewRenderer {
 
     /// A big display at half size, with everything at its default size and as
     /// far out as it goes. Close-ups can't tell you when an arm is too long.
+    private static func tuckSheet() -> CGImage {
+        // From above with and without its face, dressed up, and from every other edge.
+        let rows: [(Edge, Bool, Look)] = [
+            (.top, false, Look(coat: .socks, style: .chubby)), (.top, true, Look(coat: .socks, style: .chubby)),
+            (.top, false, Look(coat: .tuxedo, style: .fluffy, costume: .santa)), (.top, true, Look(coat: .calico, style: .jelly, costume: .santa)),
+            (.bottom, false, Look(coat: .ginger, style: .mochi)), (.left, false, Look(coat: .ginger, style: .mochi)),
+            (.right, false, Look(coat: .ginger, style: .mochi)),
+        ]
+        let columns = 12, cell = CGSize(width: 300, height: 290), shrink = 0.5
+        let size = CGSize(width: cell.width * shrink * CGFloat(columns), height: cell.height * shrink * CGFloat(rows.count))
+        return PawRenderer.image(size: size, pixelScale: 1) { context in
+            context.scaleBy(x: shrink, y: shrink)
+            for (row, (edge, showsFace, look)) in rows.enumerated() {
+                var rng = SeededGenerator(seed: 11)
+                var player = TuckPlayer(edge: edge, toward: CGPoint(x: 60, y: 200), showsFace: showsFace, temperament: .feline, using: &rng)
+                for column in 0..<columns {
+                    while player.time < Double(column) * (showsFace ? 0.45 : 0.29) + (showsFace ? 0.8 : 0.2) { player.advance(1.0 / 240, cursor: CGPoint(x: 300, y: 500)) }
+                    let tile = CGRect(x: CGFloat(column) * cell.width, y: CGFloat(row) * cell.height, width: cell.width, height: cell.height)
+                    let origin = switch edge {
+                    case .top: CGPoint(x: tile.midX, y: tile.minY)
+                    case .bottom: CGPoint(x: tile.midX, y: tile.maxY)
+                    case .left: CGPoint(x: tile.minX, y: tile.midY)
+                    case .right: CGPoint(x: tile.maxX, y: tile.midY)
+                    }
+                    context.saveGState()
+                    context.clip(to: tile)
+                    context.setFillColor(CGColor(gray: column.isMultiple(of: 2) ? 0.95 : 0.9, alpha: 1))
+                    context.fill(tile)
+                    for drawing in player.drawings(look, in: CGAffineTransform(translationX: origin.x, y: origin.y).rotated(by: edge.angle)) {
+                        PawRenderer.draw(drawing, in: context)
+                    }
+                    context.restoreGState()
+                }
+            }
+        }
+    }
+
     private static func wholeScreen() -> CGImage {
         let display = CGRect(x: 0, y: 0, width: 3840, height: 1620), scale = Preferences.Default.size
         let guests: [(Act, Edge, CGPoint, Double)] = [

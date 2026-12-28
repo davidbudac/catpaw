@@ -76,7 +76,7 @@ final class MannersTests: XCTestCase {
 
     /// With a paw or a wiggle added, a face must still fit the notch.
     func testNothingShowsBesideTheNotch() {
-        for act in [Act.hunt, .wash, .face(.sneezy), .chaseTail, .move(.zoomies), .move(.grabby)] {
+        for act in [Act.hunt, .wash, .face(.sneezy), .chaseTail, .tuck, .move(.zoomies), .move(.grabby)] {
             for seed in 1...4 as ClosedRange<UInt64> {
                 var rng = SeededGenerator(seed: seed), widest = 0.0
                 var visitor = act.visitor(from: .top, in: CGRect(x: -700, y: 0, width: 1400, height: 850), toward: away, temperament: .toon, using: &rng)

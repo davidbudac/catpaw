@@ -5,17 +5,17 @@ enum Act: Hashable {
     case move(Move)
     case face(FaceMood)
     case tail, treat, laser, yarn
-    case hunt, snatch, wash, chaseTail
+    case hunt, snatch, wash, chaseTail, tuck
     case gift(Gift)
     /// Takes back something it gave you.
     case theft(Gift)
 
     /// What it does of its own accord, for the menu.
-    static let tricks: [Act] = Move.allCases.map(Act.move) + [.hunt, .snatch, .wash, .face(.curious), .face(.sleepy), .face(.sneezy), .tail, .chaseTail]
+    static let tricks: [Act] = Move.allCases.map(Act.move) + [.hunt, .snatch, .wash, .face(.curious), .face(.sleepy), .face(.sneezy), .tail, .chaseTail, .tuck]
     static let toys: [Act] = [.treat, .yarn, .laser]
 
     /// For the command line: a move, or one of the others.
-    static let names = Move.allCases.map(\.rawValue) + ["hunt", "snatch", "wash", "peekaboo", "roar", "yawn", "sneeze", "tail", "chasetail", "treat", "yarn", "laser", "gift", "steal"]
+    static let names = Move.allCases.map(\.rawValue) + ["hunt", "snatch", "wash", "peekaboo", "roar", "yawn", "sneeze", "tail", "chasetail", "tuck", "treat", "yarn", "laser", "gift", "steal"]
 
     init?(name: String) {
         switch name {
@@ -31,6 +31,7 @@ enum Act: Hashable {
         case "yarn": self = .yarn
         case "tail": self = .tail
         case "chasetail": self = .chaseTail
+        case "tuck": self = .tuck
         case "treat": self = .treat
         case "laser": self = .laser
         default:
@@ -51,6 +52,7 @@ enum Act: Hashable {
         case .face: "Peekaboo"
         case .tail: "Swish Tail"
         case .chaseTail: "Chase Its Tail"
+        case .tuck: "Hide the Mouse"
         case .treat: "Give a Treat"
         case .yarn: "Ball of Yarn"
         case .laser: "Laser Pointer"
@@ -66,7 +68,7 @@ enum Act: Hashable {
         case .wash: FaceArtist.halfWidth + 12    // and an elbow
         case .tail: TailPlayer.halfWidth
         case .chaseTail: ChaseTailPlayer.halfWidth
-        case .move(.zoomies), .move(.grabby), .move(.scratch): Choreography.sprawl
+        case .move(.zoomies), .move(.grabby), .move(.scratch), .tuck: Choreography.sprawl
         case .yarn: Yarn.halfWidth
         default: nil
         }
@@ -89,13 +91,14 @@ enum Act: Hashable {
         if roll < (isOutOfReach ? 0.4 : 0.16), last != .face(.curious) { return .face(.curious) }
         if (0.84...0.93).contains(roll), last != .hunt, !isCalm, !isOutOfReach { return .hunt }
         if (0.8..<0.84).contains(roll), last != .chaseTail, !isCalm { return .chaseTail }
+        if (0.76..<0.8).contains(roll), last != .tuck, !isCalm { return .tuck }
         if roll > 0.93, last != .tail, !isCalm { return .tail }
         return .move(.reaction(after: last?.asMove, from: pool, using: &rng))
     }
 
     /// Something to do unprompted.
     static func idle(after last: Act?, from pool: [Move], isCalm: Bool, using rng: inout some RandomNumberGenerator) -> Act? {
-        let acts = Move.idle.filter(pool.contains).map(Act.move) + [.face(.curious)] + (isCalm ? [] : [.tail, .chaseTail, .wash, .face(.sneezy)])
+        let acts = Move.idle.filter(pool.contains).map(Act.move) + [.face(.curious)] + (isCalm ? [] : [.tail, .chaseTail, .tuck, .wash, .face(.sneezy)])
         return acts.filter { $0 != last }.randomElement(using: &rng)
     }
 
@@ -127,6 +130,7 @@ enum Act: Hashable {
         case let .face(mood): FacePlayer(mood, edge: edge, temperament: temperament, using: &rng)
         case .tail: TailPlayer(temperament: temperament, using: &rng)
         case .chaseTail: ChaseTailPlayer(temperament: temperament, using: &rng)
+        case .tuck: TuckPlayer(edge: edge, toward: cursor, temperament: temperament, using: &rng)
         case .hunt: HuntPlayer(edge: edge, temperament: temperament, using: &rng)
         case .wash: WashPlayer(edge: edge, temperament: temperament, using: &rng)
         case .snatch: SnatchPlayer(in: room, temperament: temperament, using: &rng)

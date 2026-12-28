@@ -13,13 +13,14 @@ struct PawShape {
 /// limb widens into the palm with no seam.
 enum PawArtist {
     /// With `palmDown` you see the back of the paw: fur and knuckles, no beans.
-    /// `curl` closes the toes over something, up to 1.
+    /// `curl` closes the toes over something, up to 1. `fold` bends the arm and the wrist around it, in
+    /// radians, and `root` is how deep the arm starts if not behind the edge.
     static func shapes(for pose: Pose, shoulder: Double = 0, coat: Coat, style: PawStyle, costume: Costume? = nil, palmDown: Bool = false, curl: Double = 0,
-                       transform: CGAffineTransform) -> [PawShape] {
+                       fold: Double = 0, root: Double? = nil, transform: CGAffineTransform) -> [PawShape] {
         let palette = coat.palette
         let pawTint = palette.mitten ?? palette.fur
         let metrics = (coat == .tiger ? TigerArtist.paw : style.metrics)
-        let limb = Limb(pose: pose, shoulder: shoulder, metrics: metrics)
+        let limb = Limb(pose: pose, shoulder: shoulder, fold: fold, root: root, metrics: metrics)
         var shapes: [PawShape] = []
         func add(_ path: CGPath, _ tint: Tint, _ local: CGAffineTransform = .identity) {
             var full = local.concatenating(transform)
@@ -245,15 +246,17 @@ private struct Limb {
     /// How far above the wrist a mitten ends.
     private static let cuff: CGFloat = 20
 
-    init(pose: Pose, shoulder: Double, metrics: PawStyle.Metrics) {
+    init(pose: Pose, shoulder: Double, fold: Double = 0, root rootDepth: Double? = nil, metrics: PawStyle.Metrics) {
         self.metrics = metrics
         let palm = CGPoint(x: pose.x + shoulder, y: pose.y)
-        let root = CGPoint(x: shoulder, y: min(-Reach.shoulderDepth, palm.y - Self.pawLength - 30))
+        let root = CGPoint(x: shoulder, y: min(rootDepth ?? -Reach.shoulderDepth, palm.y - Self.pawLength - (rootDepth == nil ? 30 : 8)))
         let swing = atan2(palm.x - root.x, palm.y - root.y)
-        let heading = swing * 1.12 + pose.wrist
+        let heading = swing * 1.12 + pose.wrist + fold
 
         // The paw's own centreline curves from the arm's heading into its own.
-        let armHeading = swing * 1.12 + pose.wrist * 0.25
+        let armHeading = swing * 1.12 + pose.wrist * 0.25 + fold * 0.62
+        // A folded arm keeps its length, and goes out and around.
+        let folded = min(abs(fold) / 2, 1)
         let steps = 12
         var paw: [Joint] = []
         var point = palm
@@ -270,12 +273,13 @@ private struct Limb {
         let wrist = paw[0].point
 
         let length = max(hypot(wrist.x - root.x, wrist.y - root.y), 1)
-        let bend = pose.bow * min(70, length * 0.3)
+        let bend = pose.bow * (min(70, length * 0.3) + 18 * folded)
+        let out = max(length * 0.4, 62 * folded), back = max(length * 0.34, 78 * folded)
         let normal = CGVector(dx: cos(swing), dy: -sin(swing))
-        let c1 = CGPoint(x: root.x + sin(swing * 0.3) * length * 0.4 + normal.dx * bend,
-                         y: root.y + cos(swing * 0.3) * length * 0.4 + normal.dy * bend)
-        let c2 = CGPoint(x: wrist.x - sin(armHeading) * length * 0.34 + normal.dx * bend * 0.35,
-                         y: wrist.y - cos(armHeading) * length * 0.34 + normal.dy * bend * 0.35)
+        let c1 = CGPoint(x: root.x + sin(swing * 0.3) * out + normal.dx * bend,
+                         y: root.y + cos(swing * 0.3) * out + normal.dy * bend)
+        let c2 = CGPoint(x: wrist.x - sin(armHeading) * back + normal.dx * bend * 0.35,
+                         y: wrist.y - cos(armHeading) * back + normal.dy * bend * 0.35)
 
         let samples = 44
         for i in 0..<samples {

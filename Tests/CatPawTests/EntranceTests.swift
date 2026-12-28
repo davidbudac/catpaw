@@ -18,12 +18,12 @@ private extension XCTestCase {
         for act in acts {
             // Some things know which way is up.
             let isUpright = switch act {
-            case .face, .treat, .gift, .theft, .hunt, .wash: true
+            case .face, .treat, .gift, .theft, .hunt, .wash, .tuck: true
             default: false
             }
-            // The laser is a light, and the fish and the loot fall from above.
+            // The laser is a light, the fish and the loot fall from above, and the mouse was here first.
             let leavesPrints = act == .treat || act == .hunt
-            let isHiddenAtFirst = act != .laser && act != .treat && act != .theft(.feather)
+            let isHiddenAtFirst = act != .laser && act != .treat && act != .theft(.feather) && act != .tuck
             for edge in isUpright ? Edge.allCases : [.top] {
                 for temperament in Temperament.allCases {
                     var rng = SeededGenerator(seed: 2)
