@@ -5,8 +5,8 @@ import simd
 /// behind the edge, where the cat has the other end.
 struct Yarn {
     static let radius = 26.0
-    /// As close to the edge as it gets, in or out of a hand.
-    static let rim = radius + 3
+    /// As close to the edge as it gets, outline and all, in or out of a hand.
+    static let rim = radius + 4
     /// Room it needs where it comes out.
     static let halfWidth: CGFloat = 56
 

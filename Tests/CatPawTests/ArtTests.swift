@@ -31,6 +31,46 @@ final class ArtTests: XCTestCase {
         }
     }
 
+    /// Every visit from start to finish, also while next to nothing is out.
+    func testEveryVisitCanBeDrawn() {
+        let acts = Act.tricks + Act.toys + [.gift(.key), .theft(.key)], coats: [Coat] = [.socks, .tuxedo, .calico, .siamese]
+        for (i, act) in acts.enumerated() {
+            var rng = SeededGenerator(seed: 3), edge = Edge.allCases[i % 4]
+            if act == .tail { edge = .top }
+            let look = Look(coat: coats[i % 4], style: PawStyle.allCases[i / 4 % 4], costume: i.isMultiple(of: 3) ? .santa : nil)
+            var visitor = act.visitor(from: edge, in: CGRect(x: -400, y: 0, width: 800, height: 600), toward: CGPoint(x: 60, y: 200), temperament: .feline, using: &rng)
+            while !visitor.isFinished, visitor.time < 20 {
+                for shape in visitor.drawings(look, in: CGAffineTransform(rotationAngle: edge.angle)).flatMap(\.shapes) {
+                    let box = shape.path.boundingBoxOfPath
+                    guard !box.isNull else { continue }    // a shadow with nothing to fall on
+                    XCTAssertTrue(box.minX.isFinite && box.maxX.isFinite && box.minY.isFinite && box.maxY.isFinite, "\(act) at \(visitor.time)")
+                }
+                visitor.advance(1.0 / 20, cursor: CGPoint(x: 60, y: 200))
+            }
+        }
+    }
+
+    /// Layers are used again, and only told what is new.
+    @MainActor func testTheStageForgetsWhatItShowedBefore() throws {
+        func face(_ coat: Coat, _ costume: Costume?) -> Drawing {
+            Drawing(shapes: FaceArtist.shapes(for: FacePose(), isContent: false, showsTongue: true, hangs: true, coat: coat, costume: costume,
+                                              transform: .init(translationX: 130, y: 130)), lift: nil)
+        }
+        let paw = Drawing(shapes: PawArtist.shapes(for: Pose(y: 150), coat: .socks, style: .jelly, transform: .init(translationX: 130, y: 0)), lift: nil)
+        func picture(after drawings: [[Drawing]]) throws -> Data {
+            let view = StageView()
+            view.frame = CGRect(x: 0, y: 0, width: 260, height: 260)
+            for drawing in drawings { view.show(drawing, scale: 1) }
+            let image = PawRenderer.image(size: view.frame.size, pixelScale: 1) { view.layer?.render(in: $0) }
+            return try XCTUnwrap(image.dataProvider?.data as Data?)
+        }
+        for last in [[face(.calico, nil)], [paw]] {
+            let fresh = try picture(after: [last])
+            XCTAssertTrue(fresh.contains { $0 != 0 }, "drew nothing")
+            XCTAssertEqual(try picture(after: [[face(.tuxedo, .santa), paw], [paw], [], last]), fresh)
+        }
+    }
+
     func testStylesRotateWithoutRepeating() {
         var rng = SeededGenerator(seed: 5)
         var last: PawStyle?

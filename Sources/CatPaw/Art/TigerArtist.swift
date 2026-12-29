@@ -30,83 +30,101 @@ enum TigerArtist {
     static func face(for pose: FacePose, isContent: Bool, roar: CGFloat, hangs: Bool, transform: CGAffineTransform) -> [PawShape] {
         let palette = Coat.tiger.palette, fur = palette.fur
         let roar = min(max(roar, 0), 1.3)
-        var shapes: [PawShape] = []
-        func add(_ path: CGPath, _ tint: Tint, _ local: CGAffineTransform = .identity) {
-            var full = local.concatenating(transform)
-            if let path = path.copy(using: &full) { shapes.append(PawShape(path: path, tint: tint)) }
-        }
-        /// The same on both sides; made for the right one.
-        func both(_ path: CGPath, _ tint: Tint, _ local: CGAffineTransform = .identity) {
-            for side in [CGFloat(-1), 1] { add(path, tint, local.concatenating(CGAffineTransform(scaleX: side, y: 1))) }
-        }
+        var sketch = Sketch(transform: transform)
+        // Drawn larger than the cat, but not with a thicker pen.
+        let line = fur.outline, outline = Sketch.outline / size
 
         if hangs {
-            add(neck, fur.darkened(by: 0.22))
-            for y in [-150, -122, -94, -66] as [CGFloat] { both(fang(length: 46, width: 11), ink, .init(translationX: 62, y: y).rotated(by: 1.75)) }
+            sketch.rim(neck, line, by: outline)
+            sketch.add(neck, fur.darkened(by: 0.22))
+            for y in [-150, -122, -94, -66] as [CGFloat] { sketch.both(fang(length: 46, width: 11), ink, .init(translationX: 62, y: y).rotated(by: 1.75)) }
+            sketch.add(neckShade, fur.shade)
         }
         // Laid back when it means it.
         let ear = CGAffineTransform(translationX: 49, y: -40 + 5 * (1 - pose.ears) / 2).rotated(by: (1 - pose.ears) * 0.25)
-        both(FaceArtist.ellipse(0, -5, 20, 19), ink, ear)
-        both(FaceArtist.ellipse(-2, -2, 12, 12), cream, ear)
-        both(ruff, cream)
-        add(head, fur)
-        both(FaceArtist.ellipse(0, 0, 17, 9), cream, .init(translationX: 31, y: -17).rotated(by: -0.35))
-        both(cheek, cream)
+        sketch.both(FaceArtist.ellipse(0, -5, 20, 19), ink, ear)
+        sketch.both(FaceArtist.ellipse(-2, -2, 12, 12), cream, ear)
+        sketch.both(crescent(FaceArtist.ellipse(-2, -2, 12, 12), 0, -5), Tint(0x7A2348).faded(to: 0.22), ear)
+        // The line is a little low, so that it is heavier underneath.
+        sketch.rimBoth(ruff, cream.outline, .init(translationX: 0, y: outline * 0.5), by: outline)
+        sketch.rim(head, line, by: outline)
+        sketch.both(ruff, cream)
+        sketch.add(ruffShade, cream.shade)
+        for (x, y, turn) in [(72, 24, 2.0), (66, 38, 2.2), (54, 46, 2.5), (40, 49, 2.8)] as [(CGFloat, CGFloat, CGFloat)] {
+            sketch.both(hair(9, 1.6), cream.darkened(by: 0.22), .init(translationX: x, y: y).rotated(by: turn))
+        }
+        sketch.add(head, fur)
+        sketch.both(FaceArtist.ellipse(0, 0, 17, 9), cream, .init(translationX: 31, y: -17).rotated(by: -0.35))
+        sketch.both(cheek, cream)
 
-        add(fang(length: 24, width: 9), ink, .init(translationX: 0, y: -56))
+        sketch.add(fang(length: 24, width: 9), ink, .init(translationX: 0, y: -56))
         for (x, y, turn, length, width) in [(13, -53, -0.95, 21, 8), (12, -39, -1.15, 19, 7), (30, -47, -0.6, 21, 9),
                                             (74, -14, 1.35, 27, 9), (77, 4, 1.6, 27, 9), (73, 22, 1.85, 24, 8)] as [(CGFloat, CGFloat, CGFloat, CGFloat, CGFloat)] {
             // Wide at the outside, pointing in.
-            both(fang(length: length, width: width), ink, .init(translationX: x, y: y).rotated(by: turn))
+            sketch.both(fang(length: length, width: width), ink, .init(translationX: x, y: y).rotated(by: turn))
         }
 
-        both(eye(pose, isContent: isContent), ink)
+        sketch.add(headShade, fur.shade)
+        sketch.add(headLight, fur.light)
+
+        sketch.both(eye(pose, isContent: isContent), ink)
         if pose.open > 0.14 {
             let height = 9.5 * min(pose.open, 1.25), window = opening(height)
-            both(window, palette.eyes)
+            sketch.both(window, palette.eyes)
+            sketch.both(FaceArtist.ellipse(28, height * 0.8, 10, height * 0.6).intersection(window), palette.eyes.lightened(by: 0.45))
             let gaze = pose.gaze
             for side in [CGFloat(-1), 1] {
                 // Pinpricks, except when there is something to chase.
                 let r = min(4.6 * pose.pupil, 6), x = 28 * side + min(max(gaze.x, -1), 1) * 5, y = 1 + min(max(gaze.y, -1), 1) * 2.5
                 let mirror = CGMutablePath()
                 mirror.addPath(window, transform: .init(scaleX: side, y: 1))
-                add(FaceArtist.ellipse(x, y, r, r).intersection(mirror), ink)
-                add(FaceArtist.ellipse(x - 1.6, y - 1.4, 1.5, 1.5).intersection(mirror), Tint(0xFFFFFF))
+                sketch.add(FaceArtist.ellipse(x, y, r, r).intersection(mirror), ink)
+                sketch.add(FaceArtist.ellipse(x - 1.6, y - 1.4, 1.5, 1.5).intersection(mirror), Tint(0xFFFFFF))
             }
-            both(brow(height), ink)
+            sketch.both(brow(height), ink)
         }
 
         let drop = 25 * roar
-        add(FaceArtist.ellipse(0, 43 + drop, 21 + 12 * roar, 13 + 2 * roar), cream)
+        let jaw = FaceArtist.ellipse(0, 43 + drop, 21 + 12 * roar, 13 + 2 * roar)
+        sketch.add(FaceArtist.stroke(jaw, outline * 2).subtracting(head), cream.outline)
+        sketch.add(jaw, cream)
+        sketch.add(crescent(jaw, 2, 4), cream.shade)
         if roar > 0.04 {
             let gape = CGPath(roundedRect: CGRect(x: -20 - 9 * roar, y: 24, width: 40 + 18 * roar, height: 18 + drop), cornerWidth: 17, cornerHeight: min(15, 9 + drop / 2), transform: nil)
-            add(gape, Tint(0x5E1524))
-            add(FaceArtist.ellipse(0, 43 + drop, 13 + 4 * roar, 6 + 9 * roar).intersection(gape), Tint(0xD9687A))
-            both(fang(length: 7 + 8 * roar, width: 6.5), Tint(0xFFFDF5), .init(translationX: 13 + 3 * roar, y: 40.5 + drop).rotated(by: .pi))
+            sketch.rim(gape, ink, by: outline)
+            sketch.add(gape, Tint(0x5E1524))
+            sketch.add(FaceArtist.ellipse(0, 30, 16 + 8 * roar, 5 + 9 * roar).intersection(gape), Tint(0x3D0C18))
+            sketch.add(FaceArtist.ellipse(0, 43 + drop, 13 + 4 * roar, 6 + 9 * roar).intersection(gape), Tint(0xD9687A))
+            sketch.add(pen(CGPoint(x: 0, y: 34 + drop), CGPoint(x: 0.8, y: 39 + drop), CGPoint(x: 0, y: 44 + drop), 2), Tint(0xB44A60))
+            sketch.both(fang(length: 7 + 8 * roar, width: 6.5), Tint(0xFFFDF5), .init(translationX: 13 + 3 * roar, y: 40.5 + drop).rotated(by: .pi))
         }
-        both(fang(length: 15 + 7 * min(roar, 1), width: 8 + 2 * roar), Tint(0xFFFDF5), .init(translationX: 13 + 6 * roar, y: 38))
-        both(FaceArtist.ellipse(15, 29 - 3 * roar, 20, 14), cream)
+        sketch.both(fang(length: 15 + 7 * min(roar, 1), width: 8 + 2 * roar), Tint(0xFFFDF5), .init(translationX: 13 + 6 * roar, y: 38))
+        sketch.both(FaceArtist.ellipse(15, 29 - 3 * roar, 20, 14), cream)
+        sketch.both(muzzleShade, cream.shade, .init(translationX: 0, y: -3 * roar))
         // The lip curls away from the teeth.
-        both(lip(roar), ink)
-        for (x, y) in [(17, 25), (25, 29), (18, 32)] as [(CGFloat, CGFloat)] { both(FaceArtist.ellipse(x, y - 3 * roar, 1.5, 1.5), ink) }
-        add(bridge, fur)
+        sketch.both(lip(roar), ink)
+        for (x, y) in [(17, 25), (25, 29), (18, 32)] as [(CGFloat, CGFloat)] { sketch.both(FaceArtist.ellipse(x, y - 3 * roar, 1.5, 1.5), ink) }
+        sketch.add(bridge, fur)
+        sketch.add(bridgeShade, fur.shade)
         // Wrinkles when it snarls.
         if roar > 0.1 {
-            for y in [-1, 6] as [CGFloat] { both(fang(length: 11, width: 3.4), fur.darkened(by: 0.45), .init(translationX: 14, y: y).rotated(by: 1.15)) }
+            for y in [-1, 6] as [CGFloat] { sketch.both(fang(length: 11, width: 3.4), fur.darkened(by: 0.45), .init(translationX: 14, y: y).rotated(by: 1.15)) }
         }
-        add(nose, palette.nose)
-        for (y, end) in [(26, 18), (32, 34)] as [(CGFloat, CGFloat)] {
-            let whisker = CGMutablePath()
-            whisker.move(to: CGPoint(x: 30, y: y))
-            whisker.addQuadCurve(to: CGPoint(x: 92, y: end), control: CGPoint(x: 62, y: y - 6))
-            both(FaceArtist.stroke(whisker, 1.3), Tint(0xB9AA9A))
+        sketch.rim(nose, ink, by: outline)
+        sketch.add(nose, palette.nose)
+        sketch.add(noseShade, Tint(0x3A0F1E).faded(to: 0.35))
+        sketch.add(FaceArtist.ellipse(-6, 15.4, 4.4, 1.5), Tint(0xFFFFFF).faded(to: 0.55))
+        for (y, up, end) in [(24, 14, 12), (28, 24, 25), (32, 34, 38)] as [(CGFloat, CGFloat, CGFloat)] {
+            sketch.both(wedge(from: CGPoint(x: 28, y: y), via: CGPoint(x: 62, y: up), to: CGPoint(x: 95, y: end), 1.7), Tint(0xB9AA9A))
         }
-        return shapes
+        return sketch.shapes
     }
 
     // MARK: Parts, for the right side where there are two
 
     private static let neck = CGPath(roundedRect: CGRect(x: -62, y: -190, width: 124, height: 200), cornerWidth: 26, cornerHeight: 26, transform: nil)
+
+    private static let neckShade = CGPath(rect: CGRect(x: 24, y: -190, width: 38, height: 190), transform: nil)
 
     private static let head: CGPath = {
         let path = CGMutablePath()
@@ -125,12 +143,22 @@ enum TigerArtist {
         CGPoint(x: 70, y: 50), CGPoint(x: 54, y: 43), CGPoint(x: 46, y: 58), CGPoint(x: 30, y: 48), CGPoint(x: 0, y: 50),
     ], radius: 1.5)
 
+    private static let ruffShade: CGPath = {
+        var mirror = CGAffineTransform(scaleX: -1, y: 1)
+        return crescent(ruff.union(ruff.copy(using: &mirror)!), 3, 7)
+    }()
+    private static let headShade = crescent(head, 4, 6)
+    private static let headLight = crescent(head, -3, -4)
+    private static let muzzleShade = crescent(FaceArtist.ellipse(15, 29, 20, 14), 1.5, 4).subtracting(FaceArtist.ellipse(-15, 29, 20, 14))
+
     private static let cheek = FaceArtist.ellipse(50, 26, 19, 13).intersection(head)
 
     /// Broad all the way down, with the nose at the end.
     private static let bridge = FaceArtist.rounded([
         CGPoint(x: -13, y: -24), CGPoint(x: 13, y: -24), CGPoint(x: 17, y: 19), CGPoint(x: -17, y: 19),
     ], radius: 6)
+    private static let bridgeShade = wedge(from: CGPoint(x: 14.5, y: 17), via: CGPoint(x: 14, y: -2), to: CGPoint(x: 11, y: -20), 6)
+    private static let noseShade = crescent(nose, 0, 4)
     private static let nose = FaceArtist.rounded([CGPoint(x: -17, y: 12), CGPoint(x: 17, y: 12), CGPoint(x: 0, y: 29)], radius: 3.5)
 
     private static func lip(_ roar: CGFloat) -> CGPath {

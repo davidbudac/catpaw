@@ -604,7 +604,7 @@ enum Choreography {
     /// How far aside it bolts from.
     private static let zoomiesReach = 46.0
     /// Half the room needed by paws that come out side by side.
-    static let sprawl: CGFloat = 96
+    static let sprawl: CGFloat = 98
 
     /// Two paws open and close at something they can't have. Gimme.
     private static func grabby(_ s: Double) -> [Performance.Part] {

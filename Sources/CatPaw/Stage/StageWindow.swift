@@ -86,6 +86,8 @@ final class StageView: NSView {
 private final class PawLayer {
     let container = CALayer()
     private var pool: [CAShapeLayer] = []
+    /// What each layer is filled with. Making a colour costs more than comparing one.
+    private var tints: [Tint?] = []
 
     init() {
         container.shadowColor = .black
@@ -102,12 +104,17 @@ private final class PawLayer {
             let layer = CAShapeLayer()
             container.addSublayer(layer)
             pool.append(layer)
+            tints.append(nil)
         }
         for (i, layer) in pool.enumerated() {
             let shape = i < drawing.shapes.count ? drawing.shapes[i] : nil
-            layer.contentsScale = contentsScale
-            layer.path = shape?.path
-            layer.fillColor = shape?.tint.cgColor
+            if layer.contentsScale != contentsScale { layer.contentsScale = contentsScale }
+            // Nothing left to clear, most of the time.
+            if shape != nil || layer.path != nil { layer.path = shape?.path }
+            if let tint = shape?.tint, tint != tints[i] {
+                layer.fillColor = tint.cgColor
+                tints[i] = tint
+            }
         }
     }
 }

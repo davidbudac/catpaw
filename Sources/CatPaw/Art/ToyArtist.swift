@@ -1,11 +1,10 @@
 import CoreGraphics
 
 enum ToyArtist {
-    static func fish(_ transform: CGAffineTransform) -> [PawShape] {
-        func shape(_ path: CGPath, _ tint: UInt32) -> PawShape? {
-            var transform = transform
-            return path.copy(using: &transform).map { PawShape(path: $0, tint: Tint(tint)) }
-        }
+    static func fish(_ transform: CGAffineTransform) -> [PawShape] { fish.placed(transform) }
+
+    private static let fish: [PawShape] = {
+        func shape(_ path: CGPath, _ tint: UInt32) -> PawShape { PawShape(path: path, tint: Tint(tint)) }
         let tail = CGMutablePath()
         tail.move(to: CGPoint(x: 12, y: 0))
         tail.addQuadCurve(to: CGPoint(x: 31, y: -14), control: CGPoint(x: 22, y: -12))
@@ -18,12 +17,20 @@ enum ToyArtist {
         let gill = CGMutablePath()
         gill.move(to: CGPoint(x: -9, y: -7))
         gill.addQuadCurve(to: CGPoint(x: -9, y: 7), control: CGPoint(x: -4, y: 0))
+        let scales = CGMutablePath()
+        for (x, y) in [(0, -4), (0, 4), (6, 0), (6, -7), (6, 7), (12, -3), (12, 3)] as [(CGFloat, CGFloat)] {
+            scales.move(to: CGPoint(x: x, y: y - 2.6))
+            scales.addQuadCurve(to: CGPoint(x: x, y: y + 2.6), control: CGPoint(x: x + 3.4, y: y))
+        }
         return [
             shape(tail, 0x4E93B5), shape(body, 0x6FB4D2),
+            // Scales
+            shape(scales.copy(strokingWithWidth: 1.5, lineCap: .round, lineJoin: .round, miterLimit: 1), 0x5AA0C0),
             shape(gill.copy(strokingWithWidth: 2, lineCap: .round, lineJoin: .round, miterLimit: 1), 0x4E93B5),
             shape(CGPath(ellipseIn: CGRect(x: -19, y: -5, width: 5, height: 5), transform: nil), 0x26323B),
-        ].compactMap { $0 }
-    }
+            shape(CGPath(ellipseIn: CGRect(x: -18.4, y: -4.4, width: 1.8, height: 1.8), transform: nil), 0xFFFFFF),
+        ].finished(outline: 1)
+    }()
 
     static func laser(at point: CGPoint, brightness: Double, _ transform: CGAffineTransform) -> [Drawing] {
         let rings: [(radius: Double, tint: UInt32, opacity: Double)] = [

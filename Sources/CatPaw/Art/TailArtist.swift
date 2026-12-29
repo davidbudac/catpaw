@@ -2,50 +2,42 @@ import CoreGraphics
 
 enum TailArtist {
     static func shapes(along spine: [(point: CGPoint, heading: Double)], coat: Coat, transform: CGAffineTransform) -> [PawShape] {
-        let palette = coat.palette
-        let last = CGFloat(spine.count - 1)
-        // Slim where it starts, fluffiest past the middle.
-        func half(_ s: CGFloat) -> CGFloat { 11 + 6.5 * sin(min(s * 1.15, 1) * .pi * 0.62) }
-        func side(_ s: CGFloat, _ across: CGFloat) -> CGPoint {
-            let at = min(max(s, 0), 1) * last, i = min(Int(at), spine.count - 2), t = at - CGFloat(i)
-            let a = spine[i], b = spine[i + 1]
-            let heading = a.heading + (b.heading - a.heading) * t, w = half(s) * across
-            return CGPoint(x: a.point.x + (b.point.x - a.point.x) * t + cos(heading) * w,
-                           y: a.point.y + (b.point.y - a.point.y) * t - sin(heading) * w)
+        let palette = coat.palette, fur = palette.fur
+        let length = zip(spine, spine.dropFirst()).reduce(0) { $0 + hypot($1.1.point.x - $1.0.point.x, $1.1.point.y - $1.0.point.y) }
+        // Still behind the edge, with no length to put anything on.
+        guard length > 1 else { return [] }
+        let tube = Tube(root: length, end: 0) { distance, across in
+            let s = min(max(1 - distance / length, 0), 1), at = s * CGFloat(spine.count - 1), i = min(Int(at), spine.count - 2), t = at - CGFloat(i)
+            let a = spine[i], b = spine[i + 1], heading = a.heading + (b.heading - a.heading) * t
+            // Slim where it starts, fluffiest past the middle.
+            let half = (11 + 6.5 * sin(min(s * 1.15, 1) * .pi * 0.62)) * across
+            return CGPoint(x: a.point.x + (b.point.x - a.point.x) * t + cos(heading) * half, y: a.point.y + (b.point.y - a.point.y) * t - sin(heading) * half)
         }
-        var shapes: [PawShape] = []
-        func add(_ path: CGPath, _ tint: Tint) {
-            var transform = transform
-            if let path = path.copy(using: &transform) { shapes.append(PawShape(path: path, tint: tint)) }
-        }
-        func band(_ from: CGFloat, _ to: CGFloat) -> CGPath {
-            let steps = (0...12).map { from + (to - from) * CGFloat($0) / 12 }
-            let path = CGMutablePath()
-            path.addLines(between: steps.map { side($0, -1) } + steps.reversed().map { side($0, 1) })
-            path.closeSubpath()
-            return path
-        }
-        func addEnd(_ from: CGFloat, _ tint: Tint) {
-            let tip = spine[spine.count - 1].point, r = half(1)
-            add(band(from, 1), tint)
-            add(CGPath(ellipseIn: CGRect(x: tip.x - r, y: tip.y - r, width: r * 2, height: r * 2), transform: nil), tint)
-        }
-
+        let tip = spine[spine.count - 1].point, left = tube.surface(0, -1), right = tube.surface(0, 1), radius = hypot(right.x - left.x, right.y - left.y) / 2
+        let cap = CGPath(ellipseIn: CGRect(x: tip.x - radius, y: tip.y - radius, width: radius * 2, height: radius * 2), transform: nil)
+        // In pieces, so that a tight curl can't cross its own outline.
+        let body = (0..<10).map { tube.piece(length * CGFloat($0) / 10, length * (CGFloat($0) / 10 + 0.12)) }
+        var sketch = Sketch(transform: transform)
         // The tip often has a colour of its own.
-        let (start, tip): (CGFloat, Tint) = if let patches = palette.patches { (0.74, patches.dark) }
-            else if let stripe = palette.stripe { (0.8, palette.mitten ?? stripe) }
-            else { (0.72, palette.mitten ?? palette.fur) }
-
-        // In pieces, so that a tight curl can't cross its own outline. The fur
-        // stops under the tip, or it would show as a fringe around it.
-        for i in 0..<10 { add(band(start * CGFloat(i) / 10, start * CGFloat(i) / 10 + start * 0.12), palette.fur) }
+        let (end, tint): (CGFloat, Tint) = if let patches = palette.patches { (0.26, patches.dark) }
+            else if let stripe = palette.stripe { (0.2, palette.mitten ?? stripe) }
+            else { (0.28, palette.mitten ?? fur) }
+        let outline = Sketch.outline / coat.size
+        for path in body { sketch.rim(path, fur.outline, by: outline) }
+        for path in [tube.piece(0, length * end), cap] { sketch.rim(path, tint.outline, by: outline) }
+        for path in body { sketch.add(path, fur) }
         if let patches = palette.patches {
-            add(band(0.3, 0.5), patches.warm)
+            sketch.add(tube.piece(length * 0.5, length * 0.7), patches.warm)
         } else if let stripe = palette.stripe {
-            for s in (coat == .tiger ? [0.12, 0.26, 0.4, 0.54, 0.67] : [0.3, 0.45, 0.6]) as [CGFloat] { add(band(s, s + 0.065), stripe) }
+            for s in stride(from: 0.34, to: 0.96, by: 0.15) { sketch.add(tube.piece(length * s, length * (s + 0.065)), stripe) }
         }
-        addEnd(start, tip)
-        return shapes
+        sketch.add(tube.piece(0, length * end), tint)
+        sketch.add(cap, tint)
+        let dark = Tube.darkSide(in: transform)
+        sketch.add(tube.side(dark, inset: 0.6, to: length * end), tint.shade)
+        sketch.add(tube.side(dark, inset: 0.6, from: length * end), fur.shade)
+        sketch.add(tube.side(-dark, inset: 0.3), fur.light)
+        return sketch.shapes
     }
 }
 

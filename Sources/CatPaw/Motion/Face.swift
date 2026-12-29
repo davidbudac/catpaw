@@ -149,7 +149,7 @@ struct FacePlayer: Visitor {
     /// Distances at which nothing, the eyes, or most of the face shows.
     static func depth(_ depth: FaceBeat.Depth, _ edge: Edge) -> Double {
         switch (edge, depth) {
-        case (.top, .hidden): -64
+        case (.top, .hidden): -66
         case (.top, .shy): 26
         case (.top, .full): 86
         case (.bottom, .hidden): -146

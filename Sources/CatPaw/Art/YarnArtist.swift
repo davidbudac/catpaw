@@ -17,7 +17,9 @@ enum YarnArtist {
         func add(_ path: CGPath, _ tint: Tint) {
             if let path = path.copy(using: &place) { shapes.append(PawShape(path: path, tint: tint)) }
         }
-        add(CGPath(ellipseIn: CGRect(x: -radius, y: -radius, width: radius * 2, height: radius * 2), transform: nil), tint)
+        func disc(_ r: CGFloat) -> CGPath { CGPath(ellipseIn: CGRect(x: -r, y: -r, width: r * 2, height: r * 2), transform: nil) }
+        add(disc(radius + 1), tint.outline)
+        add(disc(radius), tint)
         for (i, winding) in windings.enumerated() {
             let axis = turn.act(winding.axis)
             // Any two directions across the axis.
@@ -41,6 +43,10 @@ enum YarnArtist {
             add(strands.copy(strokingWithWidth: 2.2, lineCap: .round, lineJoin: .round, miterLimit: 1),
                 i == 1 ? tint.lightened(by: 0.28) : tint.darkened(by: i == 0 ? 0.2 : 0.3))
         }
+        // The ball turns; the light doesn't.
+        let down = Tube.lightAngle - atan2(transform.b, transform.a), way = CGPoint(x: cos(down) * radius, y: sin(down) * radius)
+        add(crescent(disc(radius), way.x * 0.3, way.y * 0.3), tint.shade)
+        add(crescent(disc(radius), -way.x * 0.12, -way.y * 0.12), tint.light)
         return shapes
     }
 
@@ -52,8 +58,8 @@ enum YarnArtist {
             path.addQuadCurve(to: CGPoint(x: (a.x + b.x) / 2, y: (a.y + b.y) / 2), control: a)
         }
         path.addLine(to: spots[spots.count - 1])
-        var transform = transform
-        return [path.copy(strokingWithWidth: 3, lineCap: .round, lineJoin: .round, miterLimit: 1).copy(using: &transform)]
-            .compactMap { $0.map { PawShape(path: $0, tint: tint.darkened(by: 0.12)) } }
+        return [(CGFloat(4.6), tint.outline), (3, tint.darkened(by: 0.12))].map { width, tint in
+            PawShape(path: path.copy(strokingWithWidth: width, lineCap: .round, lineJoin: .round, miterLimit: 1), tint: tint)
+        }.placed(transform)
     }
 }

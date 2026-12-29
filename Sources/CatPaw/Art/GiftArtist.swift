@@ -2,12 +2,13 @@ import AppKit
 
 /// Draws each gift about 44 units across, centred on the origin, y down.
 enum GiftArtist {
-    static func shapes(_ gift: Gift, transform: CGAffineTransform) -> [PawShape] {
+    static func shapes(_ gift: Gift, transform: CGAffineTransform) -> [PawShape] { finished[gift]!.placed(transform) }
+
+    private static let finished = Dictionary(uniqueKeysWithValues: Gift.allCases.map { ($0, parts($0).finished(outline: 1)) })
+
+    private static func parts(_ gift: Gift) -> [PawShape] {
         var shapes: [PawShape] = []
-        func add(_ path: CGPath, _ tint: UInt32) {
-            var transform = transform
-            if let path = path.copy(using: &transform) { shapes.append(PawShape(path: path, tint: Tint(tint))) }
-        }
+        func add(_ path: CGPath, _ tint: UInt32) { shapes.append(PawShape(path: path, tint: Tint(tint))) }
         switch gift {
         case .button:
             add(disc(0, 0, 20), 0xC9483F)

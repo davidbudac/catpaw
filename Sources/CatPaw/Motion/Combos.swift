@@ -121,7 +121,7 @@ struct WashPlayer: Visitor {
             // Long strokes, and stuck halfway when caught.
             let reach = task == .caught ? 0.45 : 0.5 + 0.5 * sin(face.time * 2 * .pi * 2.6)
             let shapes = FaceArtist.tongue(toward: side, reach: reach, transform: face.headTransform.concatenating(transform))
-            drawings.append(Drawing(shapes: [shapes], lift: nil))
+            drawings.append(Drawing(shapes: shapes, lift: nil))
         }
         return drawings
     }

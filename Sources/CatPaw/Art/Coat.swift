@@ -46,7 +46,7 @@ struct Tint: Equatable {
     var cgColor: CGColor { CGColor(srgbRed: r, green: g, blue: b, alpha: a) }
 }
 
-/// The cat's colouring: flat fills only.
+/// The cat's colouring. Outlines, shadows and light are made from these; see `Sketch`.
 enum Coat: String, CaseIterable, Identifiable {
     case socks, ginger, peach, tan, lilac, silver, tuxedo, snow, siamese, midnight, marmalade, calico
     /// Not a cat you can choose.

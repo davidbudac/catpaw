@@ -7,7 +7,7 @@ struct PawShape {
     var tint: Tint
 }
 
-/// Turns a pose into flat vector shapes, back to front.
+/// Turns a pose into vector shapes, back to front.
 ///
 /// Arm and paw share one centreline, so the wrist bends like a joint and the
 /// limb widens into the palm with no seam.
@@ -17,64 +17,136 @@ enum PawArtist {
     /// radians, and `root` is how deep the arm starts if not behind the edge.
     static func shapes(for pose: Pose, shoulder: Double = 0, coat: Coat, style: PawStyle, costume: Costume? = nil, palmDown: Bool = false, curl: Double = 0,
                        fold: Double = 0, root: Double? = nil, transform: CGAffineTransform) -> [PawShape] {
-        let palette = coat.palette
-        let pawTint = palette.mitten ?? palette.fur
-        let metrics = (coat == .tiger ? TigerArtist.paw : style.metrics)
+        let palette = coat.palette, fur = palette.fur, isTiger = coat == .tiger
+        let pawTint = palette.mitten ?? fur
+        let metrics = isTiger ? TigerArtist.paw : style.metrics
         let limb = Limb(pose: pose, shoulder: shoulder, fold: fold, root: root, metrics: metrics)
-        var shapes: [PawShape] = []
-        func add(_ path: CGPath, _ tint: Tint, _ local: CGAffineTransform = .identity) {
-            var full = local.concatenating(transform)
-            if let path = path.copy(using: &full) { shapes.append(PawShape(path: path, tint: tint)) }
-        }
-
-        add(limb.outline(sleeveOnly: palette.mitten != nil), palette.fur)
-        if let stripe = palette.stripe {
-            for path in limb.stripes(isTiger: coat == .tiger) { add(path, stripe) }
-        }
-        if let patches = palette.patches {
-            for (i, path) in limb.patches().enumerated() { add(path, i.isMultiple(of: 2) ? patches.warm : patches.dark) }
-        }
-        if let mitten = palette.mitten { add(limb.mitten(), mitten) }
-        if costume == .santa, coat != .tiger {
-            let sleeve = limb.sleeve()
-            add(sleeve.cloth, Tint(0xD93A3F))
-            add(sleeve.trim, Tint(0xFBF8F3))
-        }
+        let tube = Tube(root: limb.joints[0].distance, end: -30, surface: limb.surface(at:across:))
+        // A tiger is drawn larger, but not with a thicker pen.
+        let line = fur.outline, outline = Sketch.outline / coat.size
+        // Between the toes: a dark line would drown in dark fur, and look dirty on a white mitten.
+        let crease = palette.mitten.map { $0.isDark ? $0.lightened(by: 0.3) : palette.crease.darkened(by: 0.3).mixed(with: Tint(0x8A4A62), 0.35) }
+            ?? (fur.isDark ? fur.lightened(by: 0.34) : line)
+        let isDressed = costume == .santa && !isTiger
+        var sketch = Sketch(transform: transform)
 
         // Toes can't be fanned out and closed at once.
         let splay = CGFloat(min(max(pose.splay, -1.2), 1.3 * (1 - curl)))
-        let paw = limb.pawTransform(pose)
-        let toes = (0..<4).map { toe($0, splay: splay, curl: curl, metrics) }
-        if metrics.hasFluff { add(fluff(metrics), pawTint, paw) }
-        add(palm(metrics), pawTint, paw)
+        let place = limb.pawTransform(pose)
+        let toes = (0..<4).map { toe($0, splay: splay, curl: curl, metrics).concatenating(place) }
+        let toe = ellipse(metrics.toe), palm = palm(metrics), sleeve = limb.sleeve()
+
+        // The outline of the whole, then the whole on top: no lines at the
+        // joins. A little low, so that it is heavier underneath.
+        let sag = CGAffineTransform(translationX: 0.25, y: outline * 0.25)
+        sketch.rim(limb.outline(sleeveOnly: false), line, sag, by: outline)
+        // A mitten has an outline of its own colour.
+        let pawLine = pawTint.outline
+        if palette.mitten != nil { sketch.rim(limb.mitten(), pawLine, sag, by: outline) }
+        if metrics.hasFluff { sketch.rim(fluff(metrics), pawLine, place.concatenating(sag), by: outline) }
+        sketch.rim(palm, pawLine, place.concatenating(sag), by: outline)
+        for t in toes { sketch.rim(toe, pawLine, t.concatenating(sag), by: outline) }
+
+        sketch.add(limb.outline(sleeveOnly: palette.mitten != nil), fur)
+        if let stripe = palette.stripe {
+            let bands = isTiger ? tube.bands(from: 8, every: 25, thickness: 5.5) : tube.bands(from: palette.mitten == nil ? 14 : 34, every: 31, thickness: 6.2)
+            for path in bands { sketch.add(path, stripe) }
+        }
+        if let patches = palette.patches {
+            for (i, path) in limb.patches().enumerated() { sketch.add(path, i.isMultiple(of: 2) ? patches.warm : patches.dark) }
+        }
+        if let mitten = palette.mitten { sketch.add(limb.mitten(), mitten) }
+        // The light stays where it is on the screen, whichever edge the arm comes from.
+        let edge = atan2(transform.b, transform.a), down = Tube.lightAngle - edge, dark = Tube.darkSide(in: transform)
+        if palette.mitten == nil {
+            sketch.add(tube.side(dark, inset: 0.42), fur.shade)
+        } else {
+            sketch.add(tube.side(dark, inset: 0.42, from: 25), fur.shade)
+            sketch.add(tube.side(dark, inset: 0.42, to: 25), pawTint.shade)
+        }
+        sketch.add(tube.side(-dark, inset: 0.2, from: 20, isTapered: true), fur.light)
+        if isDressed {
+            let cloth = Tint(0xD93A3F), trim = Tint(0xFBF8F3)
+            let arm = Tube(root: tube.root, end: 40) { limb.surface(at: $0, across: $1 * 1.16) }
+            sketch.rim(sleeve.cloth, cloth.outline)
+            sketch.rim(sleeve.trim, trim.outline)
+            sketch.add(sleeve.cloth, cloth)
+            sketch.add(arm.side(dark, inset: 0.42), cloth.shade)
+            sketch.add(arm.side(-dark, inset: 0.2, isTapered: true), cloth.light)
+            sketch.add(sleeve.trim, trim)
+        }
+
+        if metrics.hasFluff { sketch.add(fluff(metrics), pawTint, place) }
+        sketch.add(palm, pawTint, place)
+        /// Which way shadows fall on something that has turned.
+        func slip(_ local: CGAffineTransform, _ by: CGFloat) -> CGSize {
+            let turn = down - atan2(local.b, local.a)
+            return CGSize(width: cos(turn) * by, height: sin(turn) * by)
+        }
+        // None where it joins the arm: that would look like a seam.
+        let shadow = slip(place, 7)
+        sketch.add(crescent(palm, shadow.width, max(shadow.height, 0)), pawTint.shade, place)
         // A tiger doesn't bother to put them away.
-        let claws = coat == .tiger ? max(pose.claws, 0.8) : pose.claws
+        let claws = isTiger ? max(pose.claws, 0.8) : pose.claws
         if claws > 0.05 {
-            for toe in toes { add(claw(metrics, out: min(claws, 1.1)), Tint(0xEDE6D8), toe.concatenating(paw)) }
+            let claw = claw(metrics, out: min(claws, 1.1))
+            for t in toes { sketch.rim(claw, pawLine, t, by: outline * 0.8) }
+            for t in toes { sketch.add(claw, Tint(0xEDE6D8), t) }
         }
-        for toe in toes { add(ellipse(metrics.toe), pawTint, toe.concatenating(paw)) }
-        if metrics.hasCreases || palmDown {
-            // Without beans, they are all that tells the toes apart.
-            let length: CGFloat = palmDown ? 14 : 7
-            for i in 0..<3 { add(crease(between: i, length: length, splay: splay, metrics), palette.crease, paw) }
+        for t in toes {
+            sketch.add(toe, pawTint, t)
+            // Pointing up, a toe has its shadow where it joins the paw: none.
+            let toward = slip(t, 1).height, s = slip(t, 4.6 * min(max(toward * 2 + 0.4, 0), 1))
+            if toward > -0.19 { sketch.add(crescent(toe, s.width, s.height).intersection(tipHalf), pawTint.shade, t) }
         }
-        if palmDown { return shapes }
-
-        for (path, local) in beans(splay: splay, metrics) { add(path, palette.beans, local.concatenating(paw)) }
-
-        if metrics.hasShine {
-            let shine = palette.beans.lightened(by: 0.62)
-            for toe in toes {
-                // Light falls on the same side of every bean, however the toe points.
-                let center = CGPoint(x: 0, y: metrics.beanShift).applying(toe)
-                add(ellipse(CGSize(width: 3.6, height: 5)), shine,
-                    CGAffineTransform(translationX: center.x - 2.4, y: center.y - 3.2).rotated(by: 0.5).concatenating(paw))
+        // Without beans, they are all that tells the toes apart.
+        let length: CGFloat = palmDown ? 17 : 11
+        for i in 0..<3 {
+            let angle = (toeAngle(i, splay: splay, metrics) + toeAngle(i + 1, splay: splay, metrics)) / 2
+            // The gap between toes hardly moves as they spread; stay just inside it.
+            let outer: CGFloat = i == 1 ? 40 : 39, inner = outer - length, middle = (inner + outer) / 2
+            sketch.add(pen(CGPoint(x: sin(angle) * outer, y: cos(angle) * outer), CGPoint(x: sin(angle) * middle, y: cos(angle) * middle),
+                           CGPoint(x: sin(angle * 0.85) * inner, y: cos(angle * 0.85) * inner), 2.3), crease, place)
+        }
+        if palmDown {
+            // The back of the paw: light on the knuckles, and short fur.
+            let knuckle = slip(place, -5)
+            for t in toes {
+                let center = CGPoint(x: 0, y: -2).applying(t).applying(place.inverted())
+                sketch.add(ellipse(CGSize(width: 13, height: 8)), pawTint.light, CGAffineTransform(translationX: center.x + knuckle.width, y: center.y + knuckle.height)
+                    .rotated(by: atan2(knuckle.height, knuckle.width) + .pi / 2).concatenating(place))
             }
-            add(ellipse(CGSize(width: 5.2, height: 9)), shine,
-                CGAffineTransform(translationX: -13.6, y: -12.8).rotated(by: 0.75).concatenating(paw))
+            let tick = pawTint.isDark ? pawTint.lightened(by: 0.2) : palette.mitten == nil ? palette.stripe.map { fur.mixed(with: $0, 0.75) } ?? fur.darkened(by: 0.13) : pawTint.darkened(by: 0.13)
+            for path in backHairs { sketch.add(path, tick, place) }
+            return sketch.shapes
         }
-        return shapes
+
+        for (path, local) in beans(splay: splay, metrics) {
+            let full = local.concatenating(place), s = slip(full, path.boundingBoxOfPath.width > 25 ? 3.4 : 2.3)
+            sketch.rim(path, palette.beans.darkened(by: 0.38).mixed(with: Tint(0x8A2348), 0.25), full, by: 1)
+            sketch.add(path, palette.beans, full)
+            sketch.add(crescent(path, s.width, s.height), Tint(0x9A2450).faded(to: palette.beans.isDark ? 0.3 : 0.22), full)
+        }
+        // Light falls on the same side of every bean, however the toe points.
+        let shine = Tint(0xFFFFFF).faded(to: palette.beans.isDark ? 0.35 : 0.8), turn = atan2(place.b, place.a)
+        for t in toes {
+            let center = CGPoint(x: 0, y: metrics.beanShift).applying(t)
+            let up = CGPoint(x: -metrics.bean.width * 0.17, y: -metrics.bean.height * 0.24).applying(CGAffineTransform(rotationAngle: -edge))
+            sketch.add(ellipse(CGSize(width: 5.8, height: 3.8)), shine, CGAffineTransform(translationX: center.x + up.x, y: center.y + up.y).rotated(by: -0.5 - edge))
+            // Jelly catches the light twice.
+            if metrics.hasShine { sketch.add(ellipse(CGSize(width: 2.6, height: 2.6)), shine, CGAffineTransform(translationX: center.x - up.x, y: center.y - up.y)) }
+        }
+        let up = CGPoint(x: -8, y: -9).applying(CGAffineTransform(rotationAngle: -turn - edge))
+        sketch.add(ellipse(CGSize(width: 10, height: 5.4)), shine, CGAffineTransform(translationX: up.x, y: up.y - 4).rotated(by: -0.6 - turn - edge).concatenating(place))
+        if metrics.hasShine { sketch.add(ellipse(CGSize(width: 4.4, height: 4.4)), shine, CGAffineTransform(translationX: -up.x * 1.1, y: -up.y * 0.6 - 5).concatenating(place)) }
+        return sketch.shapes
     }
+
+    private static let backHairs = [(-19, -4, 0.3), (-8, 5, 0.12), (4, -3, -0.05), (15, 4, -0.18), (22, -8, -0.32)].map { (x: CGFloat, y: CGFloat, turn: CGFloat) in
+        var t = CGAffineTransform(translationX: x, y: y).rotated(by: .pi + turn)
+        return hair(8.5, 2).copy(using: &t)!
+    }
+    private static let tipHalf = CGPath(rect: CGRect(x: -40, y: -3, width: 80, height: 60), transform: nil)
 
     /// How opaque a fresh print is.
     static let printStrength: CGFloat = 0.6
@@ -133,11 +205,11 @@ enum PawArtist {
 
     // MARK: Paw parts, with the palm's centre at the origin and toes toward +y
 
-    static func toeAngle(_ i: Int, splay: CGFloat, _ m: PawStyle.Metrics) -> CGFloat {
+    private static func toeAngle(_ i: Int, splay: CGFloat, _ m: PawStyle.Metrics) -> CGFloat {
         [-m.outerAngle, -m.innerAngle, m.innerAngle, m.outerAngle][i] * (1 + 0.15 * splay)
     }
 
-    static func toe(_ i: Int, splay: CGFloat, curl: CGFloat = 0, _ m: PawStyle.Metrics) -> CGAffineTransform {
+    private static func toe(_ i: Int, splay: CGFloat, curl: CGFloat = 0, _ m: PawStyle.Metrics) -> CGAffineTransform {
         let angle = toeAngle(i, splay: splay, m)
         let distance = (i == 1 || i == 2 ? m.innerDistance : m.outerDistance) + 4 * splay - 3 * curl
         // Bent toes are seen from above, so they look shorter, and turn inward.
@@ -145,7 +217,7 @@ enum PawArtist {
             .rotated(by: -angle * (0.72 - 0.75 * curl)).scaledBy(x: 1, y: 1 - 0.14 * curl)
     }
 
-    static func beans(splay: CGFloat, _ m: PawStyle.Metrics) -> [(CGPath, CGAffineTransform)] {
+    private static func beans(splay: CGFloat, _ m: PawStyle.Metrics) -> [(CGPath, CGAffineTransform)] {
         let bean = ellipse(CGSize(width: m.bean.width, height: m.bean.height + 1.5 * splay))
         return (0..<4).map { i in
             (bean, CGAffineTransform(translationX: 0, y: m.beanShift).concatenating(toe(i, splay: splay, m)))
@@ -154,7 +226,7 @@ enum PawArtist {
     }
 
     /// Slides out from behind the toe.
-    static func claw(_ m: PawStyle.Metrics, out: CGFloat) -> CGPath {
+    private static func claw(_ m: PawStyle.Metrics, out: CGFloat) -> CGPath {
         let root = m.toe.height / 2 - 6, tip = m.toe.height / 2 + m.claw * out
         let path = CGMutablePath()
         path.move(to: CGPoint(x: -4, y: root))
@@ -169,7 +241,7 @@ enum PawArtist {
                transform: nil)
     }
 
-    static func palm(_ m: PawStyle.Metrics) -> CGPath {
+    private static func palm(_ m: PawStyle.Metrics) -> CGPath {
         let w = m.palm, top = -m.palmTop
         let path = CGMutablePath()
         path.move(to: CGPoint(x: 0, y: top))
@@ -182,7 +254,7 @@ enum PawArtist {
     }
 
     /// Rounded puffs along both cheeks, like the edge of a cloud.
-    static func fluff(_ m: PawStyle.Metrics) -> CGPath {
+    private static func fluff(_ m: PawStyle.Metrics) -> CGPath {
         let path = CGMutablePath()
         for side in [CGFloat(-1), 1] {
             for (inset, y, radius) in [(9, 1, 13), (12, -14, 13), (19, -28, 12)] as [(CGFloat, CGFloat, CGFloat)] {
@@ -217,16 +289,6 @@ enum PawArtist {
         path.closeSubpath()
         return path
     }()
-
-    private static func crease(between i: Int, length: CGFloat, splay: CGFloat, _ m: PawStyle.Metrics) -> CGPath {
-        let angle = (toeAngle(i, splay: splay, m) + toeAngle(i + 1, splay: splay, m)) / 2
-        // The gap between toes hardly moves as they spread; stay just inside it.
-        let outer: CGFloat = i == 1 ? 38.5 : 37.5
-        let path = CGMutablePath()
-        path.move(to: CGPoint(x: sin(angle) * (outer - length), y: cos(angle) * (outer - length)))
-        path.addLine(to: CGPoint(x: sin(angle) * outer, y: cos(angle) * outer))
-        return path.copy(strokingWithWidth: 2.2, lineCap: .round, lineJoin: .round, miterLimit: 1)
-    }
 }
 
 /// The arm's centreline from shoulder to palm, with a width at every point.
@@ -366,13 +428,9 @@ struct Limb {
                 cuff.copy(strokingWithWidth: 17, lineCap: .round, lineJoin: .round, miterLimit: 1))
     }
 
-    /// Tabby markings wrapped around alternate sides of the arm.
-    func stripes(isTiger: Bool) -> [CGPath] { markings(from: isTiger ? 6 : 16, every: isTiger ? 21 : 34, thickness: isTiger ? 6 : 6.5) }
-
     /// Large blotches, never reaching all the way around.
-    func patches() -> [CGPath] { markings(from: 44, every: 72, thickness: 27) }
-
-    private func markings(from first: CGFloat, every spacing: CGFloat, thickness: CGFloat) -> [CGPath] {
+    func patches() -> [CGPath] {
+        let first: CGFloat = 44, spacing: CGFloat = 72, thickness: CGFloat = 27
         let last = (joints.first?.distance ?? 0) - 12
         return stride(from: first, to: last, by: spacing).enumerated().map { i, distance in
             let side: CGFloat = i.isMultiple(of: 2) ? 1 : -1

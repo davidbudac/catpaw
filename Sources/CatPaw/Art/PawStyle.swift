@@ -47,7 +47,6 @@ enum PawStyle: String, CaseIterable, Identifiable {
 
         var hasHeartPad = false
         var hasShine = false
-        var hasCreases = true
         var hasFluff = false
     }
 
@@ -60,7 +59,6 @@ enum PawStyle: String, CaseIterable, Identifiable {
             m.bean = CGSize(width: 16, height: 18)
             m.padScale = 1.18
             m.hasShine = true
-            m.hasCreases = false
         case .mochi:
             m.palm = 41
             m.palmTop = 35
@@ -78,7 +76,6 @@ enum PawStyle: String, CaseIterable, Identifiable {
             m.shoulderGain = 5
             m.palmGain = 11
             m.hasHeartPad = true
-            m.hasCreases = false
         case .fluffy:
             m.palm = 37
             m.palmTop = 30

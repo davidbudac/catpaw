@@ -160,7 +160,9 @@ needs a Developer ID Application certificate and a login saved with
   click-through except right on a face, a tail, a waving paw, a gift (stolen or not) or the yarn. It sits above the
   menu bar and exists only while the cat is out, drawing at the display's refresh
   rate.
-- **`Art/`** — `PawArtist` turns a pose into flat vector shapes. The arm and paw
+- **`Art/`** — Everything is a list of filled vector paths. `Sketch` holds what they have in
+  common: a fine outline in a deeper shade of the same colour, a shadow low on the right, and
+  light on the left, whichever edge the cat comes from. `PawArtist` turns a pose into such a list. The arm and paw
   share one centreline, so the wrist bends without a seam. `PawStyle` holds the
   proportions of each of the four paws. A raised paw grows
   slightly and its shadow softens, which is what makes a tap look like a tap.
