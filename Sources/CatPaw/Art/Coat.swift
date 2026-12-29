@@ -2,6 +2,8 @@ import CoreGraphics
 
 struct Tint: Equatable {
     var r, g, b: CGFloat
+    /// Less than 1 lets what is underneath show through: shadows and light.
+    var a: CGFloat = 1
 
     init(_ hex: UInt32) {
         r = CGFloat(hex >> 16 & 0xFF) / 255
@@ -25,6 +27,12 @@ struct Tint: Equatable {
         return tint
     }
 
+    func faded(to alpha: CGFloat) -> Tint {
+        var tint = self
+        tint.a = alpha
+        return tint
+    }
+
     var isDark: Bool { 0.3 * r + 0.59 * g + 0.11 * b < 0.45 }
 
     func darkened(by amount: CGFloat) -> Tint {
@@ -35,7 +43,7 @@ struct Tint: Equatable {
         return tint
     }
 
-    var cgColor: CGColor { CGColor(srgbRed: r, green: g, blue: b, alpha: 1) }
+    var cgColor: CGColor { CGColor(srgbRed: r, green: g, blue: b, alpha: a) }
 }
 
 /// The cat's colouring: flat fills only.

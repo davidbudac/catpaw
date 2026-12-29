@@ -159,18 +159,18 @@ enum FaceArtist {
     // MARK: Parts
 
     /// Tongues and blushes.
-    private static let pink = Tint(0xF58FA3)
+    static let pink = Tint(0xF58FA3)
 
-    private static func earTransform(_ side: CGFloat, _ ears: Double) -> CGAffineTransform {
+    static func earTransform(_ side: CGFloat, _ ears: Double) -> CGAffineTransform {
         // Turns about its base; the left ear is the right one mirrored.
         CGAffineTransform(scaleX: side, y: 1).translatedBy(x: 45, y: -28).rotated(by: (1 - ears) * 0.3)
     }
 
     /// Relative to the base of the right ear.
-    private static let earShape = rounded([CGPoint(x: -42, y: 6), CGPoint(x: 15, y: -66), CGPoint(x: 23, y: 26)], radius: 12)
-    private static let innerEar = rounded([CGPoint(x: -25, y: 2), CGPoint(x: 11, y: -47), CGPoint(x: 16, y: 13)], radius: 8)
+    static let earShape = rounded([CGPoint(x: -42, y: 6), CGPoint(x: 15, y: -66), CGPoint(x: 23, y: 26)], radius: 12)
+    static let innerEar = rounded([CGPoint(x: -25, y: 2), CGPoint(x: 11, y: -47), CGPoint(x: 16, y: 13)], radius: 8)
 
-    private static let head: CGPath = {
+    static let head: CGPath = {
         let path = CGMutablePath()
         path.move(to: CGPoint(x: 0, y: -59))
         path.addCurve(to: CGPoint(x: 74, y: 14), control1: CGPoint(x: 47, y: -59), control2: CGPoint(x: 74, y: -24))
@@ -182,11 +182,11 @@ enum FaceArtist {
     }()
 
     /// What connects a head that hangs down to the cat above it.
-    private static let neck = CGPath(roundedRect: CGRect(x: -40, y: -190, width: 80, height: 180), cornerWidth: 26,
+    static let neck = CGPath(roundedRect: CGRect(x: -40, y: -190, width: 80, height: 180), cornerWidth: 26,
                                      cornerHeight: 26, transform: nil)
 
-    private static let warmPatch = ellipse(50, -22, 42, 40).intersection(head)
-    private static let darkPatch = ellipse(-52, -40, 38, 28).intersection(head)
+    static let warmPatch = ellipse(50, -22, 42, 40).intersection(head)
+    static let darkPatch = ellipse(-52, -40, 38, 28).intersection(head)
 
     private static let hatBand: CGPath = {
         let path = CGMutablePath()
@@ -210,7 +210,7 @@ enum FaceArtist {
     private static let partyHat = rounded([CGPoint(x: -26, y: -48), CGPoint(x: 0, y: -110), CGPoint(x: 26, y: -48)], radius: 4)
 
     /// White around the mouth, running up between the eyes.
-    private static let blaze: CGPath = {
+    static let blaze: CGPath = {
         let path = CGMutablePath()
         path.move(to: CGPoint(x: 0, y: -38))
         path.addCurve(to: CGPoint(x: 38, y: 38), control1: CGPoint(x: 6, y: 12), control2: CGPoint(x: 38, y: 10))
@@ -222,12 +222,12 @@ enum FaceArtist {
     }()
 
     /// A Siamese's dark nose.
-    private static let smudge = ellipse(0, 29, 27, 19).union(ellipse(0, 16, 14, 19))
+    static let smudge = ellipse(0, 29, 27, 19).union(ellipse(0, 16, 14, 19))
 
     /// Pale and soft, on either side of the mouth.
-    private static let puffs = ellipse(-10, 32, 16, 12).union(ellipse(10, 32, 16, 12))
+    static let puffs = ellipse(-10, 32, 16, 12).union(ellipse(10, 32, 16, 12))
 
-    private static let nose = rounded([CGPoint(x: -8, y: 17), CGPoint(x: 8, y: 17), CGPoint(x: 0, y: 25.5)], radius: 3.2)
+    static let nose = rounded([CGPoint(x: -8, y: 17), CGPoint(x: 8, y: 17), CGPoint(x: 0, y: 25.5)], radius: 3.2)
 
     private static let smile: CGPath = {
         let path = CGMutablePath()

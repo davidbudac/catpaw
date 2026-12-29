@@ -133,11 +133,11 @@ enum PawArtist {
 
     // MARK: Paw parts, with the palm's centre at the origin and toes toward +y
 
-    private static func toeAngle(_ i: Int, splay: CGFloat, _ m: PawStyle.Metrics) -> CGFloat {
+    static func toeAngle(_ i: Int, splay: CGFloat, _ m: PawStyle.Metrics) -> CGFloat {
         [-m.outerAngle, -m.innerAngle, m.innerAngle, m.outerAngle][i] * (1 + 0.15 * splay)
     }
 
-    private static func toe(_ i: Int, splay: CGFloat, curl: CGFloat = 0, _ m: PawStyle.Metrics) -> CGAffineTransform {
+    static func toe(_ i: Int, splay: CGFloat, curl: CGFloat = 0, _ m: PawStyle.Metrics) -> CGAffineTransform {
         let angle = toeAngle(i, splay: splay, m)
         let distance = (i == 1 || i == 2 ? m.innerDistance : m.outerDistance) + 4 * splay - 3 * curl
         // Bent toes are seen from above, so they look shorter, and turn inward.
@@ -145,7 +145,7 @@ enum PawArtist {
             .rotated(by: -angle * (0.72 - 0.75 * curl)).scaledBy(x: 1, y: 1 - 0.14 * curl)
     }
 
-    private static func beans(splay: CGFloat, _ m: PawStyle.Metrics) -> [(CGPath, CGAffineTransform)] {
+    static func beans(splay: CGFloat, _ m: PawStyle.Metrics) -> [(CGPath, CGAffineTransform)] {
         let bean = ellipse(CGSize(width: m.bean.width, height: m.bean.height + 1.5 * splay))
         return (0..<4).map { i in
             (bean, CGAffineTransform(translationX: 0, y: m.beanShift).concatenating(toe(i, splay: splay, m)))
@@ -154,7 +154,7 @@ enum PawArtist {
     }
 
     /// Slides out from behind the toe.
-    private static func claw(_ m: PawStyle.Metrics, out: CGFloat) -> CGPath {
+    static func claw(_ m: PawStyle.Metrics, out: CGFloat) -> CGPath {
         let root = m.toe.height / 2 - 6, tip = m.toe.height / 2 + m.claw * out
         let path = CGMutablePath()
         path.move(to: CGPoint(x: -4, y: root))
@@ -169,7 +169,7 @@ enum PawArtist {
                transform: nil)
     }
 
-    private static func palm(_ m: PawStyle.Metrics) -> CGPath {
+    static func palm(_ m: PawStyle.Metrics) -> CGPath {
         let w = m.palm, top = -m.palmTop
         let path = CGMutablePath()
         path.move(to: CGPoint(x: 0, y: top))
@@ -182,7 +182,7 @@ enum PawArtist {
     }
 
     /// Rounded puffs along both cheeks, like the edge of a cloud.
-    private static func fluff(_ m: PawStyle.Metrics) -> CGPath {
+    static func fluff(_ m: PawStyle.Metrics) -> CGPath {
         let path = CGMutablePath()
         for side in [CGFloat(-1), 1] {
             for (inset, y, radius) in [(9, 1, 13), (12, -14, 13), (19, -28, 12)] as [(CGFloat, CGFloat, CGFloat)] {
@@ -230,8 +230,8 @@ enum PawArtist {
 }
 
 /// The arm's centreline from shoulder to palm, with a width at every point.
-private struct Limb {
-    private struct Joint {
+struct Limb {
+    struct Joint {
         var point: CGPoint
         /// Heading: 0 points along +y, positive turns toward +x.
         var angle: CGFloat
@@ -239,7 +239,7 @@ private struct Limb {
         var distance: CGFloat
     }
 
-    private var joints: [Joint] = []
+    private(set) var joints: [Joint] = []
     private let metrics: PawStyle.Metrics
 
     private static let pawLength: CGFloat = 40
@@ -327,7 +327,7 @@ private struct Limb {
         return CGPoint(x: joint.point.x + cos(joint.angle) * half, y: joint.point.y - sin(joint.angle) * half)
     }
 
-    private func surface(at distance: CGFloat, across: CGFloat) -> CGPoint {
+    func surface(at distance: CGFloat, across: CGFloat) -> CGPoint {
         // Joints run from the shoulder (largest distance) to the palm (smallest).
         guard let i = joints.indices.dropFirst().first(where: { joints[$0].distance <= distance })
         else { return surface(joints[joints.count - 1], across: across) }
