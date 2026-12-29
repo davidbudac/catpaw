@@ -267,13 +267,12 @@ enum FaceArtist {
     /// A soft sheen on the brow, away from the shadow.
     private static let headLight = crescent(head, -4, -6)
 
-    /// What connects a head that hangs down to the cat above it.
-    private static let neck = CGPath(roundedRect: CGRect(x: -40, y: -190, width: 80, height: 180), cornerWidth: 26,
-                                     cornerHeight: 26, transform: nil)
-
-    private static let neckShade = CGPath(rect: CGRect(x: 20, y: -190, width: 20, height: 180), transform: nil)
+    /// What connects a head that hangs down to the cat above it: fat and round,
+    /// widest about where the edge of the screen cuts it off.
+    private static let neck = ellipse(0, -92, 64, 60).union(ellipse(0, -150, 50, 60))
+    private static let neckShade = neck.subtracting(moved(neck, -22, 0))
     private static let neckStripes = [CGFloat(-86), -112, -138].map { y in
-        wedge(from: CGPoint(x: 40, y: y), via: CGPoint(x: 26, y: y + 6), to: CGPoint(x: 8, y: y + 7), 8).intersection(neck)
+        wedge(from: CGPoint(x: 66, y: y), via: CGPoint(x: 48, y: y + 6), to: CGPoint(x: 24, y: y + 7), 9).intersection(neck)
     }
 
     private static let crownStripe = wedge(from: CGPoint(x: 0, y: -57), via: CGPoint(x: 0.5, y: -44), to: CGPoint(x: 0, y: -25), 8.5)
