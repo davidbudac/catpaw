@@ -44,7 +44,7 @@ enum TigerArtist {
         let ear = CGAffineTransform(translationX: 49, y: -40 + 5 * (1 - pose.ears) / 2).rotated(by: (1 - pose.ears) * 0.25)
         sketch.both(FaceArtist.ellipse(0, -5, 20, 19), ink, ear)
         sketch.both(FaceArtist.ellipse(-2, -2, 12, 12), cream, ear)
-        sketch.both(crescent(FaceArtist.ellipse(-2, -2, 12, 12), 0, -5), Tint(0x7A2348).faded(to: 0.22), ear)
+        sketch.both(crescent(FaceArtist.ellipse(-2, -2, 12, 12), 0, -5), Tint(0x7A2348).faded(to: 0.22 * Sketch.depth), ear)
         // The line is a little low, so that it is heavier underneath.
         sketch.rimBoth(ruff, cream.outline, .init(translationX: 0, y: outline * 0.5), by: outline)
         sketch.rim(head, line, by: outline)
@@ -112,8 +112,8 @@ enum TigerArtist {
         }
         sketch.rim(nose, ink, by: outline)
         sketch.add(nose, palette.nose)
-        sketch.add(noseShade, Tint(0x3A0F1E).faded(to: 0.35))
-        sketch.add(FaceArtist.ellipse(-6, 15.4, 4.4, 1.5), Tint(0xFFFFFF).faded(to: 0.55))
+        sketch.add(noseShade, Tint(0x3A0F1E).faded(to: 0.35 * Sketch.depth))
+        sketch.add(FaceArtist.ellipse(-6, 15.4, 4.4, 1.5), Tint(0xFFFFFF).faded(to: 0.55 * Sketch.depth))
         for (y, up, end) in [(24, 14, 12), (28, 24, 25), (32, 34, 38)] as [(CGFloat, CGFloat, CGFloat)] {
             sketch.both(wedge(from: CGPoint(x: 28, y: y), via: CGPoint(x: 62, y: up), to: CGPoint(x: 95, y: end), 1.7), Tint(0xB9AA9A))
         }

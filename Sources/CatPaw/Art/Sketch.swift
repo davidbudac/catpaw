@@ -10,6 +10,8 @@ struct Sketch {
     let transform: CGAffineTransform
     /// How far an outline sticks out.
     static let outline: CGFloat = 1.1
+    /// How strong shadows and light are: 0 is a paper cut-out, 1 is nearly a toy.
+    static let depth: CGFloat = 0.5
 
     init(transform: CGAffineTransform) { self.transform = transform }
 
@@ -50,10 +52,11 @@ extension Tint {
 
     /// Falls on this colour. Nearly black on anything dark.
     var shade: Tint {
-        isDeep ? Tint(0x1A0A18).faded(to: 0.24) : isDark ? Tint(0x07060F).faded(to: 0.36) : isGrey ? Tint(0x1C2338).faded(to: 0.22) : Tint(0x6A2A55).faded(to: 0.17)
+        isDeep ? Tint(0x1A0A18).faded(to: 0.24 * Sketch.depth) : isDark ? Tint(0x07060F).faded(to: 0.36 * Sketch.depth)
+            : isGrey ? Tint(0x1C2338).faded(to: 0.22 * Sketch.depth) : Tint(0x6A2A55).faded(to: 0.17 * Sketch.depth)
     }
 
-    var light: Tint { Tint(0xFFFFFF).faded(to: isDeep ? 0.16 : isDark ? 0.09 : 0.24) }
+    var light: Tint { Tint(0xFFFFFF).faded(to: (isDeep ? 0.16 : isDark ? 0.09 : 0.24) * Sketch.depth) }
 }
 
 extension [PawShape] {

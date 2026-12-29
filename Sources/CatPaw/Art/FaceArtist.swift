@@ -116,8 +116,8 @@ enum FaceArtist {
 
         sketch.rim(nose, snout.isDark ? snout.darkened(by: 0.5) : line, by: 0.9)
         sketch.add(nose, palette.nose)
-        sketch.add(noseShade, Tint(0x8A2348).faded(to: 0.3))
-        sketch.add(ellipse(-2.6, 18.6, 2.7, 1.2), Tint(0xFFFFFF).faded(to: 0.75))
+        sketch.add(noseShade, Tint(0x8A2348).faded(to: 0.3 * Sketch.depth))
+        sketch.add(ellipse(-2.6, 18.6, 2.7, 1.2), Tint(0xFFFFFF).faded(to: 0.75 * Sketch.depth))
 
         // Mid grey on dark coats: it has to show on a white window too.
         for path in whiskers { sketch.both(path, fur.isDark ? Tint(0xB9B3BC) : fur.darkened(by: 0.36)) }

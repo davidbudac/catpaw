@@ -59,20 +59,20 @@ enum PawArtist {
         // The light stays where it is on the screen, whichever edge the arm comes from.
         let edge = atan2(transform.b, transform.a), down = Tube.lightAngle - edge, dark = Tube.darkSide(in: transform)
         if palette.mitten == nil {
-            sketch.add(tube.side(dark, inset: 0.42), fur.shade)
+            sketch.add(tube.side(dark, inset: 0.22), fur.shade)
         } else {
-            sketch.add(tube.side(dark, inset: 0.42, from: 25), fur.shade)
-            sketch.add(tube.side(dark, inset: 0.42, to: 25), pawTint.shade)
+            sketch.add(tube.side(dark, inset: 0.22, from: 25), fur.shade)
+            sketch.add(tube.side(dark, inset: 0.22, to: 25), pawTint.shade)
         }
-        sketch.add(tube.side(-dark, inset: 0.2, from: 20, isTapered: true), fur.light)
+        sketch.add(tube.side(-dark, inset: 0.1, from: 20, isTapered: true), fur.light)
         if isDressed {
             let cloth = Tint(0xD93A3F), trim = Tint(0xFBF8F3)
             let arm = Tube(root: tube.root, end: 40) { limb.surface(at: $0, across: $1 * 1.16) }
             sketch.rim(sleeve.cloth, cloth.outline)
             sketch.rim(sleeve.trim, trim.outline)
             sketch.add(sleeve.cloth, cloth)
-            sketch.add(arm.side(dark, inset: 0.42), cloth.shade)
-            sketch.add(arm.side(-dark, inset: 0.2, isTapered: true), cloth.light)
+            sketch.add(arm.side(dark, inset: 0.22), cloth.shade)
+            sketch.add(arm.side(-dark, inset: 0.1, isTapered: true), cloth.light)
             sketch.add(sleeve.trim, trim)
         }
 
@@ -125,10 +125,10 @@ enum PawArtist {
             let full = local.concatenating(place), s = slip(full, path.boundingBoxOfPath.width > 25 ? 3.4 : 2.3)
             sketch.rim(path, palette.beans.darkened(by: 0.38).mixed(with: Tint(0x8A2348), 0.25), full, by: 1)
             sketch.add(path, palette.beans, full)
-            sketch.add(crescent(path, s.width, s.height), Tint(0x9A2450).faded(to: palette.beans.isDark ? 0.3 : 0.22), full)
+            sketch.add(crescent(path, s.width, s.height), Tint(0x9A2450).faded(to: (palette.beans.isDark ? 0.3 : 0.22) * Sketch.depth), full)
         }
         // Light falls on the same side of every bean, however the toe points.
-        let shine = Tint(0xFFFFFF).faded(to: palette.beans.isDark ? 0.35 : 0.8), turn = atan2(place.b, place.a)
+        let shine = Tint(0xFFFFFF).faded(to: (palette.beans.isDark ? 0.35 : 0.8) * Sketch.depth), turn = atan2(place.b, place.a)
         for t in toes {
             let center = CGPoint(x: 0, y: metrics.beanShift).applying(t)
             let up = CGPoint(x: -metrics.bean.width * 0.17, y: -metrics.bean.height * 0.24).applying(CGAffineTransform(rotationAngle: -edge))

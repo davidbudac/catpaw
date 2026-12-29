@@ -34,9 +34,9 @@ enum TailArtist {
         sketch.add(tube.piece(0, length * end), tint)
         sketch.add(cap, tint)
         let dark = Tube.darkSide(in: transform)
-        sketch.add(tube.side(dark, inset: 0.6, to: length * end), tint.shade)
-        sketch.add(tube.side(dark, inset: 0.6, from: length * end), fur.shade)
-        sketch.add(tube.side(-dark, inset: 0.3), fur.light)
+        sketch.add(tube.side(dark, inset: 0.32, to: length * end), tint.shade)
+        sketch.add(tube.side(dark, inset: 0.32, from: length * end), fur.shade)
+        sketch.add(tube.side(-dark, inset: 0.16), fur.light)
         return sketch.shapes
     }
 }
