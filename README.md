@@ -142,6 +142,13 @@ swift run CatPaw render previews           # every coat, trick and touch as imag
 swift test
 ```
 
+**Test Panel** in the menu floats above everything and does any of this on demand: every trick, gift, theft
+and face, from any edge, in any coat or costume, slowed down, paused or frame by frame. Start with
+`swift run CatPaw -testing YES` to have it open right away, or hold Option as you open the menu. The buttons wait
+a second, so that you can get the cursor to where you want the cat. What you pick there isn't saved, nothing goes
+into the Diary, and closing the panel puts everything back. Quit any other copy of CatPaw first, or two cats
+will answer your double-clicks.
+
 `render` is the quickest way to judge a change to the art or the motion: it draws
 each trick as a strip of frames, along with some petting and poking.
 

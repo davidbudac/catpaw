@@ -18,6 +18,7 @@ enum Preferences {
         static let updates = "updates"
         static let lastUpdateCheck = "lastUpdateCheck"
         static let updateFeed = "updateFeed"
+        static let testing = "testing"
     }
 
     enum Default {
@@ -45,6 +46,25 @@ enum Preferences {
             Key.updates: Default.updates,
         ])
     }
+
+    // MARK: Trying things out
+
+    private static var launchArguments: [String: Any]?
+
+    /// Puts these in front of the settings, the way the command line does.
+    /// Nothing is saved, and an empty list puts everything back.
+    static func pretend(_ values: [String: Any]) {
+        let domain = UserDefaults.argumentDomain
+        let arguments = launchArguments ?? store.volatileDomain(forName: domain)
+        launchArguments = arguments
+        store.removeVolatileDomain(forName: domain)
+        store.setVolatileDomain(arguments.merging(values) { $1 }, forName: domain)
+    }
+
+    /// Whether the test panel opens at launch and stays in the menu.
+    static var testing: Bool { store.bool(forKey: Key.testing) }
+
+    // MARK: Settings
 
     static var coat: Coat {
         get { store.string(forKey: Key.coat).flatMap(Coat.init) ?? Default.coat }

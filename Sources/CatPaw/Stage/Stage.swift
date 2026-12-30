@@ -24,6 +24,16 @@ final class Stage: NSObject {
     /// stops at whole points. Any further and it was you.
     private var tether: (asked: CGPoint, landed: CGPoint)?
 
+    /// How fast time passes on stage. Only the test bench changes it.
+    var speed = 1.0
+    /// Time still to be made up for, whatever the speed.
+    private var owed = 0.0
+
+    /// Moves on by this much, even at a standstill.
+    func nudge(_ seconds: Double) {
+        if show != nil { owed += seconds }
+    }
+
     /// Called when the last paw has left, or the show was cut short.
     var onLeave: () -> Void = {}
     /// Called when something worth remembering happens.
@@ -77,6 +87,7 @@ final class Stage: NSObject {
         link = nil
         show = nil
         tether = nil
+        owed = 0
         window.stage.show([], scale: 1)
         window.orderOut(nil)
         window.ignoresMouseEvents = true
@@ -84,7 +95,8 @@ final class Stage: NSObject {
 
     @objc private func tick(_ link: CADisplayLink) {
         guard var show else { return }
-        let elapsed = link.timestamp - (lastFrame ?? link.timestamp)
+        let elapsed = (link.timestamp - (lastFrame ?? link.timestamp)) * speed + owed
+        owed = 0
         lastFrame = link.timestamp
         var cursor = cursor
         if let tether { cursor = CGPoint(x: tether.asked.x + cursor.x - tether.landed.x, y: tether.asked.y + cursor.y - tether.landed.y) }
@@ -107,7 +119,8 @@ final class Stage: NSObject {
     /// Takes the cursor along while the paw has hold of it. Moving it, like
     /// watching it, needs no permission.
     private func drag(in show: Show) {
-        guard let hold = show.player.hold, target == nil, NSEvent.pressedMouseButtons == 0 else { return tether = nil }
+        // At a standstill it would never let go.
+        guard speed > 0, let hold = show.player.hold, target == nil, NSEvent.pressedMouseButtons == 0 else { return tether = nil }
         let asked = show.perch.global(CGPoint(x: hold.x * show.scale, y: hold.y * show.scale))
         // Quartz counts down from the top of the first screen.
         guard let top = NSScreen.screens.first?.frame.maxY,
