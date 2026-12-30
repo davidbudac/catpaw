@@ -142,9 +142,10 @@ final class Cat {
         if case .gift = act { diary.offered() }
         let place = act.halfWidth.map { perch.fitting(halfWidth: $0, scale: size) } ?? (perch, size)
         let mouse = place.perch.local(stage.cursor)
-        let visitor = act.visitor(from: perch.edge, in: place.perch.room(scale: place.scale),
+        var visitor = act.visitor(from: perch.edge, in: place.perch.room(scale: place.scale),
                                   toward: CGPoint(x: mouse.x / place.scale, y: mouse.y / place.scale),
                                   temperament: Preferences.temperament, hasWhims: !isCalm, using: &rng)
+        if isCalm { visitor.keepStill() }
         let costume = Preferences.costumes ? Costume.worn(on: Date(), movedIn: diary.movedIn) : nil
         stage.play(visitor, from: place.perch, look: Look(coat: coat, style: style, costume: costume), scale: place.scale)
     }

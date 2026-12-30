@@ -15,6 +15,15 @@ struct TailPlayer: Visitor {
     /// Length, lean, sway, curl.
     private var channels = SIMD8<Double>(repeating: 0)
     private var velocity = SIMD8<Double>(repeating: 0)
+    /// What the middle and the end of it make of the curl, each a little later
+    /// than what they hang on, and a twitch in the tip.
+    private var after = SIMD8<Double>.zero, afterSpeed = SIMD8<Double>.zero
+    /// How far the fur stands on end, and how much longer it has reason to.
+    private var fur = SIMD8<Double>.zero, furSpeed = SIMD8<Double>.zero
+    private var fright = 0.0
+    private var habits: SeededGenerator
+    private var nextTwitch: Double
+    private var isStill = false
     private var beats: [Beat]
     private var index = 0
     private var elapsed = 0.0
@@ -35,6 +44,9 @@ struct TailPlayer: Visitor {
 
     init(temperament: Temperament, using rng: inout some RandomNumberGenerator) {
         self.temperament = temperament
+        var other = rng
+        habits = SeededGenerator(seed: ~other.next())
+        nextTwitch = .random(in: 1.4...2.2, using: &habits)
         let s: Double = Bool.random(using: &rng) ? 1 : -1
         beats = [
             Beat(hold: 1.0, length: 150, sway: 0.4, curl: 0.5 * s, spring: Spring(response: 0.9, damping: 0.9)),
@@ -46,8 +58,13 @@ struct TailPlayer: Visitor {
         ]
     }
 
+    mutating func keepStill() { isStill = true }
+
     var isFinished: Bool { hasLeft }
     var isPurring: Bool { false }
+
+    /// 0 is sleek, 1 is a bottle brush, and for a moment it can be more than that.
+    var puff: Double { fur[0] > 0.02 ? min(fur[0], 1.25) : 0 }
 
     /// The centreline from the root to the tip, with the heading at each point.
     var spine: [(point: CGPoint, heading: Double)] {
@@ -55,13 +72,17 @@ struct TailPlayer: Visitor {
         var point = CGPoint(x: 0, y: -Self.rootDepth)
         return (0...count).map { i in
             let s = Double(i) / Double(count)
-            let heading = channels[1] + channels[2] * s * sin(phase - 3.2 * s) + channels[3] * s * s
+            let heading = channels[1] + channels[2] * s * sin(phase - 3.2 * s) + curl(at: s) * s * s + after[2] * pow(s, 5)
             defer {
                 point.x += sin(heading) * step
                 point.y += cos(heading) * step
             }
             return (point, heading)
         }
+    }
+
+    private func curl(at s: Double) -> Double {
+        s < 0.5 ? channels[3] + (after[0] - channels[3]) * s * 2 : after[0] + (after[1] - after[0]) * (s * 2 - 1)
     }
 
     private func isTouching(_ point: CGPoint) -> Bool {
@@ -93,6 +114,7 @@ struct TailPlayer: Visitor {
     mutating func flick() {
         guard !isPulled, index < beats.count - 1 else { return }
         let s: Double = channels[3] > 0 ? -1 : 1
+        fright = 0.35
         beats = [
             Beat(hold: 0.3, length: 175, sway: 0.1, curl: 1.15 * s, spring: .brisk),
             Beat(hold: 4, length: 185, sway: 0.45, curl: 0.8 * s),
@@ -105,6 +127,7 @@ struct TailPlayer: Visitor {
     /// Has had enough of this.
     mutating func leave() {
         guard !isPulled, index < beats.count - 1 else { return }
+        fright = 0.35
         beats = [Beat(hold: 0.4, length: 0, curl: channels[3] * 0.5, spring: .easy)]
         index = 0
         elapsed = 0
@@ -140,6 +163,8 @@ struct TailPlayer: Visitor {
         }
         var target: SIMD8<Double>
         var spring = beats[index].spring
+        fright -= dt
+        var alarm = isPulled ? 1 : fright > 0 ? 0.6 : 0
         if held != nil {
             let dy = max(cursor.y + Self.rootDepth, 1)
             target = SIMD8(min(max(hypot(cursor.x, dy), 70), Self.longestPull), min(max(atan2(cursor.x, dy), -0.8), 0.8), 0, 0, 0, 0, 0, 0)
@@ -152,8 +177,20 @@ struct TailPlayer: Visitor {
             }
             target = SIMD8(beat.length, beat.lean, isBothered ? 0.85 : beat.sway, beat.curl, 0, 0, 0, 0)
             phase += dt * (isBothered ? 7 : 3.4)
+            if isBothered { alarm = max(alarm, 0.6) }
         }
+        // Up at once, and down only when it is quite sure.
+        (alarm > fur[0] || furSpeed[0] > 0 ? Spring(response: 0.26, damping: 0.5) : Spring(response: 1.8, damping: 1))
+            .step(&fur, &furSpeed, toward: SIMD8(alarm, 0, 0, 0, 0, 0, 0, 0), agility: SIMD8(repeating: 1), dt: dt)
         temperament.tune(spring).step(&channels, &velocity, toward: target, agility: SIMD8(repeating: 1), dt: dt)
+        if time >= nextTwitch {
+            // The tip has a mind of its own.
+            nextTwitch = time + .random(in: 0.7...2.2, using: &habits)
+            // Only while the rest hangs quietly.
+            if !isPulled, !isStill, index < beats.count - 1, channels[0] > 160, abs(velocity[3]) < 1.5 { afterSpeed[2] += 22 * (Bool.random(using: &habits) ? 1 : -1) }
+        }
+        Spring(response: 0.24, damping: 0.72).step(&after, &afterSpeed, toward: SIMD8(channels[3], after[0], 0, 0, 0, 0, 0, 0),
+                                                   agility: SIMD8(1, 0.9, 1, 1, 1, 1, 1, 1), dt: dt)
         if held == nil, index == beats.count - 1, channels[0] < 14 { hasLeft = true }
     }
 }

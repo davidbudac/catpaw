@@ -33,8 +33,7 @@ final class VisitorTests: XCTestCase {
                     let slice = shape.path.intersection(CGPath(rect: CGRect(x: -300, y: 0, width: 600, height: 1), transform: nil))
                     guard !slice.isEmpty else { continue }
                     let reach = max(-slice.boundingBoxOfPath.minX, slice.boundingBoxOfPath.maxX) * scale
-                    // Whiskers are thinner than the bezel's own shadow; allow them.
-                    if shape.path.boundingBoxOfPath.height > 14 { XCTAssertLessThanOrEqual(reach, notch.width / 2, "size \(size)") }
+                    if !shape.path.isHair { XCTAssertLessThanOrEqual(reach, notch.width / 2, "size \(size)") }
                 }
             }
         }

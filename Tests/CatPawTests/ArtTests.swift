@@ -53,7 +53,7 @@ final class ArtTests: XCTestCase {
     /// Layers are used again, and only told what is new.
     @MainActor func testTheStageForgetsWhatItShowedBefore() throws {
         func face(_ coat: Coat, _ costume: Costume?) -> Drawing {
-            Drawing(shapes: FaceArtist.shapes(for: FacePose(), isContent: false, showsTongue: true, hangs: true, coat: coat, costume: costume,
+            Drawing(shapes: FaceArtist.shapes(for: FacePose(), showsTongue: true, hangs: true, coat: coat, costume: costume,
                                               transform: .init(translationX: 130, y: 130)), lift: nil)
         }
         let paw = Drawing(shapes: PawArtist.shapes(for: Pose(y: 150), coat: .socks, style: .jelly, transform: .init(translationX: 130, y: 0)), lift: nil)

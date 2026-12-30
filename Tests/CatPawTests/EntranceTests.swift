@@ -2,14 +2,26 @@ import XCTest
 @testable import CatPaw
 
 /// Everything comes out of hiding and goes back into it, from every edge that
-/// makes a difference. In two classes, so that they can run side by side.
+/// makes a difference. In several classes, so that they can run side by side.
 final class EntranceTests: XCTestCase {
-    func testTheCat() { check(Act.tricks + FaceMood.allCases.map(Act.face)) }
+    func testTricks() { check(Act.tricks) }
     func testTheTiger() { check([.face(.roaring), .hunt, .move(.bap), .move(.chase)], coat: .tiger) }
+}
+
+final class FaceEntranceTests: XCTestCase {
+    func testTheFirstMoods() { check(FaceMood.allCases.prefix(4).map(Act.face)) }
+}
+
+final class OtherFaceEntranceTests: XCTestCase {
+    func testTheOtherMoods() { check(FaceMood.allCases.dropFirst(4).map(Act.face)) }
 }
 
 final class ToyEntranceTests: XCTestCase {
     func testToysAndGifts() { check(Act.toys + [.gift(.feather), .theft(.feather)]) }
+}
+
+final class MouseEntranceTests: XCTestCase {
+    func testTheMouse() { check([.gift(.mouse), .theft(.mouse)]) }
 }
 
 private extension XCTestCase {
@@ -23,7 +35,10 @@ private extension XCTestCase {
             }
             // The laser is a light, the fish and the loot fall from above, and the mouse was here first.
             let leavesPrints = act == .treat || act == .hunt
-            let isHiddenAtFirst = act != .laser && act != .treat && act != .theft(.feather) && act != .tuck
+            let isHiddenAtFirst = switch act {
+            case .laser, .treat, .theft, .tuck: false
+            default: true
+            }
             for edge in isUpright ? Edge.allCases : [.top] {
                 for temperament in Temperament.allCases {
                     var rng = SeededGenerator(seed: 2)

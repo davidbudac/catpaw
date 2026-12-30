@@ -10,6 +10,7 @@ struct TheftPlayer: Visitor {
     private(set) var spot: CGPoint
     /// Seconds since you saved it.
     private(set) var saved: Double?
+    private var flex: ToyFlex
     private(set) var time = 0.0
     /// Where it lies until it is dragged off.
     private let bed: CGPoint
@@ -33,6 +34,7 @@ struct TheftPlayer: Visitor {
 
     init(_ gift: Gift, edge: Edge, in room: CGRect, temperament: Temperament, using rng: inout some RandomNumberGenerator) {
         self.gift = gift
+        flex = ToyFlex(gift.end)
         self.edge = edge
         let toss: Double = Bool.random(using: &rng) ? 1 : -1, aside = Double.random(in: 25...75, using: &rng)
         // Next to a corner there is only room on one side.
@@ -86,6 +88,7 @@ struct TheftPlayer: Visitor {
         time += dt
         let hadLeft = hasLeft
         saved? += dt
+        defer { flex.step(dt, at: spot, angle: tilt, isFalling: height > 0) }
         watch(cursor, dt)
         guard !isFrozen else { return }
         paw.step(dt, cursor: bed)
@@ -124,7 +127,7 @@ struct TheftPlayer: Visitor {
         let place = CGAffineTransform(translationX: spot.x, y: spot.y)
         if saved == nil, !hasLeft {
             let size = GiftPlayer.size * (1 + 0.7 * height)
-            let shapes = GiftArtist.shapes(gift, transform: place.rotated(by: tilt).scaledBy(x: size, y: size).concatenating(transform))
+            let shapes = GiftArtist.shapes(gift, flex: flex, transform: place.rotated(by: tilt).scaledBy(x: size, y: size).concatenating(transform))
             drawings.append(Drawing(shapes: shapes, lift: 0.1 + height, opacity: min(time / 0.12, 1)))
         }
         if !hasLeft { drawings.append(paw.drawing(look, curl: curl, in: transform)) }

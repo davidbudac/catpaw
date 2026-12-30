@@ -16,8 +16,11 @@ enum PawArtist {
     /// `curl` closes the toes over something, up to 1. `fold` bends the arm and the wrist around it, in
     /// radians, and `root` is how deep the arm starts if not behind the edge.
     static func shapes(for pose: Pose, shoulder: Double = 0, coat: Coat, style: PawStyle, costume: Costume? = nil, palmDown: Bool = false, curl: Double = 0,
-                       fold: Double = 0, root: Double? = nil, transform: CGAffineTransform) -> [PawShape] {
+                       fold: Double = 0, root: Double? = nil, flex: PawFlex = PawFlex(), transform: CGAffineTransform) -> [PawShape] {
         let palette = coat.palette, fur = palette.fur, isTiger = coat == .tiger
+        var pose = pose
+        pose.splay += flex.splay
+        pose.bow += flex.bow
         let pawTint = palette.mitten ?? fur
         let metrics = isTiger ? TigerArtist.paw : style.metrics
         let limb = Limb(pose: pose, shoulder: shoulder, fold: fold, root: root, metrics: metrics)
@@ -33,7 +36,7 @@ enum PawArtist {
         // Toes can't be fanned out and closed at once.
         let splay = CGFloat(min(max(pose.splay, -1.2), 1.3 * (1 - curl)))
         let place = limb.pawTransform(pose)
-        let toes = (0..<4).map { toe($0, splay: splay, curl: curl, metrics).concatenating(place) }
+        let toes = (0..<4).map { toe($0, splay: splay, curl: curl, trail: flex.trail, metrics).concatenating(place) }
         let toe = ellipse(metrics.toe), palm = palm(metrics), sleeve = limb.sleeve()
 
         // The outline of the whole, then the whole on top: no lines at the
@@ -102,7 +105,7 @@ enum PawArtist {
         // Without beans, they are all that tells the toes apart.
         let length: CGFloat = palmDown ? 17 : 11
         for i in 0..<3 {
-            let angle = (toeAngle(i, splay: splay, metrics) + toeAngle(i + 1, splay: splay, metrics)) / 2
+            let angle = (toeAngle(i, splay: splay, metrics) + toeAngle(i + 1, splay: splay, metrics)) / 2 + flex.trail
             // The gap between toes hardly moves as they spread; stay just inside it.
             let outer: CGFloat = i == 1 ? 40 : 39, inner = outer - length, middle = (inner + outer) / 2
             sketch.add(pen(CGPoint(x: sin(angle) * outer, y: cos(angle) * outer), CGPoint(x: sin(angle) * middle, y: cos(angle) * middle),
@@ -121,7 +124,7 @@ enum PawArtist {
             return sketch.shapes
         }
 
-        for (path, local) in beans(splay: splay, metrics) {
+        for (path, local) in beans(splay: splay, flex: flex, metrics) {
             let full = local.concatenating(place), s = slip(full, path.boundingBoxOfPath.width > 25 ? 3.4 : 2.3)
             sketch.rim(path, palette.beans.darkened(by: 0.38).mixed(with: Tint(0x8A2348), 0.25), full, by: 1)
             sketch.add(path, palette.beans, full)
@@ -130,15 +133,15 @@ enum PawArtist {
         // Light falls on the same side of every bean, however the toe points.
         let shine = Tint(0xFFFFFF).faded(to: (palette.beans.isDark ? 0.35 : 0.8) * Sketch.depth), turn = atan2(place.b, place.a)
         for t in toes {
-            let center = CGPoint(x: 0, y: metrics.beanShift).applying(t)
+            let center = CGPoint(x: 0.6 * flex.beans.x, y: metrics.beanShift + 0.6 * flex.beans.y).applying(t)
             let up = CGPoint(x: -metrics.bean.width * 0.17, y: -metrics.bean.height * 0.24).applying(CGAffineTransform(rotationAngle: -edge))
             sketch.add(ellipse(CGSize(width: 5.8, height: 3.8)), shine, CGAffineTransform(translationX: center.x + up.x, y: center.y + up.y).rotated(by: -0.5 - edge))
             // Jelly catches the light twice.
             if metrics.hasShine { sketch.add(ellipse(CGSize(width: 2.6, height: 2.6)), shine, CGAffineTransform(translationX: center.x - up.x, y: center.y - up.y)) }
         }
         let up = CGPoint(x: -8, y: -9).applying(CGAffineTransform(rotationAngle: -turn - edge))
-        sketch.add(ellipse(CGSize(width: 10, height: 5.4)), shine, CGAffineTransform(translationX: up.x, y: up.y - 4).rotated(by: -0.6 - turn - edge).concatenating(place))
-        if metrics.hasShine { sketch.add(ellipse(CGSize(width: 4.4, height: 4.4)), shine, CGAffineTransform(translationX: -up.x * 1.1, y: -up.y * 0.6 - 5).concatenating(place)) }
+        sketch.add(ellipse(CGSize(width: 10, height: 5.4)), shine, CGAffineTransform(translationX: up.x + flex.beans.x, y: up.y - 4 + flex.beans.y).rotated(by: -0.6 - turn - edge).concatenating(place))
+        if metrics.hasShine { sketch.add(ellipse(CGSize(width: 4.4, height: 4.4)), shine, CGAffineTransform(translationX: -up.x * 1.1 + flex.beans.x, y: -up.y * 0.6 - 5 + flex.beans.y).concatenating(place)) }
         return sketch.shapes
     }
 
@@ -209,20 +212,23 @@ enum PawArtist {
         [-m.outerAngle, -m.innerAngle, m.innerAngle, m.outerAngle][i] * (1 + 0.15 * splay)
     }
 
-    private static func toe(_ i: Int, splay: CGFloat, curl: CGFloat = 0, _ m: PawStyle.Metrics) -> CGAffineTransform {
-        let angle = toeAngle(i, splay: splay, m)
+    private static func toe(_ i: Int, splay: CGFloat, curl: CGFloat = 0, trail: CGFloat = 0, _ m: PawStyle.Metrics) -> CGAffineTransform {
+        let rest = toeAngle(i, splay: splay, m), angle = rest + trail
         let distance = (i == 1 || i == 2 ? m.innerDistance : m.outerDistance) + 4 * splay - 3 * curl
         // Bent toes are seen from above, so they look shorter, and turn inward.
         return CGAffineTransform(translationX: sin(angle) * distance, y: cos(angle) * distance)
-            .rotated(by: -angle * (0.72 - 0.75 * curl)).scaledBy(x: 1, y: 1 - 0.14 * curl)
+            .rotated(by: -rest * (0.72 - 0.75 * curl) - trail * 1.5).scaledBy(x: 1, y: 1 - 0.14 * curl)
     }
 
-    private static func beans(splay: CGFloat, _ m: PawStyle.Metrics) -> [(CGPath, CGAffineTransform)] {
+    private static func beans(splay: CGFloat, flex: PawFlex = PawFlex(), _ m: PawStyle.Metrics) -> [(CGPath, CGAffineTransform)] {
+        // Jelly: small ones have less room to slip.
+        let flat = 1 + 0.12 * flex.press
         let bean = ellipse(CGSize(width: m.bean.width, height: m.bean.height + 1.5 * splay))
         return (0..<4).map { i in
-            (bean, CGAffineTransform(translationX: 0, y: m.beanShift).concatenating(toe(i, splay: splay, m)))
+            (bean, CGAffineTransform(translationX: 0.6 * flex.beans.x, y: m.beanShift + 0.6 * flex.beans.y).scaledBy(x: flat, y: flat)
+                .concatenating(toe(i, splay: splay, trail: flex.trail, m)))
         } + [(m.hasHeartPad ? heart : pad,
-              CGAffineTransform(translationX: 0, y: m.padShift).scaledBy(x: m.padScale, y: m.padScale))]
+              CGAffineTransform(translationX: flex.beans.x, y: m.padShift + flex.beans.y).scaledBy(x: m.padScale * flat, y: m.padScale * flat))]
     }
 
     /// Slides out from behind the toe.

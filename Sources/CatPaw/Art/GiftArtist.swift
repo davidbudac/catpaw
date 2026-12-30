@@ -2,9 +2,21 @@ import AppKit
 
 /// Draws each gift about 44 units across, centred on the origin, y down.
 enum GiftArtist {
-    static func shapes(_ gift: Gift, transform: CGAffineTransform) -> [PawShape] { finished[gift]!.placed(transform) }
+    static func shapes(_ gift: Gift, flex: ToyFlex? = nil, transform: CGAffineTransform) -> [PawShape] {
+        guard gift == .mouse else { return finished[gift]!.placed(transform, flex) }
+        // Its tail is a string: however it lies, it is as thick as before.
+        let string = flex.map { bent(tail, by: $0.bent) } ?? tail
+        let shapes = [PawShape(path: stroke(3.2) { $0.addPath(string) }, tint: Tint(0xE79AA0))].finished(outline: 1)
+        return (shapes + finished[gift]!).placed(transform, flex?.body)
+    }
 
     private static let finished = Dictionary(uniqueKeysWithValues: Gift.allCases.map { ($0, parts($0).finished(outline: 1)) })
+    private static let tail: CGPath = {
+        let path = CGMutablePath()
+        path.move(to: CGPoint(x: 12, y: 6))
+        path.addCurve(to: CGPoint(x: 27, y: -8), control1: CGPoint(x: 28, y: 14), control2: CGPoint(x: 18, y: -6))
+        return path
+    }()
 
     private static func parts(_ gift: Gift) -> [PawShape] {
         var shapes: [PawShape] = []
@@ -108,10 +120,6 @@ enum GiftArtist {
             add(ring(-13, 0, 8.6, 1.4), 0xE9C46A)
             add(stroke(1.4) { $0.line(-2, -1, 21, -1) }, 0xE9C46A)
         case .mouse:
-            add(stroke(3.2) {
-                $0.move(to: CGPoint(x: 12, y: 6))
-                $0.addCurve(to: CGPoint(x: 27, y: -8), control1: CGPoint(x: 28, y: 14), control2: CGPoint(x: 18, y: -6))
-            }, 0xE79AA0)
             let body = CGMutablePath()
             body.move(to: CGPoint(x: -23, y: 7))
             body.addCurve(to: CGPoint(x: 16, y: 1), control1: CGPoint(x: -14, y: -16), control2: CGPoint(x: 13, y: -19))

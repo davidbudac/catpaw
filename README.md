@@ -99,7 +99,7 @@ done: it only borrows them, and your collection stays complete. It doesn't steal
 - **High five.** Click a waving paw and it claps back. The third click gets you
   swatted. These clicks don't reach whatever is under the paw.
 - **Boop its nose.** Twice is fine.
-- **Pull its tail** and you'll have to explain yourself.
+- **Pull its tail** and it puffs up like a bottle brush. You'll have to explain yourself.
 - **Click any other paw** and it pulls back. The click goes through as usual.
 
 It writes the important things down in its **Diary**, in the menu.
@@ -167,6 +167,9 @@ without the zip they can only link to it. To try an update without publishing, s
   paw can follow a moving cursor. It is deterministic given a random seed. The
   face, the tail and the toys work the same way; each is a `Visitor`, and an `Act`
   names everything that can happen.
+  `FaceFlex`, `PawFlex` and `ToyFlex` add what nobody decides: ears and whiskers that trail,
+  toes that spread, a head that turns after its eyes, a toy mouse's tail. They follow a pose and never change it, so
+  nothing that aims at the cat has to know.
 - **`Stage/`** — `Perch` picks where the paw comes from. The window is
   click-through except right on a face, a tail, a waving paw, a gift (stolen or not) or the yarn. It sits above the
   menu bar and exists only while the cat is out, drawing at the display's refresh

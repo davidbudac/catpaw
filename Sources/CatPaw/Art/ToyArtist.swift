@@ -1,7 +1,8 @@
 import CoreGraphics
 
 enum ToyArtist {
-    static func fish(_ transform: CGAffineTransform) -> [PawShape] { fish.placed(transform) }
+    static func fish(_ transform: CGAffineTransform, flex: ToyFlex? = nil) -> [PawShape] { fish.placed(transform, flex) }
+    static let fishtail = ToyFlex.End(4, 0, toward: SIMD2(1, 0), length: 12, give: 0.7)
 
     private static let fish: [PawShape] = {
         func shape(_ path: CGPath, _ tint: UInt32) -> PawShape { PawShape(path: path, tint: Tint(tint)) }

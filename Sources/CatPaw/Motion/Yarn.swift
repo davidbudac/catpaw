@@ -20,6 +20,31 @@ struct Yarn {
     private var isOut = false
     private var length = 0.0
     private var steps = 0
+    /// How far it is out of shape: longer along x than y by the first, and
+    /// along the diagonal by the second. The last is how far it is picked up.
+    private var soft = SIMD8<Double>.zero, softSpeed = SIMD8<Double>.zero
+    var lift: Double { soft[2] }
+    /// How large it is and how far out of shape, as far as there is room by the edge.
+    var shape: (radius: Double, squash: SIMD2<Double>) {
+        let isClear = ball.y >= Self.rim, held = Self.radius * 1.08
+        // Across the edge while it lies next to it, along it on the way through.
+        let room = isClear ? held + ball.y - Self.rim : max(Double(Self.halfWidth) - 2 - abs(ball.x), Self.radius)
+        let radius = min(Self.radius * (1 + 0.08 * lift), room)
+        let s = SIMD2(soft[0], soft[1]), most = min(0.26 / max(simd_length(s), 0.26), 1)
+        func fits(_ part: Double) -> Bool {
+            let s = s * part, size = simd_length(s)
+            guard size > 1e-6 else { return true }
+            let reach = cosh(2 * size) + sinh(2 * size) / size * (isClear ? -s.x : s.x)
+            return radius * reach.squareRoot() <= room
+        }
+        if fits(most) { return (radius, s * most) }
+        var low = 0.0, high = most
+        for _ in 0..<10 {
+            let middle = (low + high) / 2
+            if fits(middle) { low = middle } else { high = middle }
+        }
+        return (radius, s * low)
+    }
 
     /// The thread comes straight out from under the edge, whichever way it goes from there.
     private static let home = SIMD2(0.0, -14), hole = SIMD2(0.0, 1)
@@ -30,6 +55,25 @@ struct Yarn {
         ball = SIMD2(0, -40)
         velocity = (target - ball) * Self.friction
         thread = Array(repeating: Self.home, count: 36)
+    }
+
+    /// Something hit it, along `way`, or it hit something.
+    mutating func dent(along way: SIMD2<Double>, _ strength: Double) {
+        guard simd_length(way) > 0 else { return }
+        let n = simd_normalize(way)
+        softSpeed[0] -= strength * (n.x * n.x - n.y * n.y)
+        softSpeed[1] -= strength * 2 * n.x * n.y
+    }
+
+    /// Soft things swing back into shape, and are drawn out a little by speed.
+    mutating func wobble(_ dt: Double, isHeld: Bool) {
+        let fast = simd_length(velocity)
+        var target = SIMD8<Double>(0, 0, isHeld ? 1 : 0, 0, 0, 0, 0, 0)
+        if fast > 1 {
+            let n = velocity / fast, long = 0.1 * fast / (fast * fast + 700 * 700).squareRoot()
+            (target[0], target[1]) = (long * (n.x * n.x - n.y * n.y), long * 2 * n.x * n.y)
+        }
+        Spring(response: 0.2, damping: 0.28).step(&soft, &softSpeed, toward: target, agility: SIMD8(1, 1, 0.8, 1, 1, 1, 1, 1), dt: dt)
     }
 
     /// Sends it so that friction alone stops it at `target`.
@@ -73,6 +117,7 @@ struct Yarn {
     }
 
     private mutating func bounce(_ x: Double, _ i: Int, _ low: Double, _ high: Double) -> Double {
+        if x < low || x > high { dent(along: i == 0 ? SIMD2(1, 0) : SIMD2(0, 1), min(abs(velocity[i]) / 60, 14)) }
         if x < low {
             velocity[i] = abs(velocity[i]) * 0.72
             return low
@@ -181,6 +226,8 @@ struct YarnPlayer: Visitor {
         guard !hasLeft, isOnBall(point) else { return }
         held = 0
         hand = SIMD2(point.x, point.y)
+        // Fingers.
+        yarn.dent(along: SIMD2(1, 0), 5)
     }
 
     mutating func release() {
@@ -210,6 +257,7 @@ struct YarnPlayer: Visitor {
         decide()
         paw.step(dt, cursor: ball)
         roll(dt, cursor: cursor)
+        yarn.wobble(dt, isHeld: isHeld)
         if game == .batting { bat() }
     }
 
@@ -275,6 +323,7 @@ struct YarnPlayer: Visitor {
             if simd_distance(target, yarn.ball) > 100 { break }
         }
         yarn.roll(to: target)
+        yarn.dent(along: yarn.velocity, 11)
     }
 
     // MARK: The ball
@@ -307,11 +356,11 @@ struct YarnPlayer: Visitor {
 
     func drawings(_ look: Look, in transform: CGAffineTransform) -> [Drawing] {
         guard !hasLeft else { return [] }
-        let tint = YarnArtist.tints[color]
+        let tint = YarnArtist.tints[color], shape = yarn.shape
         return [
             Drawing(shapes: YarnArtist.thread(yarn.thread, tint: tint, transform: transform), lift: nil),
-            Drawing(shapes: YarnArtist.ball(at: ball, radius: Yarn.radius * (isHeld ? 1.08 : 1), turn: yarn.turn, tint: tint, transform: transform),
-                    lift: isHeld ? 0.9 : 0.15),
+            Drawing(shapes: YarnArtist.ball(at: ball, radius: shape.radius, squash: shape.squash, turn: yarn.turn, tint: tint, transform: transform),
+                    lift: min(max(0.15 + 0.75 * yarn.lift, 0), 1)),
             paw.drawing(look, in: transform),
         ]
     }

@@ -31,6 +31,7 @@ struct TuckPlayer: Visitor {
     private(set) var dropped: Double?
     private(set) var body = SpringPose(.hidden)
     private(set) var hasLeft = false
+    private var flex = PawFlex(), mouse = ToyFlex(Gift.mouse.end)
 
     private let steps: [Step]
     private let side: Double
@@ -122,6 +123,7 @@ struct TuckPlayer: Visitor {
     private var isLeaving: Bool { index == steps.count - 1 }
 
     func catchesClick(at point: CGPoint) -> Bool { face?.catchesClick(at: point) ?? false }
+    mutating func keepStill() { face?.keepStill() }
     mutating func collectHappenings() -> [Happening] { face?.collectHappenings() ?? [] }
 
     /// Fine, have your mouse.
@@ -154,6 +156,9 @@ struct TuckPlayer: Visitor {
     /// How deep the arm starts: behind the cheek, if there is one.
     private var root: Double? { face.map { $0.pose.depth + 2 } }
 
+    /// How the mouse is turned.
+    private var lie: Double { -0.12 * fold * side - edge.angle }
+
     /// From the palm to whatever is in the bend of the wrist.
     private var crook: CGPoint {
         let pose = body.pose
@@ -164,6 +169,7 @@ struct TuckPlayer: Visitor {
 
     private mutating func step(_ dt: Double, cursor: CGPoint) {
         time += dt
+        defer { mouse.step(dt, at: spot, angle: lie) }
         dropped = dropped.map { $0 + dt }
         if let before = face?.pose.depth {
             face?.prey = spot
@@ -197,6 +203,7 @@ struct TuckPlayer: Visitor {
         let spring = temperament.tune(step.spring)
         body.step(toward: Pose(x: origin.x + step.at.x * side - shoulder, y: origin.y + step.at.y, bow: step.bow * side,
                                splay: step.splay, squash: step.squash, lift: step.lift), spring: spring, dt: dt)
+        flex.step(dt, body: body)
         let omega = 2 * .pi / (spring.response * 0.9)
         foldSpeed += ((step.fold - fold) * omega * omega - foldSpeed * omega * 1.8) * dt
         fold += foldSpeed * dt
@@ -215,12 +222,12 @@ struct TuckPlayer: Visitor {
         var drawings: [Drawing] = []
         let opacity = min(time / 0.12, 1) * max(1 - (dropped ?? 0) / Self.fade, 0)
         if opacity > 0, !hasLeft || dropped != nil {
-            let place = CGAffineTransform(translationX: spot.x, y: spot.y).rotated(by: -0.12 * fold * side - edge.angle)
-            drawings.append(Drawing(shapes: GiftArtist.shapes(.mouse, transform: place.concatenating(transform)), lift: 0.1, opacity: opacity))
+            let place = CGAffineTransform(translationX: spot.x, y: spot.y).rotated(by: lie)
+            drawings.append(Drawing(shapes: GiftArtist.shapes(.mouse, flex: mouse, transform: place.concatenating(transform)), lift: 0.1, opacity: opacity))
         }
         if !hasLeft, index > 0 {
             let shapes = PawArtist.shapes(for: body.pose, shoulder: shoulder, coat: look.coat, style: look.style, costume: look.costume,
-                                          palmDown: true, curl: curl, fold: fold * side, root: root, transform: transform)
+                                          palmDown: true, curl: curl, fold: fold * side, root: root, flex: flex, transform: transform)
             drawings.append(Drawing(shapes: shapes, lift: body.pose.lift))
         }
         // The chin rests on top of it all.

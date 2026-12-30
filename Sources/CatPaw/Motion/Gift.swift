@@ -30,6 +30,7 @@ struct GiftPlayer: Visitor {
     private var grip: SIMD2<Double>? = SIMD2(0, GiftPlayer.hold)
     /// Seconds since you took it.
     private(set) var kept: Double?
+    private var flex: ToyFlex
     private(set) var time = 0.0
     private let side: Double
     private var remainder = 0.0
@@ -42,6 +43,7 @@ struct GiftPlayer: Visitor {
 
     init(_ gift: Gift, edge: Edge, temperament: Temperament, using rng: inout some RandomNumberGenerator) {
         self.gift = gift
+        flex = ToyFlex(gift.end)
         self.edge = edge
         side = Bool.random(using: &rng) ? 1 : -1
         paw = PawPlayer(.init(beats: Choreography.offer(side)), temperament: temperament)
@@ -93,13 +95,14 @@ struct GiftPlayer: Visitor {
         default: break
         }
         if let grip { spot = CGPoint(x: palm.x + grip.x, y: palm.y + grip.y) }
+        flex.step(dt, at: spot, angle: 0.18 * side - edge.angle)
     }
 
     func drawings(_ look: Look, in transform: CGAffineTransform) -> [Drawing] {
         var drawings: [Drawing] = []
         let upright = CGAffineTransform(translationX: spot.x, y: spot.y).rotated(by: -edge.angle).scaledBy(x: Self.size, y: Self.size)
         if kept == nil, !hasLeft {
-            let shapes = GiftArtist.shapes(gift, transform: upright.rotated(by: 0.18 * side).concatenating(transform))
+            let shapes = GiftArtist.shapes(gift, flex: flex, transform: upright.rotated(by: 0.18 * side).concatenating(transform))
             drawings.append(Drawing(shapes: shapes, lift: 0.1))
         }
         if !hasLeft { drawings.append(paw.drawing(look, in: transform)) }

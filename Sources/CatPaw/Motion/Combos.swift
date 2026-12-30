@@ -26,6 +26,7 @@ struct HuntPlayer: Visitor {
     mutating func poke(at point: CGPoint) { isPouncing ? paw.poke(at: point) : face.poke(at: point) }
     func catchesClick(at point: CGPoint) -> Bool { face.catchesClick(at: point) }
     mutating func collectHappenings() -> [Happening] { face.collectHappenings() }
+    mutating func keepStill() { face.keepStill() }
 
     func drawings(_ look: Look, in transform: CGAffineTransform) -> [Drawing] {
         isPouncing ? paw.drawings(look, in: transform) : face.drawings(look, in: transform)
@@ -73,6 +74,7 @@ struct WashPlayer: Visitor {
     mutating func poke(at point: CGPoint) { face.poke(at: point) }
     func catchesClick(at point: CGPoint) -> Bool { face.catchesClick(at: point) }
     mutating func collectHappenings() -> [Happening] { face.collectHappenings() }
+    mutating func keepStill() { face.keepStill() }
 
     mutating func advance(_ dt: Double, cursor: CGPoint) {
         remainder += min(max(dt, 0), 0.1)
@@ -120,7 +122,7 @@ struct WashPlayer: Visitor {
         if task == .licking || task == .caught {
             // Long strokes, and stuck halfway when caught.
             let reach = task == .caught ? 0.45 : 0.5 + 0.5 * sin(face.time * 2 * .pi * 2.6)
-            let shapes = FaceArtist.tongue(toward: side, reach: reach, transform: face.headTransform.concatenating(transform))
+            let shapes = FaceArtist.tongue(toward: side, reach: reach, transform: face.snoutTransform.concatenating(transform))
             drawings.append(Drawing(shapes: shapes, lift: nil))
         }
         return drawings
@@ -173,6 +175,7 @@ struct ChaseTailPlayer: Visitor {
     mutating func release() { tail.release() }
     func catchesClick(at point: CGPoint) -> Bool { tail.catchesClick(at: beside(point)) }
     mutating func collectHappenings() -> [Happening] { tail.collectHappenings() }
+    mutating func keepStill() { tail.keepStill() }
 
     mutating func advance(_ dt: Double, cursor: CGPoint) {
         remainder += min(max(dt, 0), 0.1)
@@ -187,7 +190,8 @@ struct ChaseTailPlayer: Visitor {
     private mutating func step(_ dt: Double) {
         let isLost = paw.index >= Choreography.tailLost
         if !isLost, !paw.isTapping { spot = tip }
-        paw.step(dt, cursor: spot)
+        // It hovers short of the tip. Too close to the edge, that would show beside the notch.
+        paw.step(dt, cursor: paw.isTapping ? spot : CGPoint(x: spot.x, y: max(spot.y, 122)))
         guard !isLost, paw.isTapping, paw.index != lastHit, hypot(paw.toes.x - spot.x, paw.toes.y - spot.y) < 14 else { return }
         lastHit = paw.index
         hits += 1
