@@ -18,6 +18,9 @@ struct TailPlayer: Visitor {
     /// What the middle and the end of it make of the curl, each a little later
     /// than what they hang on, and a twitch in the tip.
     private var after = SIMD8<Double>.zero, afterSpeed = SIMD8<Double>.zero
+    /// How far the fur stands on end, and how much longer it has reason to.
+    private var fur = SIMD8<Double>.zero, furSpeed = SIMD8<Double>.zero
+    private var fright = 0.0
     private var habits: SeededGenerator
     private var nextTwitch: Double
     private var isStill = false
@@ -59,6 +62,9 @@ struct TailPlayer: Visitor {
 
     var isFinished: Bool { hasLeft }
     var isPurring: Bool { false }
+
+    /// 0 is sleek, 1 is a bottle brush, and for a moment it can be more than that.
+    var puff: Double { fur[0] > 0.02 ? min(fur[0], 1.25) : 0 }
 
     /// The centreline from the root to the tip, with the heading at each point.
     var spine: [(point: CGPoint, heading: Double)] {
@@ -108,6 +114,7 @@ struct TailPlayer: Visitor {
     mutating func flick() {
         guard !isPulled, index < beats.count - 1 else { return }
         let s: Double = channels[3] > 0 ? -1 : 1
+        fright = 0.35
         beats = [
             Beat(hold: 0.3, length: 175, sway: 0.1, curl: 1.15 * s, spring: .brisk),
             Beat(hold: 4, length: 185, sway: 0.45, curl: 0.8 * s),
@@ -120,6 +127,7 @@ struct TailPlayer: Visitor {
     /// Has had enough of this.
     mutating func leave() {
         guard !isPulled, index < beats.count - 1 else { return }
+        fright = 0.35
         beats = [Beat(hold: 0.4, length: 0, curl: channels[3] * 0.5, spring: .easy)]
         index = 0
         elapsed = 0
@@ -155,6 +163,8 @@ struct TailPlayer: Visitor {
         }
         var target: SIMD8<Double>
         var spring = beats[index].spring
+        fright -= dt
+        var alarm = isPulled ? 1 : fright > 0 ? 0.6 : 0
         if held != nil {
             let dy = max(cursor.y + Self.rootDepth, 1)
             target = SIMD8(min(max(hypot(cursor.x, dy), 70), Self.longestPull), min(max(atan2(cursor.x, dy), -0.8), 0.8), 0, 0, 0, 0, 0, 0)
@@ -167,7 +177,11 @@ struct TailPlayer: Visitor {
             }
             target = SIMD8(beat.length, beat.lean, isBothered ? 0.85 : beat.sway, beat.curl, 0, 0, 0, 0)
             phase += dt * (isBothered ? 7 : 3.4)
+            if isBothered { alarm = max(alarm, 0.6) }
         }
+        // Up at once, and down only when it is quite sure.
+        (alarm > fur[0] || furSpeed[0] > 0 ? Spring(response: 0.26, damping: 0.5) : Spring(response: 1.8, damping: 1))
+            .step(&fur, &furSpeed, toward: SIMD8(alarm, 0, 0, 0, 0, 0, 0, 0), agility: SIMD8(repeating: 1), dt: dt)
         temperament.tune(spring).step(&channels, &velocity, toward: target, agility: SIMD8(repeating: 1), dt: dt)
         if time >= nextTwitch {
             // The tip has a mind of its own.

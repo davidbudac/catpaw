@@ -99,7 +99,7 @@ done: it only borrows them, and your collection stays complete. It doesn't steal
 - **High five.** Click a waving paw and it claps back. The third click gets you
   swatted. These clicks don't reach whatever is under the paw.
 - **Boop its nose.** Twice is fine.
-- **Pull its tail** and you'll have to explain yourself.
+- **Pull its tail** and it puffs up like a bottle brush. You'll have to explain yourself.
 - **Click any other paw** and it pulls back. The click goes through as usual.
 
 It writes the important things down in its **Diary**, in the menu.

@@ -225,6 +225,8 @@ struct Tube {
     let root, end: CGFloat
     /// A point at a distance, and across from -1 (one side) to 1 (the other).
     let surface: (CGFloat, CGFloat) -> CGPoint
+    /// How closely to follow it, if it isn't smooth.
+    var detail = 1
 
     /// Which side of it is away from the light, for a drawing that is turned by `transform`.
     static func darkSide(in transform: CGAffineTransform) -> CGFloat { cos(lightAngle - atan2(transform.b, transform.a)) < 0 ? -1 : 1 }
@@ -232,14 +234,14 @@ struct Tube {
     static let lightAngle = atan2(CGFloat(1), 0.7)
 
     func piece(_ from: CGFloat, _ to: CGFloat) -> CGPath {
-        let steps = (0...12).map { from + (to - from) * CGFloat($0) / 12 }
+        let count = 12 * detail, steps = (0...count).map { from + (to - from) * CGFloat($0) / CGFloat(count) }
         return polygon(steps.map { surface($0, -1) } + steps.reversed().map { surface($0, 1) })
     }
 
     /// Along one side, where the light doesn't reach, or where it does.
     func side(_ side: CGFloat, inset: CGFloat, from: CGFloat? = nil, to: CGFloat? = nil, isTapered: Bool = false) -> CGPath {
         let near = from ?? end, far = to ?? root
-        let steps = (0...50).map { near + (far - near) * CGFloat($0) / 50 }
+        let count = 50 * detail, steps = (0...count).map { near + (far - near) * CGFloat($0) / CGFloat(count) }
         return polygon(steps.map { surface($0, side) } + steps.reversed().map { surface($0, side * (1 - inset * min(1, ($0 - (isTapered ? near : end)) / 40))) })
     }
 
