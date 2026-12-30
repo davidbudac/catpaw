@@ -7,6 +7,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var isMenuOpen = false
     private var statusItem: NSStatusItem!
     private var settings: NSWindow?
+    private lazy var bench = TestBench(cat)
 
     /// Set by `CatPaw play <act> [x y]`: perform once, then quit.
     var encore: (act: Act, target: CGPoint?)?
@@ -29,9 +30,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         cat.start()
         updater.isQuiet = { [weak self] in
             guard let self else { return false }
-            return !cat.isOut && !cat.isNapping && !isMenuOpen && settings?.isVisible != true
+            return !cat.isOut && !cat.isNapping && !isMenuOpen && settings?.isVisible != true && !bench.isOpen
         }
         updater.start()
+        if Preferences.testing { bench.open() }
     }
 
     /// Opening the app again shows Settings, in case the menu-bar icon is
@@ -81,6 +83,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
         menu.addItem(.separator())
         menu.addItem(item(cat.isNapping ? "Wake Up" : "Nap for an Hour", #selector(toggleNap)))
+        // Not for everyone: hold Option to find it.
+        if bench.isOpen || Preferences.testing || NSEvent.modifierFlags.contains(.option) {
+            let item = item("Test Panel", #selector(toggleBench), key: "t")
+            item.state = bench.isOpen ? .on : .off
+            menu.addItem(item)
+        }
         menu.addItem(item("Settings…", #selector(openSettings), key: ","))
         if UpdatePackage.isSupported {
             let title = updater.available.map { "Update to CatPaw \($0.version)…" } ?? "Check for Updates…"
@@ -117,6 +125,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     @MainActor @objc private func checkForUpdates() { updater.checkNow() }
+
+    @objc private func toggleBench() { bench.isOpen ? bench.close() : bench.open() }
 
     @objc private func openSettings() {
         if settings == nil {

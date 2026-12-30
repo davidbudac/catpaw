@@ -106,6 +106,13 @@ struct Perch: Equatable {
             ?? perch(on: .top)
     }
 
+    /// On this edge and no other, as near to `cursor` as it gets.
+    static func on(_ edge: Edge, near cursor: CGPoint, displays: [Display], scale: CGFloat) -> Perch? {
+        nearest(to: cursor, of: displays).map {
+            Perch(on: edge, of: $0.frame, along: edge.isHorizontal ? cursor.x : cursor.y, scale: scale)
+        }
+    }
+
     private static func nearest(to cursor: CGPoint, of displays: [Display]) -> Display? {
         displays.first { $0.frame.contains(cursor) }
             ?? displays.min { $0.frame.distance(to: cursor) < $1.frame.distance(to: cursor) }
