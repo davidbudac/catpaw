@@ -8,6 +8,8 @@ struct Sketch {
     /// Back to front.
     private(set) var shapes: [PawShape] = []
     let transform: CGAffineTransform
+    /// Bends everything from here on, before `transform` places it.
+    var bend: ((CGPoint) -> CGPoint)?
     /// How far an outline sticks out.
     static let outline: CGFloat = 1.1
     /// How strong shadows and light are: 0 is a paper cut-out, 1 is nearly a toy.
@@ -16,13 +18,25 @@ struct Sketch {
     init(transform: CGAffineTransform) { self.transform = transform }
 
     mutating func add(_ path: CGPath, _ tint: Tint, _ local: CGAffineTransform = .identity) {
+        if let bend { return place(bent(path, local, by: bend), tint) }
         var full = local.concatenating(transform)
+        if let path = path.copy(using: &full) { shapes.append(PawShape(path: path, tint: tint)) }
+    }
+
+    private mutating func place(_ path: CGPath, _ tint: Tint) {
+        var full = transform
         if let path = path.copy(using: &full) { shapes.append(PawShape(path: path, tint: tint)) }
     }
 
     /// The shape and a rim around it. Drawn before what it goes around, only
     /// the rim shows, with no lines where two parts meet.
     mutating func rim(_ path: CGPath, _ tint: Tint, _ local: CGAffineTransform = .identity, by: CGFloat = outline) {
+        if let bend {
+            // Around the bent shape, so that the pen stays as thick as it is.
+            let path = bent(path, local, by: bend)
+            place(path, tint)
+            return place(path.copy(strokingWithWidth: by * 2, lineCap: .round, lineJoin: .round, miterLimit: 1), tint)
+        }
         add(path, tint, local)
         add(path.copy(strokingWithWidth: by * 2, lineCap: .round, lineJoin: .round, miterLimit: 1), tint, local)
     }
@@ -35,6 +49,64 @@ struct Sketch {
     mutating func rimBoth(_ path: CGPath, _ tint: Tint, _ local: CGAffineTransform = .identity, by: CGFloat = outline) {
         for side in [CGFloat(-1), 1] { rim(path, tint, local.concatenating(CGAffineTransform(scaleX: side, y: 1)), by: by) }
     }
+}
+
+/// A path with every point moved. Long curves are cut into short ones first,
+/// without changing them, so that they bend along their whole length.
+func bent(_ path: CGPath, _ local: CGAffineTransform = .identity, by bend: (CGPoint) -> CGPoint) -> CGPath {
+    let out = CGMutablePath(), longest: CGFloat = 11
+    var last = CGPoint.zero, start = CGPoint.zero
+    func pieces(_ points: CGPoint...) -> Int {
+        var length: CGFloat = 0, p = last
+        for q in points { length += hypot(q.x - p.x, q.y - p.y); p = q }
+        return max(Int((length / longest).rounded(.up)), 1)
+    }
+    func cubic(_ c1: CGPoint, _ c2: CGPoint, _ end: CGPoint) {
+        let count = pieces(c1, c2, end), a = last, h = 1 / CGFloat(count)
+        func point(_ t: CGFloat) -> CGPoint {
+            let u = 1 - t, (i, j, k, l) = (u * u * u, 3 * u * u * t, 3 * u * t * t, t * t * t)
+            return CGPoint(x: i * a.x + j * c1.x + k * c2.x + l * end.x, y: i * a.y + j * c1.y + k * c2.y + l * end.y)
+        }
+        /// A third of the way along the tangent of one piece.
+        func slope(_ t: CGFloat) -> CGVector {
+            let u = 1 - t, (i, j, k) = (u * u, 2 * u * t, t * t)
+            return CGVector(dx: h * (i * (c1.x - a.x) + j * (c2.x - c1.x) + k * (end.x - c2.x)),
+                            dy: h * (i * (c1.y - a.y) + j * (c2.y - c1.y) + k * (end.y - c2.y)))
+        }
+        for n in 0..<count {
+            let t = CGFloat(n) * h, p = point(t), q = n == count - 1 ? end : point(t + h), d = slope(t), e = slope(t + h)
+            out.addCurve(to: bend(q), control1: bend(CGPoint(x: p.x + d.dx, y: p.y + d.dy)), control2: bend(CGPoint(x: q.x - e.dx, y: q.y - e.dy)))
+        }
+        last = end
+    }
+    func line(_ end: CGPoint) {
+        let count = pieces(end), a = last
+        for n in 1...count {
+            let t = CGFloat(n) / CGFloat(count)
+            out.addLine(to: bend(CGPoint(x: a.x + (end.x - a.x) * t, y: a.y + (end.y - a.y) * t)))
+        }
+        last = end
+    }
+    path.applyWithBlock { element in
+        let e = element.pointee
+        func p(_ i: Int) -> CGPoint { e.points[i].applying(local) }
+        switch e.type {
+        case .moveToPoint:
+            last = p(0)
+            start = last
+            out.move(to: bend(last))
+        case .addLineToPoint: line(p(0))
+        case .addQuadCurveToPoint:
+            let c = p(0), end = p(1), a = last
+            cubic(CGPoint(x: a.x + (c.x - a.x) * 2 / 3, y: a.y + (c.y - a.y) * 2 / 3), CGPoint(x: end.x + (c.x - end.x) * 2 / 3, y: end.y + (c.y - end.y) * 2 / 3), end)
+        case .addCurveToPoint: cubic(p(0), p(1), p(2))
+        case .closeSubpath:
+            if hypot(last.x - start.x, last.y - start.y) > 0.01 { line(start) }
+            out.closeSubpath()
+        @unknown default: break
+        }
+    }
+    return out
 }
 
 extension Tint {

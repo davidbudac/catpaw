@@ -91,6 +91,8 @@ struct FacePlayer: Visitor {
     /// Something it would rather look at than the cursor.
     var prey: CGPoint?
     private(set) var pose: FacePose
+    /// How the flesh follows. Only for show.
+    private(set) var flex: FaceFlex
     private(set) var hearts: [Heart] = []
     /// Seconds since it sneezed.
     private(set) var sneeze: Double?
@@ -130,7 +132,9 @@ struct FacePlayer: Visitor {
     init(_ mood: FaceMood, edge: Edge, side: Double? = nil, temperament: Temperament, using rng: inout some RandomNumberGenerator) {
         self.edge = edge
         self.temperament = temperament
-        self.rng = SeededGenerator(seed: rng.next())
+        let seed = rng.next()
+        self.rng = SeededGenerator(seed: seed)
+        flex = FaceFlex(seed: ~seed)
         let either: Double = Bool.random(using: &rng) ? 1 : -1
         beats = Self.beats(mood, side: side ?? either)
         pose = FacePose(depth: Self.depth(.hidden, edge))
@@ -143,6 +147,7 @@ struct FacePlayer: Visitor {
     var beat: FaceBeat { beats[index] }
     var isFinished: Bool { hasLeft && hearts.isEmpty }
     var isPurring: Bool { state == .basking }
+    mutating func keepStill() { flex.keepStill() }
 
     // MARK: Script
 
@@ -301,6 +306,9 @@ struct FacePlayer: Visitor {
         CGAffineTransform(translationX: pose.slide, y: pose.depth).rotated(by: pose.tilt - edge.angle)
     }
 
+    /// The same for something that comes out of the mouth or the nose.
+    var snoutTransform: CGAffineTransform { FaceArtist.snout(flex).concatenating(headTransform) }
+
     private func onHead(_ point: CGPoint) -> CGPoint { point.applying(headTransform.inverted()) }
 
     private var isVisible: Bool { !hasLeft && pose.depth > Self.depth(.hidden, edge) + 30 }
@@ -325,12 +333,15 @@ struct FacePlayer: Visitor {
         // The second half of a double-click isn't another boop.
         if boops > 0, time - lastBoop < 0.5 { return }
         let p = onHead(point)
-        guard hypot(p.x, p.y - 22) < 20, boops < Self.boopLimit - 1 else {
+        // Where it is, or where it would be if the head looked straight ahead.
+        let nose = FaceArtist.nose(flex)
+        guard min(hypot(p.x, p.y - 22), hypot(p.x - nose.x, p.y - nose.y)) < 20, boops < Self.boopLimit - 1 else {
             return startle()
         }
         boops += 1
         lastBoop = time
         happenings.append(.noseBoop)
+        flex.boop()
         settle()
         begin(Self.booped(pose.tilt < 0 ? 1 : -1))
     }
@@ -425,6 +436,13 @@ struct FacePlayer: Visitor {
         temperament.tune(beat.spring).step(&pose.channels, &velocity, toward: target.channels, agility: Self.agility, dt: dt)
         Spring(response: 0.5, damping: 1).step(&jaw, &jawVelocity, toward: SIMD8(repeating: beat.gape),
                                                agility: SIMD8(repeating: 1), dt: dt)
+
+        // The head follows the eyes, unless they are shut because of a hand, or
+        // it is on its way home. Nobody looks around with their mouth wide open.
+        let speed = CGPoint(x: velocity[1], y: velocity[0]).applying(CGAffineTransform(rotationAngle: edge.angle))
+        let isPetted = state == .basking, follows = isPetted || beat.depth == .hidden ? 0.3 : 1 - 0.8 * min(max(yawn, 0), 1)
+        flex.step(dt, gaze: CGPoint(x: gaze.x * follows, y: gaze.y * follows), press: isPetted ? min(max(onHead(cursor).x / 50, -1), 1) : 0,
+                  isContent: beat.isContent, speed: speed, spin: velocity[2], isIdle: state == .looking && beat.depth != .hidden && beat.ears > 0 && !beat.isWiggling)
 
         if state == .basking, time >= nextHeart {
             let side: Double = Bool.random(using: &rng) ? 1 : -1

@@ -54,6 +54,8 @@ struct Scratch: Equatable {
 /// Plays one paw's beats through the spring simulation.
 struct PawPlayer {
     private(set) var body = SpringPose(.hidden)
+    /// How toes and beans follow. Only for show.
+    private(set) var flex = PawFlex()
     private(set) var isFinished = false
     let shoulder: Double
 
@@ -108,6 +110,7 @@ struct PawPlayer {
         }
         let beat = beats[index]
         body.step(toward: target(for: beat, cursor: focus ?? cursor), spring: temperament.tune(beat.spring), dt: dt)
+        flex.step(dt, body: body)
 
         if beat.isScratch, body.pose.lift < 0.15 {
             // Every few units is enough for a smooth line.

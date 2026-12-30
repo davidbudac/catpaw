@@ -27,24 +27,28 @@ enum TigerArtist {
     private static let ink = Tint(0x1E1719)
     private static let cream = Tint(0xF7EDDC)
 
-    static func face(for pose: FacePose, isContent: Bool, roar: CGFloat, hangs: Bool, transform: CGAffineTransform) -> [PawShape] {
+    static func face(for pose: FacePose, flex: FaceFlex, roar: CGFloat, hangs: Bool, transform: CGAffineTransform) -> [PawShape] {
         let palette = Coat.tiger.palette, fur = palette.fur
         let roar = min(max(roar, 0), 1.3)
-        var sketch = Sketch(transform: transform)
+        var sketch = Sketch(transform: FaceArtist.lean(flex).concatenating(transform))
         // Drawn larger than the cat, but not with a thicker pen.
         let line = fur.outline, outline = Sketch.outline / size
 
         if hangs {
+            sketch.bend = FaceArtist.neckBend(pose, flex)
             sketch.rim(neck, line, by: outline)
             sketch.add(neck, fur.darkened(by: 0.22))
             for stripe in neckStripes { sketch.both(stripe, ink) }
             sketch.add(neckShade, fur.shade)
         }
         // Laid back when it means it.
-        let ear = CGAffineTransform(translationX: 49, y: -40 + 5 * (1 - pose.ears) / 2).rotated(by: (1 - pose.ears) * 0.25)
-        sketch.both(FaceArtist.ellipse(0, -5, 20, 19), ink, ear)
-        sketch.both(FaceArtist.ellipse(-2, -2, 12, 12), cream, ear)
-        sketch.both(crescent(FaceArtist.ellipse(-2, -2, 12, 12), 0, -5), Tint(0x7A2348).faded(to: 0.22 * Sketch.depth), ear)
+        for side in [CGFloat(-1), 1] {
+            sketch.bend = FaceArtist.earBend(side, at: CGPoint(x: 49, y: -40 + 5 * (1 - pose.ears) / 2), turned: (1 - pose.ears) * 0.25, height: 20, flex)
+            sketch.add(FaceArtist.ellipse(0, -5, 20, 19), ink)
+            sketch.add(FaceArtist.ellipse(-2, -2, 12, 12), cream)
+            sketch.add(earHollow, Tint(0x7A2348).faded(to: 0.22 * Sketch.depth))
+        }
+        sketch.bend = { FaceArtist.skin($0, flex) }
         // The line is a little low, so that it is heavier underneath.
         sketch.rimBoth(ruff, cream.outline, .init(translationX: 0, y: outline * 0.5), by: outline)
         sketch.rim(head, line, by: outline)
@@ -67,7 +71,7 @@ enum TigerArtist {
         sketch.add(headShade, fur.shade)
         sketch.add(headLight, fur.light)
 
-        sketch.both(eye(pose, isContent: isContent), ink)
+        sketch.both(eye(pose, isContent: flex.content > 0.5), ink)
         if pose.open > 0.14 {
             let height = 9.5 * min(pose.open, 1.25), window = opening(height)
             sketch.both(window, palette.eyes)
@@ -115,12 +119,18 @@ enum TigerArtist {
         sketch.add(noseShade, Tint(0x3A0F1E).faded(to: 0.35 * Sketch.depth))
         sketch.add(FaceArtist.ellipse(-6, 15.4, 4.4, 1.5), Tint(0xFFFFFF).faded(to: 0.55 * Sketch.depth))
         for (y, up, end) in [(24, 14, 12), (28, 24, 25), (32, 34, 38)] as [(CGFloat, CGFloat, CGFloat)] {
-            sketch.both(wedge(from: CGPoint(x: 28, y: y), via: CGPoint(x: 62, y: up), to: CGPoint(x: 95, y: end), 1.7), Tint(0xB9AA9A))
+            let whisker = wedge(from: CGPoint(x: 28, y: y), via: CGPoint(x: 62, y: up), to: CGPoint(x: 95, y: end), 1.7)
+            for side in [CGFloat(-1), 1] {
+                sketch.bend = FaceArtist.whiskerBend(side, from: CGPoint(x: 28, y: y), length: 67, give: 0.2, flex)
+                sketch.add(whisker, Tint(0xB9AA9A))
+            }
         }
         return sketch.shapes
     }
 
     // MARK: Parts, for the right side where there are two
+
+    private static let earHollow = crescent(FaceArtist.ellipse(-2, -2, 12, 12), 0, -5)
 
     private static let neck = FaceArtist.ellipse(0, -88, 74, 62).union(FaceArtist.ellipse(0, -150, 58, 60))
     private static let neckShade = neck.subtracting(moved(neck, -30, 0))

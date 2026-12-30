@@ -5,9 +5,9 @@ enum FaceArtist {
     /// Half the width of the widest part that could show beside a hiding place.
     static let halfWidth: CGFloat = 81
 
-    static func shapes(for pose: FacePose, isContent: Bool, showsTongue: Bool, yawn: CGFloat = 0, hangs: Bool, coat: Coat,
+    static func shapes(for pose: FacePose, flex: FaceFlex = FaceFlex(), showsTongue: Bool, yawn: CGFloat = 0, hangs: Bool, coat: Coat,
                        costume: Costume?, transform: CGAffineTransform) -> [PawShape] {
-        if coat == .tiger { return TigerArtist.face(for: pose, isContent: isContent, roar: yawn, hangs: hangs, transform: transform) }
+        if coat == .tiger { return TigerArtist.face(for: pose, flex: flex, roar: yawn, hangs: hangs, transform: transform) }
         let palette = coat.palette, fur = palette.fur, line = fur.outline
         // Lines inside the fur; dark ones would drown in dark fur.
         let inner = fur.isDark ? fur.lightened(by: 0.34) : line
@@ -18,10 +18,11 @@ enum FaceArtist {
         let snout = muzzle ?? mask ?? fur.lightened(by: fur.isDark ? 0.1 : 0.5)
         let mouth = snout.isDark ? snout.lightened(by: 0.55) : snout.darkened(by: 0.62).mixed(with: Tint(0x5A2E3A), 0.4)
         let sides = [CGFloat(-1), 1]
-        var sketch = Sketch(transform: transform)
+        var sketch = Sketch(transform: lean(flex).concatenating(transform))
 
         // In its own shadow, or the head would melt into it.
         if hangs {
+            sketch.bend = neckBend(pose, flex)
             sketch.rim(neck, line)
             sketch.add(neck, fur.darkened(by: fur.isDark ? 0.3 : 0.13))
             sketch.add(neckShade, fur.shade)
@@ -31,22 +32,28 @@ enum FaceArtist {
         // One outline around ears and head together. It sits a little low, so
         // that it is heavier underneath, as if drawn with a pen.
         let sag = CGAffineTransform(translationX: 0.25, y: Sketch.outline * 0.3)
-        for side in sides { sketch.rim(earShape, line, earTransform(side, pose.ears).concatenating(sag)) }
+        let ears = sides.map { earBend($0, at: CGPoint(x: 45, y: -28), turned: (1 - pose.ears) * 0.3, flex) }
+        for ear in ears {
+            sketch.bend = { ear($0).applying(sag) }
+            sketch.rim(earShape, line)
+        }
+        sketch.bend = { skin($0, flex) }
         sketch.rim(fluffyHead, line, sag)
 
-        for side in sides {
-            let ear = earTransform(side, pose.ears)
+        for (side, ear) in zip(sides, ears) {
+            sketch.bend = ear
             let tint = mask ?? palette.patches.map { side < 0 ? $0.dark : $0.warm } ?? fur
-            sketch.add(earShape, tint, ear)
-            sketch.add(innerEar, palette.innerEar, ear)
-            sketch.add(earHollow, Tint(0x7A2348).faded(to: fur.isDark ? 0.3 : 0.2), ear)
-            sketch.add(earShade, side > 0 ? fur.shade : fur.light, ear)
-            sketch.add(earFold, tint.isDark ? tint.lightened(by: 0.25) : inner, ear)
+            sketch.add(earShape, tint)
+            sketch.add(innerEar, palette.innerEar)
+            sketch.add(earHollow, Tint(0x7A2348).faded(to: fur.isDark ? 0.3 : 0.2))
+            sketch.add(earShade, side > 0 ? fur.shade : fur.light)
+            sketch.add(earFold, tint.isDark ? tint.lightened(by: 0.25) : inner)
             // Long hairs growing out of the ear.
-            for path in earHairs { sketch.add(path, tint.lightened(by: tint.isDark ? 0.35 : 0.68), ear) }
+            for path in earHairs { sketch.add(path, tint.lightened(by: tint.isDark ? 0.35 : 0.68)) }
         }
 
         // Head and markings
+        sketch.bend = { skin($0, flex) }
         sketch.add(fluffyHead, fur)
         if let patches = palette.patches {
             sketch.add(warmPatch, patches.warm)
@@ -76,11 +83,11 @@ enum FaceArtist {
         sketch.add(headLight, fur.light)
         if muzzle == nil { sketch.both(puffShade, fur.shade) }
         // Pale spots above the eyes
-        if mask == nil, palette.patches == nil { sketch.both(browSpot, fur.lightened(by: fur.isDark ? 0.13 : 0.4).faded(to: 0.75)) }
+        if mask == nil, palette.patches == nil { sketch.both(browSpot, fur.lightened(by: fur.isDark ? 0.13 : 0.4).faded(to: 0.75), .init(translationX: 0, y: -4 * flex.smile)) }
         for path in cheekHairs { sketch.both(path, tick) }
-        sketch.both(ellipse(53, 32, 11, 6.5), fur.mixed(with: pink, fur.isDark ? 0.42 : 0.55))
+        sketch.both(ellipse(53, 32, 11, 6.5), fur.mixed(with: pink, (fur.isDark ? 0.42 : 0.55) + 0.12 * flex.smile))
 
-        for side in sides { eye(side, pose, isContent: isContent, iris: palette.eyes, fur: fur, &sketch) }
+        for side in sides { eye(side, pose, flex, iris: palette.eyes, fur: fur, &sketch) }
 
         if yawn > 0.04 {
             // The jaw drops below the head, and everything in it shows.
@@ -101,27 +108,35 @@ enum FaceArtist {
                 sketch.add(fang.intersection(gape), Tint(0xFFFFFF))
             }
         } else {
+            let place = mouthPlace(flex)
             if showsTongue {
                 sketch.rim(tongue, tongueLine, by: 1)
                 sketch.add(tongue, pink)
                 sketch.add(pen(CGPoint(x: 0, y: 31), CGPoint(x: 0.3, y: 34), CGPoint(x: 0, y: 38), 1.6), tongueFold)
             }
             // From the nose down, then up into a smile at both ends.
-            sketch.add(lip, mouth)
-            sketch.both(smile, mouth)
-            sketch.add(chin, mouth.faded(to: 0.4))
+            sketch.add(lip, mouth, place)
+            sketch.both(smile, mouth, place)
+            sketch.add(chin, mouth.faded(to: 0.4), place)
         }
         // Where the whiskers grow
         if yawn < 0.3 { for (x, y) in [(15.5, 28.5), (20.5, 31), (16.5, 34)] as [(CGFloat, CGFloat)] { sketch.both(ellipse(x, y, 1.05, 1.05), mouth.faded(to: 0.65)) } }
 
-        sketch.rim(nose, snout.isDark ? snout.darkened(by: 0.5) : line, by: 0.9)
-        sketch.add(nose, palette.nose)
-        sketch.add(noseShade, Tint(0x8A2348).faded(to: 0.3 * Sketch.depth))
-        sketch.add(ellipse(-2.6, 18.6, 2.7, 1.2), Tint(0xFFFFFF).faded(to: 0.75 * Sketch.depth))
+        let sniff = nosePlace(flex)
+        sketch.rim(nose, snout.isDark ? snout.darkened(by: 0.5) : line, sniff, by: 0.9)
+        sketch.add(nose, palette.nose, sniff)
+        sketch.add(noseShade, Tint(0x8A2348).faded(to: 0.3 * Sketch.depth), sniff)
+        sketch.add(ellipse(-2.6, 18.6, 2.7, 1.2), Tint(0xFFFFFF).faded(to: 0.75 * Sketch.depth), sniff)
 
         // Mid grey on dark coats: it has to show on a white window too.
-        for path in whiskers { sketch.both(path, fur.isDark ? Tint(0xB9B3BC) : fur.darkened(by: 0.36)) }
-        for shape in costume.flatMap({ hats[$0] }) ?? [] { sketch.add(shape.path, shape.tint) }
+        for (whisker, give) in zip(whiskers, [0.26, 0.33, 0.4]) {
+            for side in sides {
+                sketch.bend = whiskerBend(side, from: whisker.root, length: 33, give: give, flex)
+                sketch.add(whisker.path, fur.isDark ? Tint(0xB9B3BC) : fur.darkened(by: 0.36))
+            }
+        }
+        sketch.bend = nil
+        for shape in costume.flatMap({ hats[$0] }) ?? [] { sketch.add(shape.path, shape.tint, hatPlace(flex)) }
         return sketch.shapes
     }
 
@@ -153,46 +168,53 @@ enum FaceArtist {
         return parts
     }
 
-    private static func eye(_ side: CGFloat, _ pose: FacePose, isContent: Bool, iris: Tint, fur: Tint, _ sketch: inout Sketch) {
-        // The outer corner is always at +x; what the light does is not mirrored.
-        let place = CGAffineTransform(translationX: 34 * side, y: 7), line = fur.isDark ? fur.outline : fur.outline.darkened(by: 0.35)
-        let open = min(max(pose.open, 0), 1.3)
-        guard open > 0.14 else {
-            let y: CGFloat = isContent ? 5 : 1
-            sketch.add(pen(CGPoint(x: -14.5, y: y), CGPoint(x: 0, y: isContent ? -15 : 14), CGPoint(x: 15.5, y: y - 0.5), 5, isBlunt: true),
-                       fur.isDark ? fur.lightened(by: 0.6) : line, CGAffineTransform(scaleX: side, y: 1).concatenating(place))
-            return
-        }
-        let height = 19.5 * open, width: CGFloat = 18
-        // Heavier above than below, like lashes.
-        sketch.add(ellipse(0, -1.5, width + 2, height + 1.8), line, place)
-        let ball = ellipse(0, 0, width, height), inside = ellipse(0, 0.6, width - 1.9, height - 1.9 * min(open, 1))
-        sketch.add(ball, iris.darkened(by: 0.26), place)
-        sketch.add(inside, iris, place)
-        sketch.add(ellipse(0, height * 0.72, width * 0.8, height * 0.55).intersection(inside), iris.lightened(by: 0.42), place)
+    private static func eye(_ side: CGFloat, _ pose: FacePose, _ flex: FaceFlex, iris: Tint, fur: Tint, _ sketch: inout Sketch) {
+        // Goes with the skin, and narrows on the side that turns away.
+        let far = flex.turn.x * side, pushed = max(flex.press * side, 0), center = skin(CGPoint(x: 34 * side, y: 7), flex)
+        let place = CGAffineTransform(translationX: center.x, y: center.y - 2.5 * pushed)
+            .scaledBy(x: 1 - 0.16 * max(far, 0) + 0.04 * max(-far, 0) - 0.07 * pushed, y: 1)
+        let line = fur.isDark ? fur.outline : fur.outline.darkened(by: 0.35)
+        let lids = Lids(open: min(pose.open, 1.3), content: flex.content, side: side), open = lids.open
+        let bend = sketch.bend
+        sketch.bend = nil
+        defer { sketch.bend = bend }
+        // On dark fur, a dark line would be the end of a shut eye.
+        let shut = fur.isDark ? fur.lightened(by: 0.6) : line
+        guard open > 0.05 else { return sketch.add(lids.lash, shut, place) }
+
+        let width = Lids.width, tall = lids.tall, inside = (y: CGFloat(0.6), rx: width - 1.9, ry: tall - 1.9)
+        sketch.rim(lids.opening, line, place, by: 1.1)
+        sketch.add(lids.opening, iris.darkened(by: 0.26), place)
+        sketch.add(lids.window(0, inside.y, inside.rx, inside.ry), iris, place)
+        sketch.add(lids.window(0, tall * 0.72, width * 0.8, tall * 0.55, in: inside), iris.lightened(by: 0.42), place)
         // Spokes, seen best where the iris is light.
         let spokes = CGMutablePath()
         for i in 0..<9 {
-            let angle = CGFloat(i - 4) * 0.36
-            spokes.move(to: CGPoint(x: sin(angle) * width * 0.6, y: cos(angle) * height * 0.6))
-            spokes.addLine(to: CGPoint(x: sin(angle) * width * 0.86, y: cos(angle) * height * 0.86))
+            let angle = CGFloat(i - 4) * 0.36, x = sin(angle) * width * 0.6, end = sin(angle) * width * 0.86
+            let y = cos(angle) * tall * 0.6, low = min(cos(angle) * tall * 0.86, (lids.lower(end) ?? 0) - 1)
+            guard low > y else { continue }
+            spokes.move(to: CGPoint(x: x, y: y))
+            spokes.addLine(to: CGPoint(x: end, y: low))
         }
-        sketch.add(stroke(spokes, 1.1).intersection(inside), iris.darkened(by: 0.12).faded(to: 0.6), place)
-        // The pupil stays inside the iris however far it looks. Looking ahead, it
-        // sits a little high, so the light along the bottom shows.
-        let w = min(14.3 * pose.pupil, width - 2), h = min(15.4 * pose.pupil, 17.5) * open
-        let gaze = min(max(pose.gaze.y, -1), 1)
-        let x = min(max(pose.gaze.x, -1), 1) * (width - w), y = (gaze - 0.35 * (1 - abs(gaze))) * max(height - h, 0)
-        sketch.add(ellipse(x, y, w, h).intersection(ball), Tint(0x221B28), place)
-        sketch.add(ellipse(x, y + h * 0.62, w * 0.6, h * 0.24), iris.faded(to: 0.34), place)
-        // The lid throws a shadow.
-        sketch.add(ball.subtracting(ellipse(0, height * 0.42, width * 1.25, height * 1.12)), Tint(0x120A1C).faded(to: 0.24), place)
-        let shine = min(open, 1)
-        sketch.add(ellipse(0, 0, 5.4 * shine, 6 * shine), Tint(0xFFFFFF), CGAffineTransform(translationX: x - w * 0.36, y: y - h * 0.38).rotated(by: 0.5).concatenating(place))
+        if !spokes.isEmpty { sketch.add(stroke(spokes, 1.1), iris.darkened(by: 0.12).faded(to: 0.6), place) }
+        // The pupil slides across a round eye. Looking ahead, it sits a little
+        // high, so the light along the bottom shows; behind heavy lids, lower.
+        let gaze = CGPoint(x: min(max(pose.gaze.x, -1), 1), y: min(max(pose.gaze.y, -1), 1))
+        let w = min(14.3 * pose.pupil, width - 2) * (1 - 0.06 * abs(gaze.x)), h = min(15.4 * pose.pupil, 17.5) * tall / 19.5
+        let x = gaze.x * 5.6, y = gaze.y * 5 - 1.4 * (1 - abs(gaze.y)) + 0.7 * lids.middle
+        sketch.add(lids.window(x, y, w, h, in: (0, width, tall)), Tint(0x221B28), place)
+        sketch.add(lids.window(x, y + h * 0.62, w * 0.6, h * 0.24, in: inside), iris.faded(to: 0.34), place)
+        sketch.add(lids.shadow, Tint(0x120A1C).faded(to: 0.24), place)
+        // Light doesn't look around with the eye, or only half as much.
+        // Under heavy lids there is less of it.
+        let glint = 0.3 + 0.7 * smooth((open - 0.2) / 0.7)
+        let shine = CGPoint(x: -w * 0.36 + gaze.x * 3.3, y: (gaze.y * 2.8 - h * 0.44) * glint + lids.middle)
+        sketch.add(lids.window(shine.x, shine.y, 5.4 * glint, 6 * glint), Tint(0xFFFFFF), place)
         if open > 0.6 {
-            sketch.add(ellipse(x + w * 0.4, y + h * 0.42, 2.7, 2.7), Tint(0xFFFFFF), place)
-            sketch.add(ellipse(x + w * 0.06, y + h * 0.62, 1.4, 1.4), Tint(0xFFFFFF).faded(to: 0.8), place)
+            sketch.add(lids.window(shine.x + w * 0.76, shine.y + h * 0.8, 2.7, 2.7), Tint(0xFFFFFF), place)
+            sketch.add(lids.window(shine.x + w * 0.42, shine.y + h, 1.4, 1.4), Tint(0xFFFFFF).faded(to: 0.8), place)
         }
+        sketch.add(lids.lash, shut.mixed(with: line, smooth(open / 0.3)), place)
     }
 
     static func heart(at point: CGPoint, size: CGFloat, transform: CGAffineTransform) -> PawShape? {
@@ -221,11 +243,6 @@ enum FaceArtist {
     /// Tongues and blushes.
     static let pink = Tint(0xF58FA3)
     private static let tongueLine = Tint(0xB04A66), tongueFold = Tint(0xD9607C)
-
-    static func earTransform(_ side: CGFloat, _ ears: Double) -> CGAffineTransform {
-        // Turns about its base; the left ear is the right one mirrored.
-        CGAffineTransform(scaleX: side, y: 1).translatedBy(x: 45, y: -28).rotated(by: (1 - ears) * 0.3)
-    }
 
     /// Relative to the base of the right ear.
     private static let earShape = rounded([CGPoint(x: -42, y: 6), CGPoint(x: 14.5, y: -60), CGPoint(x: 23, y: 26)], radius: 5.5)
@@ -352,7 +369,8 @@ enum FaceArtist {
     private static let noseShade = crescent(nose, 0, 3)
     /// They end in a point.
     private static let whiskers = [(22, 16, 13), (28.5, 26, 26), (35, 36, 39)].map { (y: CGFloat, up: CGFloat, end: CGFloat) in
-        wedge(from: CGPoint(x: 61, y: y), via: CGPoint(x: 77, y: up), to: CGPoint(x: 94, y: end), 1.9)
+        let root = CGPoint(x: 61, y: y)
+        return (root: root, path: wedge(from: root, via: CGPoint(x: 77, y: up), to: CGPoint(x: 94, y: end), 1.9))
     }
 
     private static let lip = pen(CGPoint(x: 0, y: 23), CGPoint(x: 0, y: 26), CGPoint(x: 0, y: 30), 2.6, isBlunt: true)
@@ -386,14 +404,14 @@ extension FacePlayer {
     func drawings(_ look: Look, in transform: CGAffineTransform) -> [Drawing] {
         var drawings: [Drawing] = []
         if !hasLeft {
-            drawings.append(Drawing(shapes: FaceArtist.shapes(for: pose, isContent: beat.isContent, showsTongue: beat.showsTongue, yawn: yawn,
+            drawings.append(Drawing(shapes: FaceArtist.shapes(for: pose, flex: flex, showsTongue: beat.showsTongue, yawn: yawn,
                                                               hangs: edge == .top, coat: look.coat, costume: look.costume,
                                                               transform: headTransform.concatenating(transform)),
                                     lift: 0.5))
         }
         if let sneeze, sneeze < 0.55 {
             // Nobody covers their mouth.
-            let s = sneeze / 0.55, nose = headTransform.concatenating(transform)
+            let s = sneeze / 0.55, nose = snoutTransform.concatenating(transform)
             let drops = (0..<7).compactMap { i -> PawShape? in
                 // From below there is only room on either side.
                 let fan = Double(i) - 3, angle = edge == .bottom ? 1.55 * (fan < 0 ? -1 : 1) + fan * 0.12 : fan * 0.3, far = (edge == .bottom ? 62 : 18) + (46 + Double(i * 5 % 4) * 9) * (1 - pow(1 - s, 2))

@@ -25,6 +25,9 @@ protocol Visitor {
     /// Called before `advance` while a mouse button is down: hands off.
     mutating func letGo()
 
+    /// Without small movements of its own, for those who would rather not see them.
+    mutating func keepStill()
+
     /// Whether it draws beyond the reach of a paw.
     var needsWholeScreen: Bool { get }
 
@@ -36,6 +39,7 @@ extension Visitor {
     mutating func release() {}
     var hold: CGPoint? { nil }
     mutating func letGo() {}
+    mutating func keepStill() {}
     var needsWholeScreen: Bool { false }
 }
 

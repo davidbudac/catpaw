@@ -84,8 +84,7 @@ final class MannersTests: XCTestCase {
                     visitor.advance(1.0 / 30, cursor: near)
                     for shape in visitor.drawings(Look(coat: .ginger, style: .fluffy, costume: .santa), in: .identity).flatMap(\.shapes) {
                         let box = shape.path.boundingBoxOfPath
-                        // Whiskers are thinner than the bezel's own shadow.
-                        guard !box.isNull, box.minY < 0, box.maxY > 0, box.height > 14 else { continue }
+                        guard !box.isNull, box.minY < 0, box.maxY > 0, max(-box.minX, box.maxX) > widest, !shape.path.isHair else { continue }
                         let slice = shape.path.intersection(CGPath(rect: CGRect(x: -300, y: 0, width: 600, height: 1), transform: nil))
                         if !slice.isEmpty { widest = max(widest, -slice.boundingBoxOfPath.minX, slice.boundingBoxOfPath.maxX) }
                     }

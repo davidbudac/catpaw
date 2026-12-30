@@ -31,6 +31,7 @@ struct TuckPlayer: Visitor {
     private(set) var dropped: Double?
     private(set) var body = SpringPose(.hidden)
     private(set) var hasLeft = false
+    private var flex = PawFlex()
 
     private let steps: [Step]
     private let side: Double
@@ -122,6 +123,7 @@ struct TuckPlayer: Visitor {
     private var isLeaving: Bool { index == steps.count - 1 }
 
     func catchesClick(at point: CGPoint) -> Bool { face?.catchesClick(at: point) ?? false }
+    mutating func keepStill() { face?.keepStill() }
     mutating func collectHappenings() -> [Happening] { face?.collectHappenings() ?? [] }
 
     /// Fine, have your mouse.
@@ -197,6 +199,7 @@ struct TuckPlayer: Visitor {
         let spring = temperament.tune(step.spring)
         body.step(toward: Pose(x: origin.x + step.at.x * side - shoulder, y: origin.y + step.at.y, bow: step.bow * side,
                                splay: step.splay, squash: step.squash, lift: step.lift), spring: spring, dt: dt)
+        flex.step(dt, body: body)
         let omega = 2 * .pi / (spring.response * 0.9)
         foldSpeed += ((step.fold - fold) * omega * omega - foldSpeed * omega * 1.8) * dt
         fold += foldSpeed * dt
@@ -220,7 +223,7 @@ struct TuckPlayer: Visitor {
         }
         if !hasLeft, index > 0 {
             let shapes = PawArtist.shapes(for: body.pose, shoulder: shoulder, coat: look.coat, style: look.style, costume: look.costume,
-                                          palmDown: true, curl: curl, fold: fold * side, root: root, transform: transform)
+                                          palmDown: true, curl: curl, fold: fold * side, root: root, flex: flex, transform: transform)
             drawings.append(Drawing(shapes: shapes, lift: body.pose.lift))
         }
         // The chin rests on top of it all.

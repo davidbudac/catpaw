@@ -33,7 +33,7 @@ extension PawPlayer {
     func drawing(_ look: Look, palmDown: Bool = true, curl: Double = 0, in transform: CGAffineTransform) -> Drawing {
         let pose = pose
         return Drawing(shapes: PawArtist.shapes(for: pose, shoulder: shoulder, coat: look.coat, style: look.style, costume: look.costume,
-                                                palmDown: palmDown, curl: curl, transform: transform),
+                                                palmDown: palmDown, curl: curl, flex: flex, transform: transform),
                        lift: pose.lift)
     }
 }
