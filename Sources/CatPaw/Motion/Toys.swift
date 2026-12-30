@@ -9,6 +9,7 @@ struct TreatPlayer: Visitor {
     /// From the palm to the fish, once the paw has it.
     private var grip: SIMD2<Double>?
     private(set) var time = 0.0
+    private var flex = ToyFlex(ToyArtist.fishtail)
     private var happenings: [Happening] = []
 
     init(edge: Edge, temperament: Temperament, using rng: inout some RandomNumberGenerator) {
@@ -36,6 +37,7 @@ struct TreatPlayer: Visitor {
         } else if paw.paws[0].index >= Choreography.fetchPull {
             grip = SIMD2(lying.x - palm.x, lying.y - palm.y)
         }
+        if let fish { flex.step(min(max(dt, 0), 0.1), at: fish, angle: -edge.angle - 0.35, isFalling: height > 0) }
         if !hadLeft, paw.hasLeft { happenings.append(.treat) }
     }
 
@@ -61,7 +63,7 @@ struct TreatPlayer: Visitor {
             let local = CGAffineTransform(translationX: fish.x, y: fish.y).rotated(by: -edge.angle - 0.35)
                 .scaledBy(x: 1 + 0.7 * height, y: 1 + 0.7 * height)
             // Under the paw, but over its prints.
-            drawings.insert(Drawing(shapes: ToyArtist.fish(local.concatenating(transform)), lift: 0.15 + height,
+            drawings.insert(Drawing(shapes: ToyArtist.fish(local.concatenating(transform), flex: flex), lift: 0.15 + height,
                                     opacity: min(time / 0.12, 1)),
                             at: paw.prints.count)
         }

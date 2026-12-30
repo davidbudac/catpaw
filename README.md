@@ -167,8 +167,8 @@ without the zip they can only link to it. To try an update without publishing, s
   paw can follow a moving cursor. It is deterministic given a random seed. The
   face, the tail and the toys work the same way; each is a `Visitor`, and an `Act`
   names everything that can happen.
-  `FaceFlex` and `PawFlex` add what nobody decides: ears and whiskers that trail, toes that
-  spread, a head that turns after its eyes. They follow a pose and never change it, so
+  `FaceFlex`, `PawFlex` and `ToyFlex` add what nobody decides: ears and whiskers that trail,
+  toes that spread, a head that turns after its eyes, a toy mouse's tail. They follow a pose and never change it, so
   nothing that aims at the cat has to know.
 - **`Stage/`** — `Perch` picks where the paw comes from. The window is
   click-through except right on a face, a tail, a waving paw, a gift (stolen or not) or the yarn. It sits above the

@@ -144,6 +144,14 @@ extension [PawShape] {
         return sketch.shapes
     }
 
+    /// The same, given way as far as it does.
+    func placed(_ transform: CGAffineTransform, _ flex: ToyFlex?) -> [PawShape] {
+        guard let flex else { return placed(transform) }
+        let turned = CGAffineTransform(rotationAngle: flex.swing).scaledBy(x: flex.size, y: flex.size).concatenating(transform)
+        guard flex.end != nil else { return placed(turned) }
+        return map { PawShape(path: bent($0.path, by: flex.bent), tint: $0.tint) }.placed(turned)
+    }
+
     func placed(_ transform: CGAffineTransform) -> [PawShape] {
         compactMap { shape in
             var transform = transform

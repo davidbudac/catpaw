@@ -11,8 +11,10 @@ enum YarnArtist {
         (simd_normalize(SIMD3(0.35, -0.5, 1)), [-0.3, 0, 0.3]),
     ]
 
-    static func ball(at center: CGPoint, radius: Double, turn: simd_quatd, tint: Tint, transform: CGAffineTransform) -> [PawShape] {
-        var place = CGAffineTransform(translationX: center.x, y: center.y).concatenating(transform)
+    static func ball(at center: CGPoint, radius: Double, squash: SIMD2<Double> = .zero, turn: simd_quatd, tint: Tint, transform: CGAffineTransform) -> [PawShape] {
+        // Longer one way is narrower the other: there is as much yarn as before.
+        let s = simd_length(squash), long = cosh(s), slant = s > 1e-6 ? squash * (sinh(s) / s) : .zero
+        var place = CGAffineTransform(a: long + slant.x, b: slant.y, c: slant.y, d: long - slant.x, tx: center.x, ty: center.y).concatenating(transform)
         var shapes: [PawShape] = []
         func add(_ path: CGPath, _ tint: Tint) {
             if let path = path.copy(using: &place) { shapes.append(PawShape(path: path, tint: tint)) }

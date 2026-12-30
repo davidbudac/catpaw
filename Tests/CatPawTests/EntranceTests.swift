@@ -20,6 +20,10 @@ final class ToyEntranceTests: XCTestCase {
     func testToysAndGifts() { check(Act.toys + [.gift(.feather), .theft(.feather)]) }
 }
 
+final class MouseEntranceTests: XCTestCase {
+    func testTheMouse() { check([.gift(.mouse), .theft(.mouse)]) }
+}
+
 private extension XCTestCase {
     func check(_ acts: [Act], coat: Coat = .calico) {
         let room = CGRect(x: -700, y: 0, width: 1400, height: 850)
@@ -31,7 +35,10 @@ private extension XCTestCase {
             }
             // The laser is a light, the fish and the loot fall from above, and the mouse was here first.
             let leavesPrints = act == .treat || act == .hunt
-            let isHiddenAtFirst = act != .laser && act != .treat && act != .theft(.feather) && act != .tuck
+            let isHiddenAtFirst = switch act {
+            case .laser, .treat, .theft, .tuck: false
+            default: true
+            }
             for edge in isUpright ? Edge.allCases : [.top] {
                 for temperament in Temperament.allCases {
                     var rng = SeededGenerator(seed: 2)
