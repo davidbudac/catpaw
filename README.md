@@ -29,6 +29,9 @@ Or build it yourself with Xcode or its command line tools:
 open build/CatPaw.app
 ```
 
+It keeps itself up to date from then on. Versions up to 2.6 can't do that yet, so replace
+those by hand once.
+
 Look for the paw print in the menu bar. If the icon is hidden behind the notch,
 open the app a second time to get Settings.
 
@@ -119,6 +122,10 @@ It writes the important things down in its **Diary**, in the menu.
   never touches a cursor that is dragging something. Not with Reduce Motion on.
 - **Paw size, unprompted visits (hellos and lying in wait included), open at login.**
 
+- **Updates itself.** Once a day it asks GitHub whether there is a new release, which is the only time it
+  goes online. It installs one only if it is signed by the same developer, and reopens while the cat is hiding.
+  With this off, use **Check for Updates…** in the menu. Copies you build yourself don't update.
+
 **Nap for an Hour** in the menu gives you some peace. Wake it early and it yawns at you. With Reduce Motion turned
 on in System Settings, the cat keeps to small moves by the edge.
 
@@ -144,9 +151,13 @@ each trick as a strip of frames, along with some petting and poking.
 CATPAW_NOTARY_PROFILE=<profile> ./scripts/release.sh 2.1
 ```
 
-builds a signed and notarized `build/release/CatPaw-2.1.dmg` for Apple silicon. It
-needs a Developer ID Application certificate and a login saved with
+builds a signed and notarized `build/release/CatPaw-2.1.dmg` for Apple silicon, and
+`CatPaw-2.1.zip` for the updater. It needs a Developer ID Application certificate and a login saved with
 `xcrun notarytool store-credentials`.
+
+Attach both files to a GitHub release tagged `v2.1`. Installed copies find it within a day, and
+without the zip they can only link to it. To try an update without publishing, start a signed copy with
+`-updateFeed file:///path/to/release.json -lastUpdateCheck 0`, in the format of GitHub's "latest release" API.
 
 ### How it fits together
 

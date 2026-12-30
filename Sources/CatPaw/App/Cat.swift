@@ -27,6 +27,7 @@ final class Cat {
     private static let napLength: TimeInterval = 60 * 60
 
     var isNapping: Bool { napTimer != nil }
+    var isOut: Bool { stage.isPlaying || sequel != nil }
     var onNapChange: () -> Void = {}
     var onFinish: () -> Void = {}
 

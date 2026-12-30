@@ -15,6 +15,7 @@ struct SettingsView: View {
     @AppStorage(Preferences.Key.costumes) private var costumes = Preferences.Default.costumes
     @AppStorage(Preferences.Key.purr) private var purr = Preferences.Default.purr
     @AppStorage(Preferences.Key.snatches) private var snatches = Preferences.Default.snatches
+    @AppStorage(Preferences.Key.updates) private var updates = Preferences.Default.updates
 
     var body: some View {
         Form {
@@ -68,6 +69,12 @@ struct SettingsView: View {
                         .labelsHidden().foregroundStyle(.secondary).frame(width: 230)
                 }
                 if LoginItem.isAvailable { LoginItemToggle() }
+                if UpdatePackage.isSupported {
+                    Toggle(isOn: $updates) {
+                        Text("Updates itself")
+                        Text("Asks GitHub once a day, and reopens while the cat is hiding.")
+                    }
+                }
             }
             Section {
                 Button("Show Me", action: showMe)

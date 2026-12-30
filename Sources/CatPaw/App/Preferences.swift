@@ -15,6 +15,9 @@ enum Preferences {
         static let costumes = "costumes"
         static let purr = "purr"
         static let snatches = "snatches"
+        static let updates = "updates"
+        static let lastUpdateCheck = "lastUpdateCheck"
+        static let updateFeed = "updateFeed"
     }
 
     enum Default {
@@ -27,6 +30,8 @@ enum Preferences {
         static let costumes = true
         static let purr = true
         static let snatches = true
+        static let updates = true
+        static let updateFeed = URL(string: "https://api.github.com/repos/davidbudac/catpaw/releases/latest")!
     }
 
     static let sizes = 0.7...1.8
@@ -37,6 +42,7 @@ enum Preferences {
         store.register(defaults: [
             Key.chance: Default.chance, Key.size: Default.size, Key.idle: Default.idle,
             Key.costumes: Default.costumes, Key.purr: Default.purr, Key.snatches: Default.snatches,
+            Key.updates: Default.updates,
         ])
     }
 
@@ -77,4 +83,15 @@ enum Preferences {
 
     /// Whether petting can be felt through the trackpad.
     static var purr: Bool { store.bool(forKey: Key.purr) }
+
+    /// Whether new releases install themselves.
+    static var updates: Bool { store.bool(forKey: Key.updates) }
+
+    static var lastUpdateCheck: Date {
+        get { store.object(forKey: Key.lastUpdateCheck) as? Date ?? .distantPast }
+        set { store.set(newValue, forKey: Key.lastUpdateCheck) }
+    }
+
+    /// Where releases are announced. Overridden only to try out an update.
+    static var updateFeed: URL { store.string(forKey: Key.updateFeed).flatMap(URL.init) ?? Default.updateFeed }
 }

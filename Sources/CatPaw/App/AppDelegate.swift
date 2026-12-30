@@ -3,6 +3,8 @@ import SwiftUI
 
 final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let cat = Cat()
+    private let updater = Updater()
+    private var isMenuOpen = false
     private var statusItem: NSStatusItem!
     private var settings: NSWindow?
 
@@ -25,6 +27,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             statusItem.button?.appearsDisabled = cat.isNapping
         }
         cat.start()
+        updater.isQuiet = { [weak self] in
+            guard let self else { return false }
+            return !cat.isOut && !cat.isNapping && !isMenuOpen && settings?.isVisible != true
+        }
+        updater.start()
     }
 
     /// Opening the app again shows Settings, in case the menu-bar icon is
@@ -35,6 +42,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     // MARK: Menu
+
+    func menuWillOpen(_ menu: NSMenu) { isMenuOpen = true }
+    func menuDidClose(_ menu: NSMenu) { isMenuOpen = false }
 
     /// Rebuilt on every open so checkmarks and titles are always current.
     func menuNeedsUpdate(_ menu: NSMenu) {
@@ -72,6 +82,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(.separator())
         menu.addItem(item(cat.isNapping ? "Wake Up" : "Nap for an Hour", #selector(toggleNap)))
         menu.addItem(item("Settings…", #selector(openSettings), key: ","))
+        if UpdatePackage.isSupported {
+            let title = updater.available.map { "Update to CatPaw \($0.version)…" } ?? "Check for Updates…"
+            // Without an action it is grayed out.
+            menu.addItem(updater.isBusy ? NSMenuItem(title: "Checking for Updates…", action: nil, keyEquivalent: "")
+                                        : item(title, #selector(checkForUpdates)))
+        }
         menu.addItem(.separator())
         menu.addItem(NSMenuItem(title: "Quit CatPaw", action: #selector(NSApplication.terminate), keyEquivalent: "q"))
     }
@@ -99,6 +115,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     @objc private func toggleNap() {
         cat.isNapping ? cat.wakeUp() : cat.toggleNap()
     }
+
+    @MainActor @objc private func checkForUpdates() { updater.checkNow() }
 
     @objc private func openSettings() {
         if settings == nil {
