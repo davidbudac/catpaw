@@ -1,0 +1,30 @@
+# The website
+
+`public/` is the site: static files, no build step. Put it on any host that serves `.wasm` as
+`application/wasm` and compresses it (3.9 MB on disk, 1.4 MB compressed).
+
+The cat on the page is the app's own. `engine/` compiles the app's `Motion`, `Art` and `Perch.swift`
+to WebAssembly without changing them, and `public/cat.js` paints what comes out. When the cat in the app
+learns something, `engine/build.sh` teaches it to the page.
+
+## Before selling
+
+- **Price and checkout:** `SHOP` at the top of `public/app.js`. The $9 is a guess. While `url` is empty,
+  the button only stamps the certificate.
+- **The name:** replace `Tommi` in `public/index.html`, change `NAME` in `public/app.js`, then render the
+  film again with the new name.
+- **Sharing:** `og:image` in `index.html` has to be a full `https://` address once there is a domain.
+
+## The film
+
+    cd film && npm install
+    node render.mjs --name Tommi     # film.mp4, its poster and share.jpg, in public/media
+    node render.mjs --quick          # four frames a second, in film/.work, to check a change
+    node render.mjs --only yarn,bed  # just the frames of those scenes
+
+The scenes are a list at the top of `film.js`. The music and noises are in `sound.mjs`, made from scratch, so
+there is nothing to license. Needs Chrome.
+
+## Looking at it
+
+    node serve.mjs

@@ -1,0 +1,4 @@
+.work/
+Sources/Engine/App/
+Sources/Polygons/clipper2/
+Sources/Polygons/clipper.*.cpp

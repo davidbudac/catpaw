@@ -1,0 +1,369 @@
+/* Drawn like the cat: flat colours, a fine outline in a deeper shade of
+   whatever is inside it, a shadow low on the right and light on the left. */
+
+@font-face { font-family: "Bagel Fat One"; src: url("fonts/bagel-fat-one.woff2") format("woff2"); font-display: swap; }
+@font-face { font-family: "Zen Maru Gothic"; src: url("fonts/zen-maru-500.woff2") format("woff2"); font-weight: 500; font-display: swap; }
+@font-face { font-family: "Zen Maru Gothic"; src: url("fonts/zen-maru-700.woff2") format("woff2"); font-weight: 700; font-display: swap; }
+
+:root {
+  --ink: oklch(29% 0.065 325);
+  --ink-soft: color-mix(in oklab, var(--ink) 80%, var(--paper));
+  --paper: oklch(98.6% 0.012 85);
+  --paper-deep: oklch(95% 0.024 80);
+  --sky: oklch(85% 0.075 236);
+  --ginger: oklch(78.5% 0.155 58);
+  --bean: oklch(84% 0.085 10);
+  --night: oklch(28% 0.075 288);
+
+  /* The cat's own rules for lines, shadow and light. */
+  --plum: oklch(31% 0.09 345);
+  --shade: oklch(45% 0.13 335 / 0.13);
+  --light: oklch(100% 0 none / 0.5);
+  --puff: inset -3px -4px 0 var(--shade), inset 2px 3px 0 var(--light);
+
+  --step--1: clamp(0.9rem, 0.87rem + 0.12vw, 1rem);
+  --step-0: clamp(1.06rem, 1rem + 0.28vw, 1.25rem);
+  --step-1: clamp(1.4rem, 1.28rem + 0.5vw, 1.75rem);
+  --step-2: clamp(2.25rem, 1.65rem + 2.6vw, 4rem);
+  --step-3: clamp(2.7rem, 1.5rem + 5.2vw, 6.25rem);
+  --space-section: clamp(5rem, 3rem + 8vw, 10rem);
+  --gutter: clamp(1rem, 0.4rem + 2.6vw, 2.5rem);
+  --bar: 2.5rem;
+
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+
+  color-scheme: light;
+  interpolate-size: allow-keywords;
+  text-wrap: pretty;
+  overflow-wrap: break-word;
+  font-synthesis: none;
+  -webkit-font-smoothing: antialiased;
+  -webkit-text-size-adjust: 100%;
+  -webkit-tap-highlight-color: transparent;
+  scroll-padding-block-start: calc(var(--bar) + 1.5rem);
+}
+
+*, *::before, *::after { box-sizing: border-box; min-inline-size: 0; }
+
+body {
+  margin: 0;
+  min-block-size: 100svh;
+  overflow-x: clip;
+  font: 500 var(--step-0)/1.6 "Zen Maru Gothic", ui-rounded, "Hiragino Maru Gothic ProN", system-ui, sans-serif;
+  color: var(--ink);
+  /* What shows when a page is pulled further than it goes. */
+  background: linear-gradient(var(--sky) 50%, var(--night) 50%);
+}
+
+h1, h2, h3, p, ul, ol, figure, fieldset { margin: 0; padding: 0; border: 0; }
+ul, ol { list-style: none; }
+h1, h2, .goodnight { font-family: "Bagel Fat One", "Zen Maru Gothic", sans-serif; font-weight: 400; line-height: 1.02; text-wrap: balance; letter-spacing: 0.015em; }
+h2 { font-size: var(--step-2); }
+h3 { font-size: var(--step-1); font-weight: 700; line-height: 1.25; }
+canvas, svg, video { display: block; max-inline-size: 100%; }
+button, a, summary { touch-action: manipulation; }
+button { font: inherit; color: inherit; user-select: none; -webkit-user-select: none; cursor: pointer; }
+input { font: inherit; font-size: max(16px, 1em); color: inherit; }
+a { color: inherit; }
+:focus-visible { outline: 3px solid var(--plum); outline-offset: 3px; }
+
+.defs { position: absolute; }
+.visually-hidden { position: absolute; inline-size: 1px; block-size: 1px; overflow: clip; clip-path: inset(50%); white-space: nowrap; }
+.skip { position: fixed; inset-block-start: 0.5rem; inset-inline-start: 0.5rem; z-index: 60; padding: 0.5rem 1rem; border-radius: 0.75rem; background: var(--paper); translate: 0 -5rem; }
+.skip:focus-visible { translate: 0 0; }
+
+/* The cat goes over everything, and gets in the way of nothing. */
+#cat { position: fixed; inset: 0; inline-size: 100vw; block-size: 100dvh; max-inline-size: none; pointer-events: none; z-index: 40; }
+.over-cat, .over-cat * { cursor: grab !important; }
+.has-laser, .has-laser *, .is-snatched, .is-snatched * { cursor: none !important; }
+
+/* MARK: Parts */
+
+.button {
+  --fill: var(--ginger);
+  display: inline-block;
+  padding: 0.9em 1.5em;
+  border: 2px solid color-mix(in oklab, var(--fill), var(--plum) 52%);
+  border-radius: 1.6em;
+  background: var(--fill);
+  box-shadow: var(--puff);
+  color: var(--ink);
+  font-weight: 700;
+  line-height: 1.2;
+  text-align: center;
+  text-decoration: none;
+}
+.button.quiet { --fill: var(--paper); }
+.button.small { padding: 0.32em 0.95em; font-size: var(--step--1); border-width: 1.5px; box-shadow: inset -2px -2px 0 var(--shade), inset 1px 2px 0 var(--light); }
+.button.big { padding: 1.05em 1.9em; font-size: var(--step-1); }
+.button:active { transform: scale(0.96); }
+@media (hover: hover) and (pointer: fine) { .button:hover { background: color-mix(in oklab, var(--fill), white 22%); } }
+@media (prefers-reduced-motion: no-preference) { .button { transition: transform 140ms var(--ease-out), background-color 160ms var(--ease-out); } }
+
+.link { padding: 0; border: 0; background: none; font-weight: 700; text-decoration: underline; text-underline-offset: 0.2em; }
+
+.window {
+  --edge: color-mix(in oklab, var(--paper), var(--plum) 55%);
+  border: 2px solid var(--edge);
+  border-radius: 1.5rem;
+  background: var(--paper);
+  box-shadow: inset -4px -5px 0 oklch(45% 0.13 335 / 0.07), 0 1.25rem 2.5rem -1rem oklch(35% 0.09 300 / 0.35);
+  overflow: clip;
+}
+.titlebar { padding-block: 0.55rem; border-block-end: 2px solid var(--edge); background: var(--paper-deep); font-size: var(--step--1); font-weight: 700; text-align: center; }
+
+.intro { display: grid; gap: 1rem; max-inline-size: 38rem; }
+
+/* MARK: Menu bar, with the notch the cat comes out of */
+
+.menubar {
+  position: sticky; inset-block-start: 0; z-index: 30;
+  display: grid; grid-template-columns: 1fr auto 1fr; align-items: center;
+  block-size: var(--bar);
+  padding-inline: var(--gutter);
+  background: color-mix(in oklab, var(--paper) 84%, transparent);
+  -webkit-backdrop-filter: blur(14px) saturate(1.3);
+  backdrop-filter: blur(14px) saturate(1.3);
+  font-size: var(--step--1);
+}
+.menubar-side { display: flex; align-items: center; gap: clamp(0.75rem, 1.6vw, 1.5rem); white-space: nowrap; }
+.menubar-side.end { justify-content: end; }
+.menubar nav { display: flex; gap: inherit; }
+.menubar nav a, .brand { text-decoration: none; }
+.brand { display: inline-flex; align-items: center; gap: 0.4em; font-weight: 700; }
+.brand svg, .tray svg { inline-size: 1.3em; block-size: 1.3em; fill: currentColor; flex: none; }
+.tray { position: relative; display: grid; place-items: center; inline-size: 2rem; block-size: 1.75rem; border: 0; border-radius: 0.5rem; background: none; }
+.tray::after { content: ""; position: absolute; inset: -0.5rem -0.4rem; }
+.clock { font-variant-numeric: tabular-nums; }
+@media (hover: hover) and (pointer: fine) {
+  .tray:hover, .menu button:hover { background: color-mix(in oklab, var(--ginger) 45%, transparent); }
+  .menubar nav a:hover { text-decoration: underline; text-underline-offset: 0.3em; }
+}
+
+.notch { position: relative; align-self: start; inline-size: clamp(9.5rem, 15vw, 13rem); block-size: calc(var(--bar) - 2px); border-radius: 0 0 0.9rem 0.9rem; background: black; }
+.notch::before, .notch::after { content: ""; position: absolute; inset-block-start: 0; inline-size: 0.5rem; block-size: 0.5rem; }
+.notch::before { inset-inline-end: 100%; background: radial-gradient(circle at 0 100%, transparent 0.5rem, black calc(0.5rem + 0.5px)); }
+.notch::after { inset-inline-start: 100%; background: radial-gradient(circle at 100% 100%, transparent 0.5rem, black calc(0.5rem + 0.5px)); }
+.notch i { position: absolute; inset: 0; margin: auto; inline-size: 0.5rem; block-size: 0.5rem; border-radius: 50%; background: oklch(27% 0.04 265); }
+
+.menu {
+  position: fixed; inset: calc(var(--bar) + 0.25rem) var(--gutter) auto auto;
+  inline-size: 14rem; margin: 0; padding: 0.4rem;
+  border: 2px solid color-mix(in oklab, var(--paper), var(--plum) 55%); border-radius: 1rem;
+  background: var(--paper); color: inherit; font-size: var(--step--1);
+  box-shadow: 0 1rem 2rem -0.75rem oklch(35% 0.09 300 / 0.4);
+}
+.menu button { inline-size: 100%; padding: 0.5rem 0.75rem; border: 0; border-radius: 0.6rem; background: none; text-align: start; font-weight: 700; }
+.menu button:active { background: var(--ginger); }
+.menu hr { margin: 0.35rem 0.75rem; border: 0; border-block-start: 2px solid var(--paper-deep); }
+
+/* MARK: Morning */
+
+main {
+  display: block;
+  /* From morning to evening, once down the page. */
+  background: linear-gradient(in oklab to bottom,
+    var(--sky) 0, oklch(93% 0.045 225) 1100px, oklch(95.5% 0.04 95) 32%, oklch(92% 0.075 80) 56%,
+    oklch(86% 0.095 45) 76%, oklch(74% 0.115 10) 90%, oklch(52% 0.13 330) 97%, oklch(39% 0.105 305) 100%);
+}
+
+.hero {
+  position: relative; isolation: isolate;
+  display: grid; justify-items: center; align-content: start; gap: 1.5rem;
+  /* Room for the cat to hang around in. */
+  padding: clamp(10.5rem, 25svh, 14rem) var(--gutter) 4rem;
+  text-align: center;
+  overflow-x: clip;
+}
+.hero h1 { max-inline-size: 12.5em; font-size: var(--step-3); }
+.hero .lead { max-inline-size: 34rem; text-wrap: balance; }
+.still { position: absolute; inset-block-start: 0; inline-size: 20rem; aspect-ratio: 320 / 200; }
+.actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.75rem; }
+.hint { font-size: var(--step--1); color: var(--ink-soft); }
+[data-coarse] { display: none; }
+@media (pointer: coarse) { [data-coarse] { display: block; } [data-fine] { display: none; } }
+
+.wobbly span { display: inline-block; white-space: nowrap; }
+.wobbly i { display: inline-block; font-style: normal; transform-origin: 50% 90%; }
+@media (prefers-reduced-motion: no-preference) {
+  .wobbly i.bopped { animation: bopped 700ms var(--ease-out); }
+  @keyframes bopped {
+    0% { transform: none; }
+    16% { transform: translateY(0.06em) scale(1.12, 0.8) rotate(var(--tip)); }
+    42% { transform: translateY(-0.07em) scale(0.94, 1.09) rotate(calc(var(--tip) * -0.7)); }
+    68% { transform: scale(1.03, 0.97) rotate(calc(var(--tip) * 0.3)); }
+    100% { transform: none; }
+  }
+}
+
+.cloud, symbol { overflow: visible; }
+.cloud { position: absolute; z-index: -1; inline-size: var(--wide); block-size: auto; aspect-ratio: 240 / 110; }
+.cloud-line { fill: none; stroke: oklch(74% 0.075 240); stroke-width: 5; stroke-linejoin: round; }
+.cloud-fill { fill: oklch(99% 0.008 230); }
+.cloud-shade { fill: oklch(90% 0.035 240); }
+.cloud.one { --wide: clamp(8rem, 17vw, 17rem); inset: 17% auto auto 4%; }
+.cloud.two { --wide: clamp(6rem, 11vw, 11rem); inset: 11% 9% auto auto; }
+.cloud.three { --wide: clamp(7rem, 14vw, 14rem); inset: auto -2% 12% auto; }
+
+/* MARK: Film */
+
+.film { padding-inline: var(--gutter); }
+.film .window { max-inline-size: 72rem; margin-inline: auto; border-radius: 1.75rem; }
+.film .screen { position: relative; }
+.film video { inline-size: 100%; block-size: auto; aspect-ratio: 16 / 9; background: var(--sky); }
+.sound { position: absolute; inset: auto auto clamp(0.75rem, 2.5vw, 1.75rem) clamp(0.75rem, 2.5vw, 1.75rem); font-size: var(--step--1); }
+.is-loud .sound { display: none; }
+
+/* MARK: A day */
+
+.day, .yours, .diary, .versus, .manners, .adopt, .questions {
+  --content: 72rem;
+  inline-size: min(100% - var(--gutter) * 2, var(--content));
+  margin-inline: auto;
+  padding-block-start: var(--space-section);
+}
+
+.scenes { display: grid; grid-template-columns: repeat(12, 1fr); gap: clamp(2.5rem, 5vw, 4.5rem) clamp(1.25rem, 2.5vw, 2.25rem); margin-block-start: clamp(2rem, 4vw, 3.5rem); }
+.scene { grid-column: span 5; display: grid; align-content: start; grid-template-columns: auto 1fr; gap: 0.25rem 0.9rem; }
+.scene.wide { grid-column: span 7; }
+.scene .screen { grid-column: 1 / -1; block-size: clamp(15rem, 27vw, 23rem); margin-block-end: 0.9rem; border: 2px solid color-mix(in oklab, var(--sky), var(--plum) 58%); border-radius: 1.5rem; background: var(--sky); overflow: clip; }
+.scene canvas { inline-size: 100%; block-size: 100%; }
+.scene time { font-weight: 700; font-variant-numeric: tabular-nums; line-height: calc(var(--step-1) * 1.25); color: var(--ink-soft); }
+.scene p { grid-column: 1 / -1; max-inline-size: 32rem; }
+@media (width < 48rem) { .scene, .scene.wide { grid-column: 1 / -1; } .scene .screen { block-size: 17rem; } }
+
+/* MARK: Make it yours */
+
+.studio { display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(19rem, 1fr); align-items: start; gap: clamp(1.25rem, 2.5vw, 2.25rem); margin-block-start: clamp(2rem, 4vw, 3.5rem); }
+@media (width < 60rem) { .studio { grid-template-columns: minmax(0, 1fr); } }
+
+.mac { position: sticky; inset-block-start: calc(var(--bar) + 1.5rem); }
+@media (width < 60rem) { .mac { position: static; } }
+.mac .screen { position: relative; aspect-ratio: 16 / 10.5; margin-inline: 4%; padding: 0.7rem; border-radius: 1.6rem 1.6rem 0.5rem 0.5rem; background: oklch(21% 0.02 300); }
+.mac canvas#studio { inline-size: 100%; block-size: 100%; border-radius: 0.95rem 0.95rem 0.2rem 0.2rem; touch-action: pan-y; }
+.mac .screen::after { content: ""; position: absolute; inset: 100% -4.3% auto; block-size: 0.95rem; border-radius: 0.2rem 0.2rem 1rem 1rem; background: oklch(80% 0.012 270); box-shadow: inset 0 -5px 0 oklch(68% 0.018 270), inset 0 0 0 1.5px oklch(58% 0.02 280); }
+.toys { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.75rem; margin-block-start: 2.75rem; }
+.toys button { display: grid; justify-items: center; gap: 0.1rem; inline-size: 6.5rem; padding: 0.6rem 0.5rem 0.7rem; border: 2px solid color-mix(in oklab, var(--paper), var(--plum) 50%); border-radius: 1.25rem; background: var(--paper); box-shadow: var(--puff); font-weight: 700; line-height: 1.2; }
+.toys button:active { transform: scale(0.96); }
+.toys canvas { inline-size: 4rem; block-size: 3rem; }
+
+.settings { container-type: inline-size; }
+.fields { display: grid; gap: 1.4rem; padding: 1.4rem; }
+.field { display: grid; gap: 0.6rem; }
+.field > span, .field legend { padding: 0; font-weight: 700; }
+.field legend { display: flex; gap: 0.5rem; margin-block-end: 0.6rem; }
+.field output { font-weight: 500; color: var(--ink-soft); }
+.field input[type="text"] { inline-size: 100%; padding: 0.6rem 0.9rem; border: 2px solid color-mix(in oklab, var(--paper), var(--plum) 45%); border-radius: 0.9rem; background: white; font-weight: 700; }
+.field input::placeholder { color: color-mix(in oklab, var(--ink) 58%, white); opacity: 1; }
+.coats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.4rem; }
+@container (inline-size > 30rem) { .coats { grid-template-columns: repeat(6, 1fr); } }
+.paws { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.4rem; }
+.swatch { position: relative; border-radius: 1rem; background: oklch(91% 0.045 232); overflow: clip; cursor: pointer; }
+.swatch input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
+.swatch canvas { inline-size: 100%; block-size: auto; aspect-ratio: 1; pointer-events: none; }
+.paws .swatch canvas { aspect-ratio: 5 / 6; }
+.swatch::after { content: ""; position: absolute; inset: 0; border: 2px solid transparent; border-radius: inherit; pointer-events: none; }
+.swatch:has(:checked) { background: oklch(88% 0.1 70); }
+.swatch:has(:checked)::after { border: 3px solid var(--plum); }
+.swatch:has(:focus-visible) { outline: 3px solid var(--plum); outline-offset: 2px; }
+.tricks { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.tricks button { padding: 0.4rem 0.8rem; border: 2px solid color-mix(in oklab, var(--paper), var(--plum) 28%); border-radius: 1rem; background: white; font-size: var(--step--1); font-weight: 700; line-height: 1.3; }
+.tricks button:active { transform: scale(0.96); background: var(--ginger); }
+@media (hover: hover) and (pointer: fine) { .tricks button:hover, .toys button:hover { background: oklch(94% 0.05 75); } .swatch:hover { background: oklch(88% 0.065 232); } }
+
+/* MARK: Diary */
+
+.spread { position: relative; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr)); margin-block-start: clamp(2rem, 4vw, 3.5rem); border: 2px solid color-mix(in oklab, var(--paper), var(--plum) 55%); border-radius: 1.5rem; background: var(--paper); box-shadow: inset -4px -5px 0 oklch(45% 0.13 335 / 0.07); overflow: clip; }
+.spread .page { --line: 2.4rem; padding: 1.75rem clamp(1.25rem, 3vw, 2.75rem) 2.25rem; }
+.spread .page + .page { background: linear-gradient(to right, oklch(45% 0.13 335 / 0.09), transparent 1.5rem); }
+@media (width < 52rem) { .spread .page + .page { background: none; border-block-start: 2px dashed oklch(45% 0.13 335 / 0.2); } }
+.page .date { font-weight: 700; color: var(--ink-soft); }
+.lines { min-block-size: calc(var(--line) * 7); margin-block-start: 0.5rem; background: repeating-linear-gradient(to bottom, transparent 0 calc(var(--line) - 2px), oklch(83% 0.05 232) calc(var(--line) - 2px) var(--line)); line-height: var(--line); }
+.lines li { white-space: nowrap; overflow: clip; text-overflow: ellipsis; }
+.shelf { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.75rem; margin-block: 1rem; }
+.shelf li { display: grid; justify-items: center; gap: 0.3rem; font-size: var(--step--1); line-height: 1.2; text-align: center; }
+.shelf li::before { content: ""; grid-area: 1 / 1; inline-size: 100%; aspect-ratio: 1; border-radius: 1rem; background: var(--paper-deep); }
+.shelf canvas { grid-area: 1 / 1; inline-size: 100%; block-size: auto; aspect-ratio: 1; }
+.shelf li:not(.is-found) { color: var(--ink-soft); }
+.shelf li:not(.is-found) canvas { filter: brightness(0) opacity(0.12); }
+@media (prefers-reduced-motion: no-preference) { .shelf li.is-new canvas { animation: found 600ms var(--ease-out); } @keyframes found { from { transform: scale(0.95) rotate(-8deg); } 45% { transform: scale(1.06) rotate(5deg); } } }
+
+/* MARK: The other kind */
+
+.versus { --content: 62rem; display: grid; gap: clamp(1.5rem, 3vw, 2.5rem); }
+.versus table { inline-size: 100%; border-collapse: separate; border-spacing: 0; line-height: 1.35; }
+.versus :is(th, td) { padding: 0.95rem clamp(0.6rem, 2vw, 1.5rem); text-align: start; vertical-align: top; font-weight: 500; inline-size: 33.3%; }
+.versus tbody :is(th, td) { border-block-start: 2px solid oklch(45% 0.1 50 / 0.16); }
+.versus tbody th { padding-inline-start: 0; }
+.versus thead th { font-size: var(--step-1); font-weight: 700; }
+.versus .ours { background: var(--paper); font-weight: 700; border-inline: 2px solid color-mix(in oklab, var(--paper), var(--plum) 55%); }
+.versus thead .ours { border-block-start: 2px solid color-mix(in oklab, var(--paper), var(--plum) 55%); border-radius: 1.5rem 1.5rem 0 0; }
+.versus tbody tr:last-child .ours { border-block-end: 2px solid color-mix(in oklab, var(--paper), var(--plum) 55%); border-radius: 0 0 1.5rem 1.5rem; }
+
+.manners { display: grid; gap: clamp(1.5rem, 3vw, 2.5rem); }
+.manners ul { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr)); gap: 1.5rem clamp(1.5rem, 4vw, 3.5rem); }
+.manners li { display: grid; align-content: start; gap: 0.4rem; }
+
+/* MARK: Adoption */
+
+.adopt { --content: 66rem; }
+.certificate {
+  position: relative; display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: clamp(1.5rem, 4vw, 3.5rem);
+  padding: clamp(1.25rem, 3.5vw, 3rem);
+  border: 2px solid color-mix(in oklab, var(--paper), var(--plum) 55%); border-radius: 2rem;
+  background: var(--paper);
+  box-shadow: inset -5px -6px 0 oklch(45% 0.13 335 / 0.08), inset 0 0 0 0.7rem var(--paper), inset 0 0 0 calc(0.7rem + 2px) color-mix(in oklab, var(--paper), var(--ginger) 75%), 0 2rem 3.5rem -1.5rem oklch(35% 0.12 340 / 0.45);
+}
+.portrait { align-self: center; border: 2px solid color-mix(in oklab, var(--sky), var(--plum) 50%); border-radius: 1.5rem; background: var(--sky); overflow: clip; }
+.portrait canvas { inline-size: 100%; block-size: auto; aspect-ratio: 4 / 5; }
+.deed { position: relative; display: grid; align-content: center; gap: 1.4rem; }
+.certificate h2 { font-size: var(--step-1); }
+.oath { max-inline-size: 30rem; }
+.cat-name { display: block; margin-block-end: 0.35rem; font: 400 var(--step-3)/1 "Bagel Fat One", sans-serif; letter-spacing: 0.015em; overflow-wrap: anywhere; }
+.fee { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem 1.75rem; }
+.fee strong { font: 400 var(--step-2)/1 "Bagel Fat One", sans-serif; }
+.fee p { display: grid; }
+.fee p span { font-size: var(--step--1); }
+.needs, .elsewhere { font-size: var(--step--1); color: var(--ink-soft); }
+.stamp { position: absolute; inset-block-start: -1rem; inset-inline-end: 0; inline-size: clamp(5.5rem, 11vw, 9rem); aspect-ratio: 1; rotate: 14deg; opacity: 0; pointer-events: none; }
+.is-stamped .stamp { opacity: 0.8; }
+@media (prefers-reduced-motion: no-preference) { .is-stamped .stamp { animation: stamped 320ms var(--ease-out); } @keyframes stamped { from { opacity: 0; scale: 1.5; } } }
+@media (width < 46rem) { .certificate { grid-template-columns: minmax(0, 1fr); } .portrait canvas { aspect-ratio: 5 / 4; } .deed { padding: 0 0.5rem 0.75rem; } }
+
+/* MARK: Questions */
+
+.questions { --content: 48rem; display: grid; gap: clamp(1.5rem, 3vw, 2.5rem); padding-block-end: clamp(9rem, 18vw, 16rem); }
+.questions details + details { border-block-start: 2px solid var(--paper-deep); }
+.questions summary { display: flex; justify-content: space-between; gap: 1rem; padding: 1rem clamp(1.1rem, 3vw, 1.75rem); list-style: none; font-weight: 700; cursor: pointer; }
+.questions summary::-webkit-details-marker { display: none; }
+.questions summary::after { content: ""; flex: none; align-self: center; inline-size: 0.6rem; block-size: 0.6rem; margin-inline-end: 0.2rem; border: solid var(--plum); border-width: 0 3px 3px 0; border-radius: 2px; rotate: 45deg; translate: 0 -0.15rem; }
+.questions details[open] summary::after { rotate: 225deg; translate: 0 0.15rem; }
+.questions summary:active { background: var(--paper-deep); }
+.questions summary:focus-visible { outline-offset: -5px; border-radius: 1.4rem; }
+.questions details p { padding: 0 clamp(1.1rem, 3vw, 1.75rem) 1.25rem; max-inline-size: 40rem; }
+details::details-content { block-size: 0; overflow: clip; }
+details[open]::details-content { block-size: auto; }
+@media (prefers-reduced-motion: no-preference) {
+  details::details-content { transition: block-size 0.28s var(--ease-out), content-visibility 0.28s allow-discrete; }
+  .questions summary::after { transition: rotate 0.2s var(--ease-out), translate 0.2s var(--ease-out); }
+}
+
+/* MARK: Night */
+
+.night { position: relative; display: grid; justify-items: center; align-content: end; gap: 1.5rem; padding: clamp(9rem, 22svh, 14rem) var(--gutter) 3rem; background: linear-gradient(in oklab to bottom, oklch(39% 0.105 305), var(--night) 60%); color: oklch(94% 0.025 85); text-align: center; }
+.goodnight { font-size: var(--step-3); }
+.stars { position: absolute; inset: 0; inline-size: 100%; block-size: 100%; fill: oklch(93% 0.05 90); pointer-events: none; }
+.night > :not(.stars) { position: relative; }
+.night .small { font-size: var(--step--1); color: oklch(80% 0.04 290); }
+.moon { inline-size: clamp(4rem, 8vw, 7rem); fill: oklch(92% 0.075 92); stroke: oklch(68% 0.08 70); stroke-width: 2.5; }
+
+@media (width < 60rem) { .menubar nav { display: none; } }
+@media (width < 34rem) {
+  :root { --bar: 2.75rem; }
+  .clock { display: none; }
+  .menubar { padding-inline: 0.75rem; }
+  .notch { inline-size: 8.25rem; }
+  .brand span { max-inline-size: 4.5rem; overflow: clip; text-overflow: ellipsis; }
+  .hero { padding-block-start: 11rem; }
+  .shelf { gap: 0.5rem; }
+}

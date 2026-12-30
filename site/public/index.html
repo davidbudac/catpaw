@@ -1,0 +1,253 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Tommi, a cat for your Mac</title>
+<meta name="description" content="A small cat that lives behind the edge of your screen. It bats at your cursor, steals it now and then, brings you presents and yawns at bedtime.">
+<meta name="theme-color" content="#a9d6f5">
+<meta property="og:title" content="Tommi, a cat for your Mac">
+<meta property="og:description" content="A small cat that lives behind the edge of your screen.">
+<meta property="og:image" content="media/share.jpg">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="media/icon.svg" type="image/svg+xml">
+<link rel="preload" href="fonts/bagel-fat-one.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/zen-maru-500.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="cat.wasm" as="fetch" type="application/wasm" crossorigin>
+<link rel="stylesheet" href="styles.css">
+<script type="module" src="app.js"></script>
+</head>
+<body>
+
+<svg width="0" height="0" aria-hidden="true" focusable="false" class="defs">
+  <symbol id="paw" viewBox="0 0 24 24"><path d="M12 11.2c-3.3 0-6.6 3.4-6.6 6.3 0 2 1.5 3 3.2 3 1.3 0 2.1-.7 3.4-.7s2.1.7 3.4.7c1.7 0 3.2-1 3.2-3 0-2.9-3.3-6.3-6.6-6.3z"/><ellipse cx="4.2" cy="10.8" rx="2.2" ry="2.9" transform="rotate(-24 4.2 10.8)"/><ellipse cx="9" cy="6" rx="2.3" ry="3.2" transform="rotate(-7 9 6)"/><ellipse cx="15" cy="6" rx="2.3" ry="3.2" transform="rotate(7 15 6)"/><ellipse cx="19.8" cy="10.8" rx="2.2" ry="2.9" transform="rotate(24 19.8 10.8)"/></symbol>
+  <symbol id="cloud" viewBox="0 0 240 110"><path class="cloud-line" d="M46 100a34 34 0 0 1-4-67.5A44 44 0 0 1 124 22a36 36 0 0 1 56 16 32 32 0 0 1 14 62z"/><path class="cloud-fill" d="M46 100a34 34 0 0 1-4-67.5A44 44 0 0 1 124 22a36 36 0 0 1 56 16 32 32 0 0 1 14 62z"/><path class="cloud-shade" d="M46 100a34 34 0 0 1-31-20c10 9 24 11 36 8 14 7 34 8 48-1 16 9 40 8 54-2 20 6 48 2 61-24 6 22-10 39-28 39z"/></symbol>
+</svg>
+
+<a class="skip" href="#adopt">Skip to adoption</a>
+
+<header class="menubar">
+  <div class="menubar-side">
+    <a class="brand" href="#top"><svg aria-hidden="true"><use href="#paw"/></svg><span data-name>Tommi</span></a>
+    <nav aria-label="Page">
+      <a href="#film">Film</a>
+      <a href="#day">A day</a>
+      <a href="#yours">Make it yours</a>
+      <a href="#questions">Questions</a>
+    </nav>
+  </div>
+  <div class="notch" aria-hidden="true"><i></i></div>
+  <div class="menubar-side end">
+    <button class="tray" type="button" popovertarget="tray" aria-label="Cat menu"><svg aria-hidden="true"><use href="#paw"/></svg></button>
+    <time class="clock" aria-hidden="true"></time>
+    <a class="button small" href="#adopt">Adopt</a>
+  </div>
+</header>
+
+<div id="tray" popover class="menu">
+  <button type="button" data-toy="treat">Give a treat</button>
+  <button type="button" data-toy="yarn">Ball of yarn</button>
+  <button type="button" data-toy="laser">Laser pointer</button>
+  <hr>
+  <button type="button" data-nap aria-pressed="false">Nap for an hour</button>
+</div>
+
+<main id="top">
+
+  <section class="hero">
+    <svg class="cloud one" aria-hidden="true"><use href="#cloud"/></svg>
+    <svg class="cloud two" aria-hidden="true"><use href="#cloud"/></svg>
+    <svg class="cloud three" aria-hidden="true"><use href="#cloud"/></svg>
+    <h1 class="wobbly">A cat lives behind the edge of your screen</h1>
+    <p class="lead"><span data-name>Tommi</span> is a small cat for your Mac. Now and then a paw comes out and bats at your cursor. Or a face, to see what you’re up to.</p>
+    <div class="actions">
+      <a class="button" href="#adopt">Adopt <span data-name>Tommi</span></a>
+      <a class="button quiet" href="#film">Watch the film</a>
+    </div>
+    <p class="hint" data-fine>Go on, move your cursor up there. Or double-click anywhere.</p>
+    <p class="hint" data-coarse>Go on, pet the cat. Or tap twice anywhere.</p>
+  </section>
+
+  <section class="film" id="film" aria-label="Film">
+    <figure class="window">
+      <figcaption class="titlebar"><span data-name>Tommi</span>, the film</figcaption>
+      <div class="screen">
+        <video id="movie" width="1920" height="1080" poster="media/film.jpg" preload="metadata" muted loop playsinline>
+          <source src="media/film.mp4" type="video/mp4">
+        </video>
+        <button class="button sound" type="button">Play with sound</button>
+      </div>
+    </figure>
+  </section>
+
+  <section class="day" id="day">
+    <header class="intro">
+      <h2>A day with a cat in it</h2>
+      <p>You work. <span data-name>Tommi</span> hides, mostly. Then, when you’ve almost forgotten, there’s a paw.</p>
+    </header>
+    <ol class="scenes">
+      <li class="scene wide" data-scene="morning">
+        <div class="screen"><canvas aria-hidden="true"></canvas></div>
+        <time datetime="08:57">8:57</time>
+        <h3>Hello</h3>
+        <p>Open your Mac in the morning and a paw waves. Click it for a high five.</p>
+      </li>
+      <li class="scene" data-scene="boop">
+        <div class="screen"><canvas aria-hidden="true"></canvas></div>
+        <time datetime="10:20">10:20</time>
+        <h3>Boop</h3>
+        <p>You double-clicked something. Someone had to come and look.</p>
+      </li>
+      <li class="scene" data-scene="lunch">
+        <div class="screen"><canvas aria-hidden="true"></canvas></div>
+        <time datetime="13:05">13:05</time>
+        <h3>Lunch</h3>
+        <p>Drop a fish from the menu. It won’t be there for long.</p>
+      </li>
+      <li class="scene wide" data-scene="heist">
+        <div class="screen"><canvas aria-hidden="true"></canvas></div>
+        <time datetime="15:40">15:40</time>
+        <h3>The cursor incident</h3>
+        <p>First only the toes show. Come too close and your cursor is gone. You get it back in less than a second.</p>
+      </li>
+      <li class="scene wide" data-scene="present">
+        <div class="screen"><canvas aria-hidden="true"></canvas></div>
+        <time datetime="17:12">17:12</time>
+        <h3>For you</h3>
+        <p>Every few hours, a present. A button, a feather, somebody’s key. Click it to keep it.</p>
+      </li>
+      <li class="scene" data-scene="bedtime">
+        <div class="screen"><canvas aria-hidden="true"></canvas></div>
+        <time datetime="23:08">23:08</time>
+        <h3>Bedtime</h3>
+        <p>After eleven, the face that comes out mostly yawns. It has a point.</p>
+      </li>
+    </ol>
+  </section>
+
+  <section class="yours" id="yours">
+    <header class="intro">
+      <h2>Make it yours</h2>
+      <p>Twelve coats, four kinds of paw, and any name you like. A cat won’t answer to it anyway.</p>
+    </header>
+    <div class="studio">
+      <div class="mac">
+        <div class="screen"><canvas id="studio" tabindex="-1" aria-label="A Mac with your cat in it"></canvas></div>
+        <div class="toys" role="group" aria-label="Toys">
+          <button type="button" data-play="treat"><canvas data-toy-icon="treat" aria-hidden="true"></canvas>Fish</button>
+          <button type="button" data-play="yarn"><canvas data-toy-icon="yarn" aria-hidden="true"></canvas>Yarn</button>
+          <button type="button" data-play="laser"><canvas data-toy-icon="laser" aria-hidden="true"></canvas>Laser</button>
+        </div>
+      </div>
+      <form class="window settings" autocomplete="off">
+        <div class="titlebar" aria-hidden="true">Settings</div>
+        <div class="fields">
+          <label class="field">
+            <span>Name</span>
+            <input id="name" name="cat" type="text" maxlength="14" placeholder="Tommi" spellcheck="false" enterkeyhint="done">
+          </label>
+          <fieldset class="field">
+            <legend>Coat <output id="coat-name">Ginger</output></legend>
+            <div class="coats"></div>
+          </fieldset>
+          <fieldset class="field">
+            <legend>Paws <output id="paw-name">Chubby</output></legend>
+            <div class="paws"></div>
+          </fieldset>
+          <fieldset class="field">
+            <legend>Ask for something</legend>
+            <div class="tricks"></div>
+          </fieldset>
+        </div>
+      </form>
+    </div>
+  </section>
+
+  <section class="diary" id="diary">
+    <header class="intro">
+      <h2><span data-name>Tommi</span> keeps a diary</h2>
+      <p>In the app it’s in the menu, with everything the cat remembers about you. This one started when you opened this page.</p>
+    </header>
+    <div class="spread">
+      <div class="page">
+        <p class="date"></p>
+        <ul class="lines" aria-live="polite"></ul>
+      </div>
+      <div class="page">
+        <h3>Things <span data-name>Tommi</span> gave you</h3>
+        <ul class="shelf"></ul>
+        <p class="shelf-note">Nothing yet. Stay a little.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="versus">
+    <h2>Easier than the other kind</h2>
+    <table>
+      <thead><tr><td></td><th scope="col">A regular cat</th><th scope="col" class="ours" data-name>Tommi</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">Purrs when petted</th><td>If in the mood</td><td class="ours">Yes, through your trackpad</td></tr>
+        <tr><th scope="row">Hair on the sofa</th><td>All of it</td><td class="ours">None</td></tr>
+        <tr><th scope="row">Walks on the keyboard</th><td>During calls</td><td class="ours">Legs too short</td></tr>
+        <tr><th scope="row">Wants breakfast</th><td>At five</td><td class="ours">Whenever you feel like it</td></tr>
+        <tr><th scope="row">Steals your things</th><td>Yes</td><td class="ours">Yes, but only borrows them</td></tr>
+        <tr><th scope="row">Naps when you ask</th><td>No</td><td class="ours">Yes, for an hour</td></tr>
+        <tr><th scope="row">Listens to you</th><td>No</td><td class="ours">No</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section class="manners">
+    <h2>House-trained</h2>
+    <ul>
+      <li><h3>Leaves your work alone</h3><p>It never clicks, types or opens anything. While you’re dragging something, it keeps its paws to itself.</p></li>
+      <li><h3>Asks for nothing</h3><p>No account, no sign-up, no permissions to grant. It goes online once a day, to see if there’s a newer cat.</p></li>
+      <li><h3>Weighs nothing</h3><p>While it hides, your Mac isn’t doing any work for it. Your battery won’t notice.</p></li>
+    </ul>
+  </section>
+
+  <section class="adopt" id="adopt">
+    <article class="certificate">
+      <div class="portrait"><canvas id="portrait" aria-hidden="true"></canvas></div>
+      <div class="deed">
+        <h2>Certificate of adoption</h2>
+        <p class="oath"><b class="cat-name" data-name>Tommi</b> <span><span data-coat>A ginger cat</span> with <span data-paw>chubby</span> paws. From today it may live behind the edge of your Mac’s screen.</span></p>
+        <div class="fee">
+          <p><strong data-price></strong> <span>once. No subscription, no vet.</span></p>
+          <a class="button big" data-buy href="#adopt">Adopt <span data-name>Tommi</span></a>
+        </div>
+        <p class="needs">For Macs with an Apple chip and macOS 14 or newer.</p>
+        <p class="elsewhere" hidden><span data-name>Tommi</span> only lives on Macs. <button type="button" class="link" data-share>Send this page to yours</button></p>
+        <canvas class="stamp" aria-hidden="true"></canvas>
+      </div>
+    </article>
+  </section>
+
+  <section class="questions" id="questions">
+    <h2>Questions</h2>
+    <div class="window">
+      <details name="q"><summary>Will it get in my way?</summary><p>Not much. The cat comes out for a few seconds and goes home. It may answer when you double-click, and does something of its own every four to nine minutes. You can turn both down, or off, and there’s always “Nap for an hour” in the menu.</p></details>
+      <details name="q"><summary>Will it work on my Mac?</summary><p>Click the Apple in the top left corner of your screen and choose About This Mac. If it says Chip: Apple M1, or any other M, and macOS 14 or higher, you’re good.</p></details>
+      <details name="q"><summary>Does it make noise?</summary><p>No. If your trackpad can click back, you’ll feel it purr while you pet it. That’s all.</p></details>
+      <details name="q"><summary>What does it know about me?</summary><p>How often you’ve petted it. The diary stays on your Mac, and nobody else gets to read it.</p></details>
+      <details name="q"><summary>My Mac has no notch</summary><p>Then it lives behind the edges of the screen instead. All four, if you let it.</p></details>
+      <details name="q"><summary>I get dizzy when things move</summary><p>If you’ve turned on Reduce Motion on your Mac, the cat keeps to small moves by the edge. No pouncing, no stealing.</p></details>
+      <details name="q"><summary>I think I saw a tiger</summary><p>You didn’t.</p></details>
+    </div>
+  </section>
+
+</main>
+
+<footer class="night">
+  <svg class="stars" aria-hidden="true"><circle cx="45.3%" cy="55.5%" r="1.7" opacity="0.9"/><circle cx="50.8%" cy="58.0%" r="1" opacity="0.9"/><circle cx="62.7%" cy="77.0%" r="1" opacity="0.9"/><circle cx="30.7%" cy="12.3%" r="1" opacity="0.9"/><circle cx="95.5%" cy="64.2%" r="2.2" opacity="0.5"/><circle cx="62.1%" cy="80.5%" r="1" opacity="0.35"/><circle cx="4.5%" cy="84.9%" r="2.2" opacity="0.35"/><circle cx="77.3%" cy="34.0%" r="2.2" opacity="0.5"/><circle cx="51.9%" cy="62.9%" r="1.7" opacity="0.35"/><circle cx="65.9%" cy="46.1%" r="1.3" opacity="0.9"/><circle cx="98.8%" cy="95.6%" r="1" opacity="0.7"/><circle cx="31.9%" cy="25.1%" r="1.3" opacity="0.35"/><circle cx="7.9%" cy="74.5%" r="1.7" opacity="0.35"/><circle cx="84.0%" cy="39.6%" r="1" opacity="0.35"/><circle cx="21.9%" cy="89.3%" r="1" opacity="0.9"/><circle cx="37.8%" cy="69.2%" r="1.7" opacity="0.35"/><circle cx="56.5%" cy="22.3%" r="1.3" opacity="0.7"/><circle cx="9.5%" cy="34.6%" r="1.7" opacity="0.35"/><circle cx="14.2%" cy="69.0%" r="1" opacity="0.35"/><circle cx="46.6%" cy="48.8%" r="2.2" opacity="0.5"/><circle cx="44.8%" cy="21.5%" r="1" opacity="0.9"/><circle cx="64.1%" cy="14.7%" r="1.7" opacity="0.5"/><circle cx="1.0%" cy="83.5%" r="2.2" opacity="0.7"/><circle cx="98.8%" cy="5.8%" r="1" opacity="0.9"/><circle cx="98.6%" cy="59.4%" r="2.2" opacity="0.35"/><circle cx="5.1%" cy="17.5%" r="1.7" opacity="0.7"/><circle cx="1.9%" cy="60.2%" r="1.3" opacity="0.9"/><circle cx="8.2%" cy="12.3%" r="2.2" opacity="0.5"/><circle cx="2.5%" cy="37.9%" r="2.2" opacity="0.9"/><circle cx="13.5%" cy="58.0%" r="2.2" opacity="0.5"/><circle cx="85.9%" cy="20.8%" r="1" opacity="0.7"/><circle cx="90.0%" cy="79.2%" r="1" opacity="0.5"/><circle cx="16.5%" cy="61.9%" r="2.2" opacity="0.5"/><circle cx="68.3%" cy="39.7%" r="1.7" opacity="0.35"/><circle cx="42.3%" cy="13.6%" r="1" opacity="0.7"/><circle cx="24.4%" cy="68.8%" r="1.3" opacity="0.9"/><circle cx="81.7%" cy="58.9%" r="1.3" opacity="0.5"/><circle cx="92.1%" cy="93.9%" r="1" opacity="0.5"/><circle cx="48.0%" cy="64.1%" r="2.2" opacity="0.35"/><circle cx="28.5%" cy="88.4%" r="1" opacity="0.35"/><circle cx="7.8%" cy="41.9%" r="1" opacity="0.35"/><circle cx="5.6%" cy="29.9%" r="2.2" opacity="0.5"/><circle cx="10.0%" cy="16.7%" r="1.7" opacity="0.7"/><circle cx="65.4%" cy="67.6%" r="2.2" opacity="0.5"/><circle cx="58.8%" cy="89.0%" r="1.7" opacity="0.7"/><circle cx="69.7%" cy="92.6%" r="1" opacity="0.35"/></svg>
+  <svg class="moon" viewBox="0 0 80 80" aria-hidden="true"><path d="M52 8a34 34 0 1 0 20 46A28 28 0 0 1 52 8z"/></svg>
+  <p class="goodnight">Good night</p>
+  <a class="button" href="#adopt">Adopt <span data-name>Tommi</span></a>
+  <p class="small">No cats were moved from the keyboard while making this page.</p>
+</footer>
+
+<canvas id="cat" aria-hidden="true"></canvas>
+<p class="visually-hidden" id="news" aria-live="polite"></p>
+</body>
+</html>
