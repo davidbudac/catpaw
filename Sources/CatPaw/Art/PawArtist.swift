@@ -15,22 +15,23 @@ enum PawArtist {
     /// With `palmDown` you see the back of the paw: fur and knuckles, no beans.
     /// `curl` closes the toes over something, up to 1. `fold` bends the arm and the wrist around it, in
     /// radians, and `root` is how deep the arm starts if not behind the edge.
+    /// `limb` is for an arm that bends in its own way.
     static func shapes(for pose: Pose, shoulder: Double = 0, coat: Coat, style: PawStyle, costume: Costume? = nil, palmDown: Bool = false, curl: Double = 0,
-                       fold: Double = 0, root: Double? = nil, flex: PawFlex = PawFlex(), transform: CGAffineTransform) -> [PawShape] {
+                       fold: Double = 0, root: Double? = nil, limb bent: Limb? = nil, flex: PawFlex = PawFlex(), transform: CGAffineTransform) -> [PawShape] {
         let palette = coat.palette, fur = palette.fur, isTiger = coat == .tiger
         var pose = pose
         pose.splay += flex.splay
         pose.bow += flex.bow
         let pawTint = palette.mitten ?? fur
         let metrics = isTiger ? TigerArtist.paw : style.metrics
-        let limb = Limb(pose: pose, shoulder: shoulder, fold: fold, root: root, metrics: metrics)
+        let limb = bent ?? Limb(pose: pose, shoulder: shoulder, fold: fold, root: root, metrics: metrics)
         let tube = Tube(root: limb.joints[0].distance, end: -30, surface: limb.surface(at:across:))
         // A tiger is drawn larger, but not with a thicker pen.
         let line = fur.outline, outline = Sketch.outline / coat.size
         // Between the toes: a dark line would drown in dark fur, and look dirty on a white mitten.
         let crease = palette.mitten.map { $0.isDark ? $0.lightened(by: 0.3) : palette.crease.darkened(by: 0.3).mixed(with: Tint(0x8A4A62), 0.35) }
             ?? (fur.isDark ? fur.lightened(by: 0.34) : line)
-        let isDressed = costume == .santa && !isTiger
+        let isDressed = costume == .santa && !isTiger, cloth = Self.cloth, trim = Self.trim
         var sketch = Sketch(transform: transform)
 
         // Toes can't be fanned out and closed at once.
@@ -69,7 +70,6 @@ enum PawArtist {
         }
         sketch.add(tube.side(-dark, inset: 0.1, from: 20, isTapered: true), fur.light)
         if isDressed {
-            let cloth = Tint(0xD93A3F), trim = Tint(0xFBF8F3)
             let arm = Tube(root: tube.root, end: 40) { limb.surface(at: $0, across: $1 * 1.16) }
             sketch.rim(sleeve.cloth, cloth.outline)
             sketch.rim(sleeve.trim, trim.outline)
@@ -143,6 +143,22 @@ enum PawArtist {
         sketch.add(ellipse(CGSize(width: 10, height: 5.4)), shine, CGAffineTransform(translationX: up.x + flex.beans.x, y: up.y - 4 + flex.beans.y).rotated(by: -0.6 - turn - edge).concatenating(place))
         if metrics.hasShine { sketch.add(ellipse(CGSize(width: 4.4, height: 4.4)), shine, CGAffineTransform(translationX: -up.x * 1.1 + flex.beans.x, y: -up.y * 0.6 - 5 + flex.beans.y).concatenating(place)) }
         return sketch.shapes
+    }
+
+    private static let cloth = Tint(0xD93A3F), trim = Tint(0xFBF8F3)
+    static let sleeveTints = [cloth, cloth.outline, cloth.shade, cloth.light, trim, trim.outline]
+
+    /// All that belongs to the paw and not to the arm, or that and its outline and claws.
+    static func silhouette(for pose: Pose, limb: Limb, curl: Double, coat: Coat, style: PawStyle, isWhole: Bool) -> CGPath {
+        let metrics = coat == .tiger ? TigerArtist.paw : style.metrics, place = limb.pawTransform(pose)
+        let splay = CGFloat(min(max(pose.splay, -1.2), 1.3 * (1 - curl)))
+        let grown: CGFloat = isWhole ? 4 : 0, claws = isWhole && coat == .tiger ? 2 * metrics.claw : 0, scale = 1 + grown * 0.015
+        let wide = CGAffineTransform(scaleX: scale, y: scale)
+        let toes = (0..<4).map { (ellipse(CGSize(width: metrics.toe.width + grown, height: metrics.toe.height + grown + claws)), toe($0, splay: splay, curl: curl, metrics)) }
+        let parts = [(palm(metrics), wide)] + toes + (metrics.hasFluff ? [(fluff(metrics), wide)] : [])
+        let all = CGMutablePath()
+        for part in parts { all.addPath(part.0, transform: part.1.concatenating(place)) }
+        return all
     }
 
     private static let backHairs = [(-19, -4, 0.3), (-8, 5, 0.12), (4, -3, -0.05), (15, 4, -0.18), (22, -8, -0.32)].map { (x: CGFloat, y: CGFloat, turn: CGFloat) in
@@ -305,10 +321,14 @@ struct Limb {
         var angle: CGFloat
         /// Distance back toward the shoulder from the wrist; negative in the paw.
         var distance: CGFloat
+        /// How far it can go toward either side before it would cross itself, in a tight bend.
+        var room = (left: CGFloat.infinity, right: CGFloat.infinity)
     }
 
     private(set) var joints: [Joint] = []
     private let metrics: PawStyle.Metrics
+    /// Whether it may bend more tightly than it is wide.
+    private var isSupple = false
 
     private static let pawLength: CGFloat = 40
     /// How far above the wrist a mitten ends.
@@ -325,19 +345,7 @@ struct Limb {
         let armHeading = swing * 1.12 + pose.wrist * 0.25 + fold * 0.62
         // A folded arm keeps its length, and goes out and around.
         let folded = min(abs(fold) / 2, 1)
-        let steps = 12
-        var paw: [Joint] = []
-        var point = palm
-        for i in stride(from: steps, through: 0, by: -1) {
-            let t = CGFloat(i) / CGFloat(steps)
-            let eased = t * t * (3 - 2 * t)
-            let angle = armHeading + (heading - armHeading) * eased
-            paw.append(Joint(point: point, angle: angle, distance: -t * Self.pawLength))
-            let step = Self.pawLength / CGFloat(steps)
-            point.x -= sin(angle) * step
-            point.y -= cos(angle) * step
-        }
-        paw.reverse()
+        let paw = Self.paw(at: palm, from: armHeading, to: heading)
         let wrist = paw[0].point
 
         let length = max(hypot(wrist.x - root.x, wrist.y - root.y), 1)
@@ -349,7 +357,53 @@ struct Limb {
         let c2 = CGPoint(x: wrist.x - sin(armHeading) * back + normal.dx * bend * 0.35,
                          y: wrist.y - cos(armHeading) * back + normal.dy * bend * 0.35)
 
-        let samples = 44
+        join(root, c1, c2, to: paw)
+    }
+
+    /// Leaves `root` toward `out`, and comes to the palm from wherever `armHeading` says, `back` units before the wrist.
+    init(root: CGPoint, out: CGPoint, palm: CGPoint, heading: CGFloat, armHeading: CGFloat, back: CGFloat, metrics: PawStyle.Metrics) {
+        self.metrics = metrics
+        isSupple = true
+        let paw = Self.paw(at: palm, from: armHeading, to: heading), wrist = paw[0].point
+        join(root, out, CGPoint(x: wrist.x - sin(armHeading) * back, y: wrist.y - cos(armHeading) * back), to: paw)
+        giveRoom()
+    }
+
+    private mutating func giveRoom() {
+        var left = [CGFloat](repeating: .infinity, count: joints.count), right = left
+        for i in joints.indices.dropFirst() {
+            let length = joints[i - 1].distance - joints[i].distance
+            let turn = remainder(joints[i].angle - joints[i - 1].angle, 2 * .pi), radius = length / max(abs(turn), 0.0001)
+            for k in [i - 1, i] { if turn > 0 { right[k] = min(right[k], radius) } else { left[k] = min(left[k], radius) } }
+        }
+        // Further from the bend there is more again.
+        func spread(_ room: inout [CGFloat]) {
+            for i in room.indices.dropFirst() { room[i] = min(room[i], room[i - 1] + joints[i - 1].distance - joints[i].distance) }
+            for i in room.indices.dropLast().reversed() { room[i] = min(room[i], room[i + 1] + joints[i].distance - joints[i + 1].distance) }
+        }
+        spread(&left)
+        spread(&right)
+        for i in joints.indices { joints[i].room = (left[i], right[i]) }
+    }
+
+    private static func paw(at palm: CGPoint, from armHeading: CGFloat, to heading: CGFloat) -> [Joint] {
+        let steps = 12
+        var paw: [Joint] = []
+        var point = palm
+        for i in stride(from: steps, through: 0, by: -1) {
+            let t = CGFloat(i) / CGFloat(steps)
+            let eased = t * t * (3 - 2 * t)
+            let angle = armHeading + (heading - armHeading) * eased
+            paw.append(Joint(point: point, angle: angle, distance: -t * pawLength))
+            let step = pawLength / CGFloat(steps)
+            point.x -= sin(angle) * step
+            point.y -= cos(angle) * step
+        }
+        return paw.reversed()
+    }
+
+    private mutating func join(_ root: CGPoint, _ c1: CGPoint, _ c2: CGPoint, to paw: [Joint]) {
+        let wrist = paw[0].point, samples = 44
         for i in 0..<samples {
             let t = CGFloat(i) / CGFloat(samples), u = 1 - t
             let point = CGPoint(
@@ -391,7 +445,7 @@ struct Limb {
 
     /// `across` runs from -1 (one side) to 1 (the other).
     private func surface(_ joint: Joint, across: CGFloat) -> CGPoint {
-        let half = halfWidth(at: joint.distance) * across
+        let half = min(max(halfWidth(at: joint.distance) * across, -joint.room.left), joint.room.right)
         return CGPoint(x: joint.point.x + cos(joint.angle) * half, y: joint.point.y - sin(joint.angle) * half)
     }
 
@@ -400,7 +454,8 @@ struct Limb {
         guard let i = joints.indices.dropFirst().first(where: { joints[$0].distance <= distance })
         else { return surface(joints[joints.count - 1], across: across) }
         let a = joints[i - 1], b = joints[i]
-        let t = (a.distance - distance) / max(a.distance - b.distance, 0.001)
+        // Folded up, a supple arm can be so short that there is nothing that far up.
+        let t = max((a.distance - distance) / max(a.distance - b.distance, 0.001), isSupple ? 0 : -.infinity)
         let p = surface(a, across: across), q = surface(b, across: across)
         return CGPoint(x: p.x + (q.x - p.x) * t, y: p.y + (q.y - p.y) * t)
     }
@@ -409,16 +464,49 @@ struct Limb {
     /// fringe a light mitten.
     func outline(sleeveOnly: Bool) -> CGPath {
         let joints = sleeveOnly ? joints.filter { $0.distance > Self.cuff - 9 } : joints
+        if isSupple { return brushed(joints) }
         return ribbon(joints.map { surface($0, across: -1) }, joints.map { surface($0, across: 1) })
+    }
+
+    /// The way a round brush would paint it, so that a tight elbow is round too.
+    private func brushed(_ joints: [Joint], wide: CGFloat = 1, roundFrom: CGFloat = -.infinity) -> CGPath {
+        let path = CGMutablePath()
+        for (a, b) in zip(joints, joints.dropFirst()) { path.addPiece(surface(a, across: -wide), surface(b, across: -wide), surface(b, across: wide), surface(a, across: wide)) }
+        // Anywhere else, the sides are smooth by themselves.
+        for joint in joints where joint.distance >= roundFrom && min(joint.room.left, joint.room.right) < halfWidth(at: joint.distance) * wide {
+            path.addArc(center: joint.point, radius: halfWidth(at: joint.distance) * wide, startAngle: 0, endAngle: 2 * .pi, clockwise: false)
+            path.closeSubpath()
+        }
+        return path
+    }
+
+    /// Cut straight off at both ends, and `grow` wider.
+    func section(from: CGFloat, to: CGFloat, by grow: CGFloat) -> CGPath {
+        let path = CGMutablePath(), joints = joints.filter { $0.distance <= from && $0.distance >= to }
+        func edge(_ joint: Joint, _ side: CGFloat) -> CGPoint {
+            let half = min(max((halfWidth(at: joint.distance) + grow) * side, -joint.room.left - grow), joint.room.right + grow)
+            return CGPoint(x: joint.point.x + cos(joint.angle) * half, y: joint.point.y - sin(joint.angle) * half)
+        }
+        for (a, b) in zip(joints, joints.dropFirst()) { path.addPiece(edge(a, -1), edge(b, -1), edge(b, 1), edge(a, 1)) }
+        return path
     }
 
     /// The part of the limb below a softly scalloped cuff.
     func mitten() -> CGPath {
         let path = CGMutablePath()
+        // Right on a tight elbow there is no room for scallops.
+        let room = joints.first { $0.distance <= Self.cuff }.map { min($0.room.left, $0.room.right, 24) / 24 } ?? 1
         let edge = stride(from: CGFloat(-1), through: 1, by: 0.1).map { across in
-            surface(at: Self.cuff + 5 * cos(across * .pi * 2), across: across)
+            surface(at: Self.cuff + 5 * room * cos(across * .pi * 2), across: across)
         }
         let lower = joints.filter { $0.distance < Self.cuff - 1 }
+        if isSupple {
+            path.addPath(brushed(lower.filter { $0.distance < 0 }))
+            let top = lower.prefix { $0.distance >= 0 } + lower.filter { $0.distance < 0 }.prefix(1)
+            for (a, b) in zip(top, top.dropFirst()) { path.addPiece(surface(a, across: -1), surface(b, across: -1), surface(b, across: 1), surface(a, across: 1)) }
+            path.addTurning(edge + [surface(lower[0], across: 1), surface(lower[0], across: -1)])
+            return path
+        }
         path.addLines(between: edge + lower.map { surface($0, across: 1) }
             + lower.reversed().map { surface($0, across: -1) })
         path.closeSubpath()
@@ -430,7 +518,7 @@ struct Limb {
         let arm = joints.filter { $0.distance > 40 }
         let cuff = CGMutablePath()
         cuff.addLines(between: stride(from: CGFloat(-1), through: 1, by: 0.25).map { surface(at: 38, across: $0 * 1.08) })
-        return (ribbon(arm.map { surface($0, across: -1.16) }, arm.map { surface($0, across: 1.16) }),
+        return (isSupple ? brushed(arm, wide: 1.16, roundFrom: 62) : ribbon(arm.map { surface($0, across: -1.16) }, arm.map { surface($0, across: 1.16) }),
                 cuff.copy(strokingWithWidth: 17, lineCap: .round, lineJoin: .round, miterLimit: 1))
     }
 
@@ -459,5 +547,20 @@ struct Limb {
         path.addLines(between: a + b.reversed())
         path.closeSubpath()
         return path
+    }
+}
+
+private extension CGMutablePath {
+    /// A polygon that always goes around the same way. Overlapping ones would cancel out otherwise.
+    func addTurning(_ points: [CGPoint]) {
+        let area = zip(points, points.dropFirst() + points.prefix(1)).reduce(0) { $0 + $1.0.x * $1.1.y - $1.1.x * $1.0.y }
+        addLines(between: area < 0 ? points.reversed() : points)
+        closeSubpath()
+    }
+
+    /// Four corners as two triangles, for where the sides cross.
+    func addPiece(_ a: CGPoint, _ b: CGPoint, _ c: CGPoint, _ d: CGPoint) {
+        addTurning([a, b, c])
+        addTurning([a, c, d])
     }
 }

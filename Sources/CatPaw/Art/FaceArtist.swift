@@ -15,8 +15,7 @@ enum FaceArtist {
         // A dark mitten goes with a dark nose and ears; a white one with a white muzzle.
         let mask = palette.mitten.flatMap { $0.isDark ? $0 : nil }
         let muzzle = palette.mitten.flatMap { $0.isDark ? nil : $0 }
-        let snout = muzzle ?? mask ?? fur.lightened(by: fur.isDark ? 0.1 : 0.5)
-        let mouth = snout.isDark ? snout.lightened(by: 0.55) : snout.darkened(by: 0.62).mixed(with: Tint(0x5A2E3A), 0.4)
+        let snout = snoutTint(coat), mouth = lips(coat)
         let sides = [CGFloat(-1), 1]
         var sketch = Sketch(transform: lean(flex).concatenating(transform))
 
@@ -226,16 +225,37 @@ enum FaceArtist {
         return path.copy(using: &full).map { PawShape(path: $0, tint: Tint(0xF2667F)) }
     }
 
-    /// A tongue at work on something beside the mouth.
-    static func tongue(toward side: Double, reach: Double, transform: CGAffineTransform) -> [PawShape] {
-        let path = CGMutablePath()
-        path.move(to: CGPoint(x: 1 * side, y: 35))
-        path.addQuadCurve(to: CGPoint(x: (10 + 13 * reach) * side, y: 41 - 12 * reach), control: CGPoint(x: 9 * side, y: 42))
+    /// A tongue that lies on something under the chin, at `tip`: broad, and stretched when the head goes up.
+    static func tongue(to tip: CGPoint, width: CGFloat, flex: FaceFlex, coat: Coat, transform: CGAffineTransform) -> [PawShape] {
+        let inside = lean(flex), start = skin(CGPoint(x: 0, y: 31), flex).applying(inside), length = tip.y - start.y
+        guard length > 1 else { return [] }
+        // Narrow between the lips, and flat where it lies.
+        let path = CGMutablePath(), w = width / 2, top = w * 0.72, r = min(w, length)
+        path.move(to: CGPoint(x: start.x - top, y: start.y))
+        path.addCurve(to: CGPoint(x: tip.x - w, y: tip.y - r * 0.6), control1: CGPoint(x: start.x - top, y: start.y + length * 0.3), control2: CGPoint(x: tip.x - w, y: tip.y - r * 0.6 - length * 0.25))
+        path.addCurve(to: CGPoint(x: tip.x + w, y: tip.y - r * 0.6), control1: CGPoint(x: tip.x - w, y: tip.y + r * 0.25), control2: CGPoint(x: tip.x + w, y: tip.y + r * 0.25))
+        path.addCurve(to: CGPoint(x: start.x + top, y: start.y), control1: CGPoint(x: tip.x + w, y: tip.y - r * 0.6 - length * 0.25), control2: CGPoint(x: start.x + top, y: start.y + length * 0.3))
+        path.closeSubpath()
         var sketch = Sketch(transform: transform)
-        sketch.add(stroke(path, 12), tongueLine)
-        sketch.add(stroke(path, 10), pink)
-        sketch.add(stroke(path, 1.4), tongueFold)
+        sketch.rim(path, tongueLine, by: 1)
+        sketch.add(path, pink)
+        sketch.add(pen(start, CGPoint(x: (start.x + tip.x) / 2, y: (start.y + tip.y) / 2), CGPoint(x: tip.x, y: tip.y - 4), 1.7), tongueFold)
+        // It comes out from behind the lips.
+        if coat != .tiger {
+            sketch.bend = { skin($0, flex).applying(inside) }
+            sketch.add(lip, lips(coat), mouthPlace(flex))
+            sketch.both(smile, lips(coat), mouthPlace(flex))
+        }
         return sketch.shapes
+    }
+
+    private static func snoutTint(_ coat: Coat) -> Tint {
+        let palette = coat.palette, fur = palette.fur
+        return palette.mitten ?? fur.lightened(by: fur.isDark ? 0.1 : 0.5)
+    }
+    private static func lips(_ coat: Coat) -> Tint {
+        let snout = snoutTint(coat)
+        return snout.isDark ? snout.lightened(by: 0.55) : snout.darkened(by: 0.62).mixed(with: Tint(0x5A2E3A), 0.4)
     }
 
     // MARK: Parts

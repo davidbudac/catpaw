@@ -59,15 +59,39 @@ final class MannersTests: XCTestCase {
         XCTAssertEqual(player.paw.time, 0)
     }
 
+    func testTheWashingArmIsPulledInWithoutAnyOfItSwingingOut() {
+        let look = Look(coat: .ginger, style: .chubby, costume: .santa)
+        for edge in Edge.allCases {
+            // It lets a touch on the paw pass for a boop, and bolts from one on the head.
+            for isOnPaw in [true, false] {
+                var player = wash(edge), reach: CGFloat = 0
+                func furthest() -> CGFloat {
+                    let boxes = player.drawings(look, in: .identity).flatMap(\.shapes).map(\.path.boundingBoxOfPath)
+                    return boxes.filter { !$0.isNull }.map(\.maxY).max() ?? 0
+                }
+                while player.time < 2.5 {
+                    player.advance(1.0 / 60, cursor: away)
+                    reach = max(reach, furthest())
+                }
+                player.poke(at: isOnPaw ? player.arm.palm.applying(player.armTransform) : CGPoint(x: 40, y: 0).applying(player.face.headTransform))
+                XCTAssertEqual(player.collectHappenings().contains(.noseBoop), isOnPaw, "\(edge)")
+                while !player.isFinished, player.time < 20 {
+                    player.advance(1.0 / 60, cursor: away)
+                    XCTAssertLessThan(furthest(), reach + 5, "\(edge) at \(player.time), \(isOnPaw ? "paw" : "head")")
+                }
+            }
+        }
+    }
+
     func testWashingStopsWhenTouched() {
         for edge in Edge.allCases {
             var player = wash(edge)
             while player.time < 2.2 { player.advance(1.0 / 60, cursor: away) }
-            XCTAssertGreaterThan(player.paw.body.pose.y, 0, "\(edge): its paw should be out")
+            XCTAssertFalse(player.isArmAway, "\(edge): its paw should be out")
             player.poke(at: CGPoint(x: 0, y: 22).applying(player.face.headTransform))
             XCTAssertEqual(player.collectHappenings(), [.noseBoop])
             while player.time < 3.4 { player.advance(1.0 / 60, cursor: away) }
-            XCTAssertTrue(player.paw.isFinished, "\(edge): it should have put its paw away")
+            XCTAssertTrue(player.isArmAway, "\(edge): it should have put its paw away")
             XCTAssertFalse(player.hasLeft)
             while !player.isFinished, player.time < 20 { player.advance(1.0 / 60, cursor: away) }
             XCTAssertLessThan(player.time, 6)

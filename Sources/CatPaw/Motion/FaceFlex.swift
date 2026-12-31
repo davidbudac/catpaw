@@ -72,7 +72,8 @@ struct FaceFlex {
     /// - Parameters:
     ///   - speed: of the head across its own upright frame, in units a second.
     ///   - spin: in radians a second, clockwise.
-    mutating func step(_ dt: Double, gaze: CGPoint, press: Double, isContent: Bool, speed: CGPoint, spin: Double, isIdle: Bool) {
+    ///   - fold: how far something pushes each ear down, in radians.
+    mutating func step(_ dt: Double, gaze: CGPoint, press: Double, isContent: Bool, speed: CGPoint, spin: Double, fold: (left: Double, right: Double) = (0, 0), isIdle: Bool) {
         time += dt
         let mood = isContent ? 1.0 : 0
         Spring(response: 1, damping: 1).step(&slow, &slowSpeed, toward: SIMD8(gaze.x, gaze.y, press, mood, mood, 0, 0, 0), agility: Self.slowly, dt: dt)
@@ -85,7 +86,7 @@ struct FaceFlex {
             return bend > 0 ? bend * 0.4 : bend
         }
         // On the way out, cheeks that hang behind would be the last to go.
-        let target = SIMD8(ear(-1), ear(1), -0.26 * aside, down, down < 0 ? down * 0.4 : down, 0, 0, 0)
+        let target = SIMD8(ear(-1) + fold.left, ear(1) + fold.right, -0.26 * aside, down, down < 0 ? down * 0.4 : down, 0, 0, 0)
         habits(isIdle: isIdle)
         Spring(response: 1, damping: 0.36).step(&loose, &looseSpeed, toward: target, agility: Self.loosely, dt: dt)
 

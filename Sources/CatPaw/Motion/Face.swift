@@ -48,7 +48,10 @@ enum FaceMood: String, CaseIterable {
 }
 
 struct FaceBeat: Equatable {
-    enum Depth { case hidden, shy, full }
+    /// `tall` leaves room for a paw under the chin.
+    enum Depth { case hidden, shy, full, tall }
+    /// What a paw does to the face meanwhile. See `WashPlayer`.
+    enum Paw: Equatable { case waits, isLicked(strokes: Double), rises(back: Double), wipes(back: Double) }
     enum Gaze: Equatable { case cursor, at(Double, Double) }
 
     var hold: Double
@@ -68,6 +71,7 @@ struct FaceBeat: Equatable {
     /// Shifts its weight from one hind leg to the other.
     var isWiggling = false
     var isSneezing = false
+    var paw: Paw?
     var spring = Spring.easy
 }
 
@@ -108,6 +112,10 @@ struct FacePlayer: Visitor {
     private var jawVelocity = SIMD8<Double>(repeating: 0)
     private var beats: [FaceBeat]
     private(set) var index = 0
+    /// Down into every lick, and up with the tongue.
+    private(set) var bob = 0.0
+    /// A paw of its own against a cheek and an ear, on the right one if above 0.
+    var touch = (cheek: 0.0, ear: 0.0)
     private var elapsed = 0.0
     private var repeats = false
     private var remainder = 0.0
@@ -157,12 +165,15 @@ struct FacePlayer: Visitor {
         case (.top, .hidden): -66
         case (.top, .shy): 26
         case (.top, .full): 86
+        case (.top, .tall): 86
         case (.bottom, .hidden): -146
         case (.bottom, .shy): 14
         case (.bottom, .full): 42
+        case (.bottom, .tall): 78
         case (_, .hidden): -112
         case (_, .shy): 2
         case (_, .full): 50
+        case (_, .tall): 56
         }
     }
 
@@ -248,14 +259,24 @@ struct FacePlayer: Visitor {
                 away,
             ]
         case .washing:
-            // `WashPlayer.Task` says what the paw does meanwhile.
-            let lick = FaceBeat(hold: 0.9, depth: .full, open: 0, ears: 0.5, tilt: 0.1 * s, isContent: true)
-            let wipe = FaceBeat(hold: 1.0, depth: .full, open: 0, ears: 0.1, tilt: 0.2 * s, isContent: true)
+            // It is the head that does the work: down on the paw for every lick, and deep into it for the ear.
+            func lick(_ strokes: Double) -> FaceBeat {
+                FaceBeat(hold: 0.58 * strokes, depth: .tall, gaze: .at(0.12 * s, 1.15), open: 0, ears: -0.15, tilt: 0.05 * s, paw: .isLicked(strokes: strokes))
+            }
+            func wipe(back: Double) -> [FaceBeat] {
+                [
+                    FaceBeat(hold: 0.42, depth: .tall, gaze: .at(0.2 * s, 1.7), open: 0, ears: 0, tilt: (0.42 + 0.1 * back) * s, nod: 9, paw: .rises(back: back)),
+                    FaceBeat(hold: 0.6, depth: .tall, gaze: .at(0.35 * s, 1.1), open: 0, ears: 0, tilt: -0.02 * s, nod: 1, paw: .wipes(back: back), spring: Spring(response: 0.75, damping: 0.95)),
+                ]
+            }
             return [
-                FaceBeat(hold: 0.6, depth: .full, open: 0.8, ears: 0.6),
-                lick, wipe, lick, wipe,
+                FaceBeat(hold: 0.45, depth: .tall, open: 0.9, ears: 0.7),
+                FaceBeat(hold: 0.42, depth: .tall, gaze: .at(0.2 * s, 1), open: 0.8, ears: 0.4, tilt: 0.04 * s, paw: .waits),
+                lick(2)] + wipe(back: 0) + [lick(1)] + wipe(back: 1) + [
                 // Oh. You're looking.
-                FaceBeat(hold: 1.2, depth: .full, open: 1.1, pupil: 0.8, ears: 1, spring: .brisk),
+                FaceBeat(hold: 0.95, depth: .tall, open: 1.05, pupil: 1.05, ears: 1, showsTongue: true, paw: .waits, spring: .brisk),
+                // It's nothing to be ashamed of.
+                FaceBeat(hold: 0.4, depth: .tall, open: 0, ears: 0.6, tilt: 0.05 * s, isContent: true),
                 away,
             ]
         }
@@ -299,12 +320,23 @@ struct FacePlayer: Visitor {
         FaceBeat(hold: 0.4, depth: .hidden, open: 1.2, pupil: 0.5, ears: -0.6, spring: Spring(response: 0.24, damping: 0.9)),
     ]
 
+    /// One lick: nose down on it, up for as long as the tongue will stretch, and back.
+    private static func nodding(_ t: Double) -> Double {
+        t < 0.3 ? FaceArtist.smooth(t / 0.3) : t < 0.78 ? 1 - 2 * FaceArtist.smooth((t - 0.34) / 0.36) : FaceArtist.smooth((t - 0.78) / 0.22) - 1
+    }
+
     // MARK: Geometry
 
     /// From the head's upright frame, y down, into the perch's local frame.
-    var headTransform: CGAffineTransform {
+    var headTransform: CGAffineTransform { CGAffineTransform(translationX: 0, y: bob).concatenating(restTransform) }
+
+    /// The same if it weren't licking.
+    var restTransform: CGAffineTransform {
         CGAffineTransform(translationX: pose.slide, y: pose.depth).rotated(by: pose.tilt - edge.angle)
     }
+
+    /// How far it is through this beat.
+    var progress: Double { min(elapsed / (beat.hold * temperament.pace), 1) }
 
     /// The same for something that comes out of the mouth or the nose.
     var snoutTransform: CGAffineTransform { FaceArtist.snout(flex).concatenating(headTransform) }
@@ -437,12 +469,21 @@ struct FacePlayer: Visitor {
         Spring(response: 0.5, damping: 1).step(&jaw, &jawVelocity, toward: SIMD8(repeating: beat.gape),
                                                agility: SIMD8(repeating: 1), dt: dt)
 
+        var dip = 0.0
+        if case let .isLicked(strokes) = beat.paw { dip = 7 * Self.nodding((progress * strokes).truncatingRemainder(dividingBy: 1)) }
+        let bobbed = (dip - bob) * min(dt * 40, 1)
+        bob += bobbed
+
         // The head follows the eyes, unless they are shut because of a hand, or
         // it is on its way home. Nobody looks around with their mouth wide open.
-        let speed = CGPoint(x: velocity[1], y: velocity[0]).applying(CGAffineTransform(rotationAngle: edge.angle))
+        var speed = CGPoint(x: velocity[1], y: velocity[0]).applying(CGAffineTransform(rotationAngle: edge.angle))
+        speed.y += 0.6 * bobbed / dt
         let isPetted = state == .basking, follows = isPetted || beat.depth == .hidden ? 0.3 : 1 - 0.8 * min(max(yawn, 0), 1)
-        flex.step(dt, gaze: CGPoint(x: gaze.x * follows, y: gaze.y * follows), press: isPetted ? min(max(onHead(cursor).x / 50, -1), 1) : 0,
-                  isContent: beat.isContent, speed: speed, spin: velocity[2], isIdle: state == .looking && beat.depth != .hidden && beat.ears > 0 && !beat.isWiggling)
+        flex.step(dt, gaze: CGPoint(x: gaze.x * follows, y: gaze.y * follows), press: isPetted ? min(max(onHead(cursor).x / 50, -1), 1) : touch.cheek,
+                  isContent: beat.isContent, speed: speed, spin: velocity[2], fold: (max(-touch.ear, 0), max(touch.ear, 0)), isIdle: state == .looking && beat.depth != .hidden && beat.ears > 0 && !beat.isWiggling && (beat.paw == nil || beat.paw == .waits))
+
+        // Chin up with the tongue.
+        flex.turn.y += 0.075 * bob
 
         if state == .basking, time >= nextHeart {
             let side: Double = Bool.random(using: &rng) ? 1 : -1

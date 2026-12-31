@@ -296,9 +296,7 @@ enum Choreography {
     /// The beat on which `batTail` finds nothing left to bat at.
     static let tailLost = 9
 
-    // MARK: Washing. These repeat until the paw has something else to do.
-
-    static let wipe = [Beat(hold: 1, aim: .cursor(closeness: 1), wrist: 0, splay: -0.3, lift: 0.25, spring: .brisk)]
+    /// Repeats until the paw has something else to do.
     static let withdraw = [Beat(hold: 0.5, aim: .hidden, splay: -0.3, lift: 0.4, spring: Spring(response: 0.5, damping: 0.95))]
 
     // MARK: Gifts
