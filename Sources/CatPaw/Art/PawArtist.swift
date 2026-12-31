@@ -146,7 +146,7 @@ enum PawArtist {
     }
 
     private static let cloth = Tint(0xD93A3F), trim = Tint(0xFBF8F3)
-    static let sleeveTints = [cloth, cloth.outline, cloth.shade, cloth.light, trim, trim.outline]
+    static let clothTints = [cloth, cloth.outline, cloth.shade, cloth.light], trimTints = [trim.outline, trim]
 
     /// All that belongs to the paw and not to the arm, or that and its outline and claws.
     static func silhouette(for pose: Pose, limb: Limb, curl: Double, coat: Coat, style: PawStyle, isWhole: Bool) -> CGPath {
@@ -513,11 +513,14 @@ struct Limb {
         return path
     }
 
+    /// How far from the wrist the fluffy cuff of a sleeve is.
+    static let trim: CGFloat = 38
+
     /// A costume's sleeve, a little wider than the arm, and its fluffy cuff.
     func sleeve() -> (cloth: CGPath, trim: CGPath) {
         let arm = joints.filter { $0.distance > 40 }
         let cuff = CGMutablePath()
-        cuff.addLines(between: stride(from: CGFloat(-1), through: 1, by: 0.25).map { surface(at: 38, across: $0 * 1.08) })
+        cuff.addLines(between: stride(from: CGFloat(-1), through: 1, by: 0.25).map { surface(at: Self.trim, across: $0 * 1.08) })
         return (isSupple ? brushed(arm, wide: 1.16, roundFrom: 62) : ribbon(arm.map { surface($0, across: -1.16) }, arm.map { surface($0, across: 1.16) }),
                 cuff.copy(strokingWithWidth: 17, lineCap: .round, lineJoin: .round, miterLimit: 1))
     }

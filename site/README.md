@@ -36,5 +36,5 @@ there is nothing to license. Needs Chrome.
 https://catpaw.davidbudac.com, behind nginx (`deploy/nginx.conf`) and the Cloudflare tunnel.
 
 Cloudflare has browsers keep scripts for four hours, but `index.html` and `cat.wasm` are always new. When
-`cat.js` and `cat.wasm` change together, count up the `?2` in `index.html` and at the top of `app.js`, or
+`cat.js` and `cat.wasm` change together, count up the number after `app.js?` in `index.html` and `cat.js?` in `app.js`, or
 somebody who was just here gets the old script with the new cat.

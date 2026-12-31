@@ -64,6 +64,7 @@ export function paint(context, count, density, scale = 1, shadow = 0.26) {
   let i = 0;
   const box = [Infinity, Infinity, -Infinity, -Infinity];
   box.marks = [];
+  let isGround = true;
   const trace = path => {
     path?.beginPath();
     for (let ops = f[i++]; ops > 0; ops--) {
@@ -88,7 +89,9 @@ export function paint(context, count, density, scale = 1, shadow = 0.26) {
     const width = Math.ceil((x1 - x0) * density), height = Math.ceil((y1 - y0) * density);
     const isSeen = width > 0 && height > 0;
     const isClipped = f[i] > 0;
-    if (lift < 0 && shapes > 0 && !isClipped) box.marks.push([(left + right) / 2, (top + bottom) / 2]);
+    // Prints are under everything else. What lies flat on top of a cat is part of it.
+    if (lift >= 0) isGround = false;
+    if (isGround && shapes > 0) box.marks.push([(left + right) / 2, (top + bottom) / 2]);
     let pen;
     if (isSeen) {
       // Shapes that share a shadow, or fade, are put together on the side first.

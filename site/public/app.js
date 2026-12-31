@@ -1,4 +1,4 @@
-import { Stage, wake, picture, pawPicture, giftPicture, COATS, PAWS, GIFTS } from "./cat.js?2";
+import { Stage, wake, picture, pawPicture, giftPicture, COATS, PAWS, GIFTS } from "./cat.js?3";
 import { wallpaper, menubar, appWindow, cursor as arrow, ripple } from "./desktop.js";
 
 /// What the shop needs. Without a `url` the button only stamps the certificate.
