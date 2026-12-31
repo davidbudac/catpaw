@@ -9,11 +9,13 @@ learns something, `engine/build.sh` teaches it to the page.
 
 ## Before selling
 
-- **Price and checkout:** `SHOP` at the top of `public/app.js`. The $9 is a guess. While `url` is empty,
-  the button only stamps the certificate.
-- **The name:** replace `Tommi` in `public/index.html`, change `NAME` in `public/app.js`, then render the
+- **Price and checkout:** `SHOP` at the top of `public/app.js`, and the words next to the price in `index.html`. While
+  `url` is empty, the button only stamps the certificate.
+- **The name:** replace `Tommi` in the pages in `public/`, change `NAME` in `public/app.js`, then render the
   film again with the new name.
 - **The address:** `og:url` and `og:image` in `index.html`, and `server_name` in `deploy/nginx.conf`.
+- **The small print:** a shop needs an imprint. And whatever sees something of a visitor or a customer has to be in
+  `privacy.html`: a checkout, statistics, a new host.
 
 ## The film
 
@@ -38,3 +40,6 @@ https://catpaw.davidbudac.com, behind nginx (`deploy/nginx.conf`) and the Cloudf
 Cloudflare has browsers keep scripts for four hours, but `index.html` and `cat.wasm` are always new. When
 `cat.js` and `cat.wasm` change together, count up the number after `app.js?` in `index.html` and `cat.js?` in `app.js`, or
 somebody who was just here gets the old script with the new cat.
+
+The name and email address in `privacy.html` are in `/var/www/catpaw-contact.html` on the server, and not in this
+repository, which everybody can read. `deploy/contact.example.html` shows what goes in it.

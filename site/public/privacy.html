@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Privacy · Tommi, a cat for your Mac</title>
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#a9d6f5">
+<link rel="icon" href="media/icon.svg" type="image/svg+xml">
+<link rel="preload" href="fonts/bagel-fat-one.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/zen-maru-500.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="styles.css?2">
+<script type="module" src="paper.js"></script>
+</head>
+<body>
+
+<header class="menubar">
+  <div class="menubar-side"><a class="brand" href="./"><img src="media/icon.svg" alt="" width="24" height="24">Tommi</a></div>
+  <div class="notch" aria-hidden="true"><i></i></div>
+  <div class="menubar-side end"><a class="button small" href="./#adopt">Adopt</a></div>
+</header>
+
+<main class="paper">
+  <h1>Privacy</h1>
+  <p class="lead">No ads, no trackers, no account. The cat keeps a diary, but it stays with you.</p>
+  <article class="window">
+
+    <section>
+      <h2>When you open this website</h2>
+      <p>To bring you the page, the computers in between have to know your IP address, what you asked for and when, and which browser you use. They belong to two companies that work for me:</p>
+      <ul>
+        <li><b>Hetzner Online GmbH</b>, Germany. The website lives on one of their servers, in Nuremberg. <a href="https://www.hetzner.com/legal/privacy-policy/">Privacy at Hetzner</a></li>
+        <li><b>Cloudflare, Inc.</b>, USA. Everything between you and that server goes through their network, which keeps attacks away. That can happen outside the EU. Cloudflare is certified under the EU-US Data Privacy Framework, and bound by the EU’s standard contractual clauses should that end. <a href="https://www.cloudflare.com/privacypolicy/">Privacy at Cloudflare</a></li>
+      </ul>
+      <p>My server keeps no list of visitors. Cloudflare keeps technical records for a limited time, and asks your browser to tell it when the website can’t be reached.</p>
+      <p class="aside">Legal basis: my legitimate interest in a website that loads and stays up, <span>Art. 6(1)(f) GDPR</span>.</p>
+    </section>
+
+    <section>
+      <h2>What stays in your browser</h2>
+      <p>When you give the cat a name, pick its coat or play with it, your browser remembers that, so it’s still your cat when you come back: name, coat, paws, presents, how often you petted it and since when. This never leaves your browser, and I can’t see it. It stays until you clear your browser’s data, or press this:</p>
+      <p class="forget" hidden><button class="button" type="button" data-forget>Make the cat forget me</button> <span role="status"></span></p>
+      <p>The website sets no cookies. If Cloudflare takes you for a robot, it may set one to make sure you aren’t.</p>
+      <p class="aside">Legal basis: it’s needed for what you asked the page to do, <span>section 25(2) no. 2 TDDDG</span>.</p>
+    </section>
+
+    <section>
+      <h2>The app on your Mac</h2>
+      <p>The diary and your settings stay on your Mac. The cat watches where the pointer is and when you click or scroll, because that’s what it plays with. Apart from what’s in the diary it writes none of that down, and it tells nobody.</p>
+      <p>Once a day the app asks GitHub if there’s a new version, and downloads it if there is. GitHub, Inc., USA, sees your IP address when that happens. It’s certified under the EU-US Data Privacy Framework. You can turn this off in the settings, under “Updates itself”. <a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement">Privacy at GitHub</a></p>
+      <p class="aside">Legal basis: my legitimate interest in everybody having a cat that works and is safe, <span>Art. 6(1)(f) GDPR</span>.</p>
+    </section>
+
+    <section>
+      <h2>If you write to me</h2>
+      <p>I use what you send me to answer you, and delete it when it’s no longer needed, unless the law wants me to keep it. My mailbox is at mailbox.org in Berlin, Germany.</p>
+      <p class="aside">Legal basis: my legitimate interest in answering you, <span>Art. 6(1)(f) GDPR</span>.</p>
+    </section>
+
+    <section>
+      <h2>Your rights</h2>
+      <p><b>You can object at any time to anything I do based on a legitimate interest, for reasons that have to do with your situation.</b></p>
+      <p>You can also ask me what I know about you, get a copy of it, and have it corrected, restricted or deleted. Write to the email address below.</p>
+      <p>If you think I’m doing something wrong, you can complain to a data protection authority. The one in charge of me is <a href="https://datenschutz-hamburg.de/">Der Hamburgische Beauftragte für Datenschutz und Informationsfreiheit</a>, Ludwig-Erhard-Str.&nbsp;22, 20459 Hamburg.</p>
+      <p>You don’t have to tell me anything about yourself. Without an IP address, though, no website can reach you. No machine makes decisions about you. The cat does, but only about your cursor.</p>
+    </section>
+
+    <section>
+      <h2>Who is responsible</h2>
+      <!--# if expr="here = preview" -->
+      <p>(The server puts the name and email address here.)</p>
+      <!--# endif -->
+      <!--email_off-->
+      <!--# include virtual="/contact" -->
+      <!--/email_off-->
+      <p class="aside">Last changed on 31 December 2026.</p>
+    </section>
+
+  </article>
+</main>
+
+<footer class="night short">
+  <nav aria-label="Small print"><a href="./">Back to the cat</a></nav>
+  <p class="small">The cat has not read this page.</p>
+</footer>
+
+</body>
+</html>

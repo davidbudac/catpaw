@@ -131,7 +131,7 @@ a { color: inherit; }
 .menubar nav { display: flex; gap: inherit; }
 .menubar nav a, .brand { text-decoration: none; }
 .brand { display: inline-flex; align-items: center; gap: 0.4em; font-weight: 700; }
-.brand svg, .tray svg { inline-size: 1.3em; block-size: 1.3em; fill: currentColor; flex: none; }
+.brand :is(svg, img), .tray svg { inline-size: 1.3em; block-size: 1.3em; fill: currentColor; flex: none; }
 .tray { position: relative; display: grid; place-items: center; inline-size: 2rem; block-size: 1.75rem; border: 0; border-radius: 0.5rem; background: none; }
 .tray::after { content: ""; position: absolute; inset: -0.5rem -0.4rem; }
 .clock { font-variant-numeric: tabular-nums; }
@@ -322,7 +322,7 @@ main {
 .cat-name { display: block; margin-block-end: 0.35rem; font: 400 var(--step-3)/1 "Bagel Fat One", sans-serif; letter-spacing: 0.015em; overflow-wrap: anywhere; }
 .fee { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem 1.75rem; }
 .fee strong { font: 400 var(--step-2)/1 "Bagel Fat One", sans-serif; }
-.fee p { display: grid; }
+.fee p { display: grid; gap: 0.35rem; }
 .fee p span { font-size: var(--step--1); }
 .needs, .elsewhere { font-size: var(--step--1); color: var(--ink-soft); }
 .stamp { position: absolute; inset-block-start: -1rem; inset-inline-end: 0; inline-size: clamp(5.5rem, 11vw, 9rem); aspect-ratio: 1; rotate: 14deg; opacity: 0; pointer-events: none; }
@@ -355,7 +355,32 @@ details[open]::details-content { block-size: auto; }
 .stars { position: absolute; inset: 0; inline-size: 100%; block-size: 100%; fill: oklch(93% 0.05 90); pointer-events: none; }
 .night > :not(.stars) { position: relative; }
 .night .small { font-size: var(--step--1); color: oklch(80% 0.04 290); }
+.night nav { display: flex; flex-wrap: wrap; justify-content: center; margin-block-start: -0.75rem; font-size: var(--step--1); }
+.night nav a { padding: 0.6rem 0.75rem; text-underline-offset: 0.3em; }
+.night :focus-visible { outline-color: currentColor; }
+.night.short { gap: 0.75rem; padding-block: 3.5rem 2.5rem; }
+.night.short nav { margin-block-start: 0; }
 .moon { inline-size: clamp(4rem, 8vw, 7rem); fill: oklch(92% 0.075 92); stroke: oklch(68% 0.08 70); stroke-width: 2.5; }
+
+/* MARK: Small print */
+
+.paper {
+  position: relative; display: grid; justify-items: center; gap: 1.25rem;
+  /* The cat hangs in over the title. */
+  padding: 11.5rem var(--gutter) clamp(5rem, 10vw, 8rem);
+  background: linear-gradient(in oklab to bottom, var(--sky), oklch(95.5% 0.04 95) 55%, oklch(86% 0.095 45) calc(100% - 14rem), oklch(52% 0.13 330) calc(100% - 3rem), oklch(39% 0.105 305));
+}
+.paper h1 { font-size: var(--step-2); }
+.paper .lead { max-inline-size: 34rem; text-align: center; text-wrap: balance; }
+.paper .window { inline-size: min(100%, 46rem); margin-block-start: 1rem; }
+.paper section { display: grid; gap: 0.9rem; padding: clamp(1.25rem, 4vw, 2.25rem); }
+.paper section + section { border-block-start: 2px solid var(--paper-deep); }
+.paper h2 { font: 700 var(--step-1)/1.25 "Zen Maru Gothic", ui-rounded, sans-serif; letter-spacing: 0; }
+.paper section ul { display: grid; gap: 0.6rem; padding-inline-start: 1.25rem; list-style: disc; }
+.paper section a { text-underline-offset: 0.2em; }
+.paper .aside { font-size: var(--step--1); color: var(--ink-soft); }
+.paper .aside span { white-space: nowrap; }
+.forget:not([hidden]) { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem 1.25rem; font-weight: 700; }
 
 @media (width < 60rem) { .menubar nav { display: none; } }
 @media (width < 34rem) {

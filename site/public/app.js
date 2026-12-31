@@ -2,7 +2,7 @@ import { Stage, wake, picture, pawPicture, giftPicture, COATS, PAWS, GIFTS } fro
 import { wallpaper, menubar, appWindow, cursor as arrow, ripple } from "./desktop.js";
 
 /// What the shop needs. Without a `url` the button only stamps the certificate.
-const SHOP = { price: "$9", url: "" };
+const SHOP = { price: "Not for sale yet", url: "" };
 /// Change it in index.html, and here.
 const NAME = "Tommi";
 
