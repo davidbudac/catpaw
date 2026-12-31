@@ -32,7 +32,7 @@ open build/CatPaw.app
 It keeps itself up to date from then on. Versions up to 2.6 can't do that yet, so replace
 those by hand once.
 
-Look for the paw print in the menu bar. If the icon is hidden behind the notch,
+Look for the paw in the menu bar. If the icon is hidden behind the notch,
 open the app a second time to get Settings.
 
 ## What it does

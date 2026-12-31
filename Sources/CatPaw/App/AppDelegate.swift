@@ -19,7 +19,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             return cat.perform(encore.act, at: encore.target)
         }
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
-        statusItem.button?.image = NSImage(systemSymbolName: "pawprint.fill", accessibilityDescription: "CatPaw")
+        statusItem.button?.image = PawRenderer.menuBarIcon()
         let menu = NSMenu()
         menu.delegate = self
         statusItem.menu = menu

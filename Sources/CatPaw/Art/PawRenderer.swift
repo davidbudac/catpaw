@@ -42,6 +42,28 @@ enum PawRenderer {
         return context.makeImage()!
     }
 
+    /// The paw from the app icon, with its heart and beans cut out. Only a
+    /// silhouette: the menu bar gives it its colour.
+    static func menuBarIcon() -> NSImage {
+        let size = CGSize(width: 18, height: 18)
+        let cutout = image(size: size) { context in
+            let pose = Pose(x: 3, y: 50, wrist: 0.1, splay: 0.7)
+            let transform = CGAffineTransform(translationX: 8.7, y: 0).scaledBy(x: 0.175, y: 0.175)
+            draw(PawArtist.shapes(for: pose, coat: .ginger, style: .mochi, transform: transform), in: context, shadow: false)
+            context.setBlendMode(.clear)
+            // A little larger than they are, or they would close up at this size.
+            context.setLineWidth(0.6)
+            for bean in PawArtist.print(for: pose, coat: .ginger, style: .mochi, transform: transform) {
+                context.addPath(bean.path)
+                context.drawPath(using: .fillStroke)
+            }
+        }
+        let icon = NSImage(cgImage: cutout, size: size)
+        icon.isTemplate = true
+        icon.accessibilityDescription = "CatPaw"
+        return icon
+    }
+
     /// A paw waving from the top of a small tile, for the coat picker.
     static func thumbnail(_ coat: Coat, style: PawStyle, size: CGSize = CGSize(width: 64, height: 72)) -> CGImage {
         image(size: size) { context in
