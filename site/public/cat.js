@@ -64,6 +64,18 @@ export function paint(context, count, density, scale = 1, shadow = 0.26) {
   let i = 0;
   const box = [Infinity, Infinity, -Infinity, -Infinity];
   box.marks = [];
+  const trace = path => {
+    path?.beginPath();
+    for (let ops = f[i++]; ops > 0; ops--) {
+      switch (f[i++]) {
+        case 0: path?.moveTo(f[i], f[i + 1]); i += 2; break;
+        case 1: path?.lineTo(f[i], f[i + 1]); i += 2; break;
+        case 2: path?.quadraticCurveTo(f[i], f[i + 1], f[i + 2], f[i + 3]); i += 4; break;
+        case 3: path?.bezierCurveTo(f[i], f[i + 1], f[i + 2], f[i + 3], f[i + 4], f[i + 5]); i += 6; break;
+        default: path?.closePath();
+      }
+    }
+  };
   // How much of the drawing can be seen, wherever the context has been moved to.
   const { a: zoom, e: dx, f: dy } = context.getTransform(), { width: wide, height: high } = context.canvas;
   const [west, north, east, south] = [-dx / zoom - 40, -dy / zoom - 40, (wide - dx) / zoom + 40, (high - dy) / zoom + 40];
@@ -75,7 +87,8 @@ export function paint(context, count, density, scale = 1, shadow = 0.26) {
     const x1 = Math.min(Math.ceil(right) + 2, east), y1 = Math.min(Math.ceil(bottom) + 2, south);
     const width = Math.ceil((x1 - x0) * density), height = Math.ceil((y1 - y0) * density);
     const isSeen = width > 0 && height > 0;
-    if (lift < 0) box.marks.push([(left + right) / 2, (top + bottom) / 2]);
+    const isClipped = f[i] > 0;
+    if (lift < 0 && shapes > 0 && !isClipped) box.marks.push([(left + right) / 2, (top + bottom) / 2]);
     let pen;
     if (isSeen) {
       // Shapes that share a shadow, or fade, are put together on the side first.
@@ -86,21 +99,14 @@ export function paint(context, count, density, scale = 1, shadow = 0.26) {
       pen.clearRect(0, 0, width + 1, height + 1);
       pen.setTransform(density, 0, 0, density, -x0 * density, -y0 * density);
       pen.lineJoin = "round";
+      pen.save();
     }
+    trace(pen);
+    if (isClipped) pen?.clip();
     for (; shapes > 0; shapes--) {
       const color = ink(f[i++], f[i++], f[i++], f[i++]), line = f[i++], isBlunt = f[i++];
-      let ops = f[i++];
       const path = isSeen ? pen : null;
-      path?.beginPath();
-      for (; ops > 0; ops--) {
-        switch (f[i++]) {
-          case 0: path?.moveTo(f[i], f[i + 1]); i += 2; break;
-          case 1: path?.lineTo(f[i], f[i + 1]); i += 2; break;
-          case 2: path?.quadraticCurveTo(f[i], f[i + 1], f[i + 2], f[i + 3]); i += 4; break;
-          case 3: path?.bezierCurveTo(f[i], f[i + 1], f[i + 2], f[i + 3], f[i + 4], f[i + 5]); i += 6; break;
-          default: path?.closePath();
-        }
-      }
+      trace(path);
       if (!path) continue;
       if (line > 0) {
         path.lineWidth = line;
@@ -113,6 +119,7 @@ export function paint(context, count, density, scale = 1, shadow = 0.26) {
       }
     }
     if (!isSeen) continue;
+    pen.restore();
     context.save();
     context.globalAlpha = opacity;
     if (lift >= 0 && shadow > 0) {

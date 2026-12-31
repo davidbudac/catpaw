@@ -1,6 +1,6 @@
 #!/bin/sh
-# Builds the cat for the web page: ../public/cat.wasm. Needs Swift 6.4.4, or Docker,
-# and Node to make it smaller.
+# Builds the cat for the web page: ../public/cat.wasm. Needs Swift 6.4.4 from swift.org, or
+# Docker, and Node to make it smaller.
 set -eu
 cd "$(dirname "$0")"
 SWIFT=6.4.4
@@ -38,8 +38,8 @@ build='
     cp "$(swift build -c release --swift-sdk "$sdk" --scratch-path .work/build --show-bin-path)/Engine.wasm" .work/Engine.wasm
 '
 export VERSION=$SWIFT
-# The compiler and the SDK have to be the same version.
-if swift --version 2>/dev/null | grep -q "Swift version $SWIFT"; then
+# The compiler and the SDK have to be the same version. Xcode's own compiler can't link for the web.
+if swift --version 2>/dev/null | grep -qF "(swift-$SWIFT-RELEASE)"; then
     sh -euc "$build"
 else
     docker run --rm -v "$PWD":/src -w /src -e VERSION -e HOME=/src/$work -u "$(id -u):$(id -g)" swift:$SWIFT sh -euc "$build"

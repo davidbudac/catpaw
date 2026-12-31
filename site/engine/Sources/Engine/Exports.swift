@@ -5,8 +5,8 @@ import Shim
 nonisolated(unsafe) private var stages: [WebStage] = []
 nonisolated(unsafe) private var output = Output()
 
-/// Every drawing: height, opacity, scale, bounds and shapes; every shape: colour,
-/// pen, bounds of nothing, and its path as operation and points.
+/// Every drawing: height, opacity, bounds, how many shapes, the path it is clipped to (nothing if it
+/// isn't) and the shapes; every shape: colour, pen and path; every path: operations and their points.
 private struct Output {
     private(set) var floats = UnsafeMutableBufferPointer<Float>.allocate(capacity: 1 << 16)
     private(set) var count = 0
@@ -34,22 +34,33 @@ private struct Output {
                     high = pointwiseMax(high, SIMD2(p.x + pen, p.y + pen))
                 }
             }
+            if let clip = drawing.clip {
+                // Nothing shows outside of it.
+                low = pointwiseMax(low, clip.points.reduce(SIMD2(repeating: .infinity)) { pointwiseMin($0, SIMD2($1.x, $1.y)) })
+                high = pointwiseMin(high, clip.points.reduce(SIMD2(repeating: -.infinity)) { pointwiseMax($0, SIMD2($1.x, $1.y)) })
+            }
             for value in [drawing.lift.map { max($0, 0) } ?? -1, drawing.opacity, low.x, low.y, high.x, high.y, Double(drawing.shapes.count)] { add(value) }
+            write(drawing.clip ?? CGPath())
             for shape in drawing.shapes {
                 let tint = shape.tint, path = shape.path
-                for value in [tint.r, tint.g, tint.b, tint.a, path.pen?.width ?? 0, path.pen?.isRound == false ? 1 : 0, Double(path.ops.count)] { add(value) }
-                var i = 0
-                for op in path.ops {
-                    add(Double(op.rawValue))
-                    for _ in 0..<op.count {
-                        add(path.points[i].x)
-                        add(path.points[i].y)
-                        i += 1
-                    }
-                }
+                for value in [tint.r, tint.g, tint.b, tint.a, path.pen?.width ?? 0, path.pen?.isRound == false ? 1 : 0] { add(value) }
+                write(path)
             }
         }
         return Int32(count)
+    }
+
+    private mutating func write(_ path: CGPath) {
+        add(Double(path.ops.count))
+        var i = 0
+        for op in path.ops {
+            add(Double(op.rawValue))
+            for _ in 0..<op.count {
+                add(path.points[i].x)
+                add(path.points[i].y)
+                i += 1
+            }
+        }
     }
 }
 
