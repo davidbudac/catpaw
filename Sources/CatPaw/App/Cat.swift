@@ -3,11 +3,17 @@ import AppKit
 /// Decides when the paw comes out and what it does.
 final class Cat {
     private let stage = Stage()
+    private let nook = Nook()
     private let homecoming = Homecoming()
     private var clicks: Any?
     private var idleTimer: Timer?
     private var napTimer: Timer?
     private var trapTimer: Timer?
+    private var bedTimer: Timer?
+    private var awakeUntil = Date.distantPast
+    /// Whether it had a reason to be in the corner when last we looked.
+    private var wasSleepy = false
+    private var naps: [Nap] = []
     /// Watches the mouse, but only while the cat is lying in wait.
     private var trap: Any?
     private var lastSniff = 0.0
@@ -25,11 +31,15 @@ final class Cat {
     /// Quiet time after a move, so rapid clicking doesn't summon it again.
     private static let rest: TimeInterval = 1.5
     private static let napLength: TimeInterval = 60 * 60
+    /// How long a cat that sleeps there all day stays away from its corner once it was chased out.
+    private static let sulk: TimeInterval = 15 * 60
 
     var isNapping: Bool { napTimer != nil }
     /// When it wakes up by itself.
     var napEnds: Date? { napTimer?.fireDate }
-    var isOut: Bool { stage.isPlaying || sequel != nil }
+    var isOut: Bool { stage.isPlaying || sequel != nil || nook.isGettingUp }
+    /// Asleep where you can see it, or nearly.
+    var isInCorner: Bool { nook.isOccupied }
     var onNapChange: () -> Void = {}
     /// Called when it comes out, goes back in, falls asleep or wakes up.
     var onStir: () -> Void = {}
@@ -40,8 +50,17 @@ final class Cat {
             self?.restingUntil = Date(timeIntervalSinceNow: Self.rest)
             self?.scheduleIdle()
             self?.playSequel()
+            self?.scheduleBed()
             self?.onStir()
         }
+        nook.onStir = { [weak self] in
+            guard let self else { return }
+            if !nook.isOccupied { scheduleBed() }
+            onStir()
+        }
+        nook.onHappening = { [weak self] in self?.treasure($0) }
+        nook.onPurr = { [weak self] in self?.hum() }
+        nook.onWake = { [weak self] in self?.shoo() }
         stage.onHappening = { [weak self] happening in
             self?.remember(happening)
         }
@@ -60,6 +79,11 @@ final class Cat {
         NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification,
                                                object: nil, queue: .main) { [weak self] _ in
             self?.stage.clear()
+            self?.nook.settle()
+        }
+        // Settings show at once.
+        NotificationCenter.default.addObserver(forName: UserDefaults.didChangeNotification, object: nil, queue: .main) { [weak self] _ in
+            self?.makeBed()
         }
         homecoming.onWake = { [weak self] in self?.scheduleIdle() }    // one hello is enough
         homecoming.onReturn = { [weak self] in
@@ -69,11 +93,13 @@ final class Cat {
         homecoming.watch()
         scheduleIdle()
         scheduleTrap()
+        scheduleBed(after: 2)
     }
 
     /// Performs right away, at the cursor. `nil` lets the cat choose.
     func perform(_ act: Act? = nil, at target: CGPoint? = nil) {
         guard !stage.isPlaying else { return }
+        if nook.isOccupied { return getUp { $0.perform(act, at: target) } }
         stage.target = target
         // Only a cat does as it is asked.
         let coat = act == nil ? Coat.next(for: Preferences.coat, isCalm: isCalm, using: &rng) : Preferences.coat
@@ -88,8 +114,15 @@ final class Cat {
 
     /// Anyone would yawn, woken up in the middle of a nap.
     func wakeUp() {
-        toggleNap()
         perform(.face(.sleepy))
+        toggleNap()
+    }
+
+    /// Woken by hand, it runs for it, and sleeps somewhere else for a while.
+    private func shoo() {
+        awakeUntil = Date(timeIntervalSinceNow: Self.sulk)
+        nook.leave(isQuick: true)
+        if isNapping { toggleNap() }
     }
 
     func toggleNap() {
@@ -97,22 +130,77 @@ final class Cat {
             napTimer?.invalidate()
             napTimer = nil
         } else {
-            stop()
+            hide()
+            awakeUntil = .distantPast
+            // One that sleeps there all day may only be waiting for its sulk to end.
+            scheduleBed(after: 0)
             napTimer = .scheduledTimer(withTimeInterval: Self.napLength, repeats: false) { [weak self] _ in
                 self?.napTimer = nil
+                self?.makeBed()
                 self?.onNapChange()
                 self?.onStir()
             }
         }
+        makeBed()
         onNapChange()
         onStir()
     }
 
     /// Gone at once, and not coming back for anything.
     func stop() {
+        hide()
+        nook.clear()
+    }
+
+    private func hide() {
         sequel = nil
+        nook.forgetErrand()
         stage.clear()
         sequel = nil
+    }
+
+    // MARK: In the corner
+
+    /// Goes there when it has a reason to, gets up when that is gone, and notices when the bed is made.
+    func makeBed() {
+        let isSleepy = Preferences.naps && (isNapping || Preferences.sleepsIn)
+        if isSleepy != wasSleepy {
+            wasSleepy = isSleepy
+            isSleepy ? lieDown() : nook.leave()
+        }
+        nook.change(to: bed)
+    }
+
+    private var bed: Nook.Bed {
+        Nook.Bed(look: look, scale: Preferences.size * Self.napSize, corner: Preferences.corner, hasCushion: Preferences.cushion)
+    }
+
+    /// All of a cat takes up a lot more room than a paw.
+    private static let napSize = 0.565
+
+    /// `nil` lets the cat choose. The whole ceremony is for the first time in a day.
+    func lieDown(_ nap: Nap? = nil, isShort: Bool? = nil) {
+        guard !stage.isPlaying, sequel == nil, !nook.isOccupied else { return }
+        let nap = nap ?? .next(after: naps, using: &rng)
+        naps = (naps + [nap]).suffix(2)
+        nook.occupy(nap, isShort: isShort ?? Calendar.current.isDateInToday(Preferences.lastBedtime), isCalm: isCalm, bed: bed, seed: rng.next())
+        if pretence.keepsDiary { Preferences.lastBedtime = Date() }
+    }
+
+    /// There is only one cat: it leaves the corner before it turns up anywhere else.
+    private func getUp(_ errand: @escaping (Cat) -> Void) {
+        nook.leave { [weak self] in self.map(errand) }
+        onStir()
+    }
+
+    /// Back to bed, if it was there, once it is sure that nothing else will happen.
+    private func scheduleBed(after delay: TimeInterval = 10) {
+        bedTimer?.invalidate()
+        bedTimer = .scheduledTimer(withTimeInterval: max(delay, awakeUntil.timeIntervalSinceNow), repeats: false) { [weak self] _ in
+            guard let self else { return }
+            makeBed()
+            if wasSleepy { lieDown() }
+        }
     }
 
     // MARK: At home
@@ -229,6 +317,7 @@ final class Cat {
 
     /// Comes out unprompted.
     private func wander() {
+        if nook.isOccupied { return getUp { $0.wander() } }
         let mouse = NSEvent.mouseLocation
         if Coat.next(for: Preferences.coat, isCalm: isCalm, using: &rng) == .tiger { return prowl(at: mouse, unprompted: true) }
         if !isCalm, diary.isGiftDue(),
@@ -262,7 +351,7 @@ final class Cat {
 
     private func setTrap() {
         guard trap == nil else { return }
-        guard Preferences.snatches, Preferences.idle, !isCalm, !isNapping else { return scheduleTrap() }
+        guard Preferences.snatches, Preferences.idle, !isCalm, !isNapping, !nook.isOccupied else { return scheduleTrap() }
         trap = NSEvent.addGlobalMonitorForEvents(matching: .mouseMoved) { [weak self] event in
             // A few times a second is often enough.
             guard let self, event.timestamp - lastSniff > 0.1 else { return }
@@ -273,7 +362,7 @@ final class Cat {
 
     /// Is that a cursor?
     private func sniff() {
-        guard Preferences.snatches, Preferences.idle, !isCalm, !isNapping else { return springTrap() }
+        guard Preferences.snatches, Preferences.idle, !isCalm, !isNapping, !nook.isOccupied else { return springTrap() }
         let mouse = NSEvent.mouseLocation, scale = Preferences.size
         guard !stage.isPlaying, Date() >= restingUntil, NSEvent.pressedMouseButtons == 0,
               let perch = perch(near: mouse)
@@ -311,11 +400,17 @@ final class Cat {
     /// 1 is as usual, 0 holds still.
     var speed: Double {
         get { stage.speed }
-        set { stage.speed = newValue }
+        set { (stage.speed, nook.speed) = (newValue, newValue) }
     }
 
     /// Moves on a little while it holds still.
-    func nudge(_ seconds: Double) { stage.nudge(seconds) }
+    func nudge(_ seconds: Double) {
+        stage.nudge(seconds)
+        nook.nudge(seconds)
+    }
+
+    /// Out of the corner, without anything else to do.
+    func getUp() { nook.leave() }
 
     /// What it would do unprompted, without the wait.
     func wanderNow() {

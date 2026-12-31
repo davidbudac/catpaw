@@ -27,6 +27,8 @@ final class TestBench: NSObject, ObservableObject, NSWindowDelegate {
         var pawStyle: PawStyle?
         var temperament: Temperament?
         var size: Double?
+        var cushion: Bool?
+        var corner: Corner?
         var alwaysReacts = false
         var pretence = Cat.Pretence(keepsDiary: false)
 
@@ -36,6 +38,8 @@ final class TestBench: NSObject, ObservableObject, NSWindowDelegate {
             values[Preferences.Key.pawStyle] = pawStyle?.rawValue
             values[Preferences.Key.temperament] = temperament?.rawValue
             values[Preferences.Key.size] = size
+            values[Preferences.Key.cushion] = cushion
+            values[Preferences.Key.corner] = corner?.rawValue
             if alwaysReacts { values[Preferences.Key.chance] = 1.0 }
             return values
         }
@@ -95,6 +99,7 @@ final class TestBench: NSObject, ObservableObject, NSWindowDelegate {
         cat.onFinish = {}
         cat.pretence = Cat.Pretence()
         Preferences.pretend([:])
+        cat.makeBed()
         panel = nil
     }
 
@@ -102,6 +107,7 @@ final class TestBench: NSObject, ObservableObject, NSWindowDelegate {
         cat.speed = isPaused ? 0 : choices.speed
         cat.pretence = choices.pretence
         Preferences.pretend(choices.preferences)
+        cat.makeBed()
     }
 
     // MARK: Buttons
@@ -139,6 +145,20 @@ final class TestBench: NSObject, ObservableObject, NSWindowDelegate {
         isPaused = false
         wanted = nil
         cat.wanderNow()
+    }
+
+    /// Stays until it is told to stop, or to do something else.
+    func lieDown(_ nap: Nap, isShort: Bool) {
+        stop()
+        isPaused = false
+        wanted = nil
+        cat.lieDown(nap, isShort: isShort)
+        note(nap.title + (isShort ? ", short" : ""))
+    }
+
+    func getUp() {
+        cat.getUp()
+        note("Getting up")
     }
 
     func lieInWait() {
@@ -202,6 +222,13 @@ private struct TestBenchView: View {
                 ForEach(Act.toys, id: \.self) { act in button(act.title) { bench.play(act) } }
                 gifts("Gift", Act.gift)
                 gifts("Theft", Act.theft)
+            }
+            section("In the corner") {
+                ForEach(Nap.allCases, id: \.self) { nap in
+                    button(nap.title) { bench.lieDown(nap, isShort: false) }
+                    button("\(nap.title), Short") { bench.lieDown(nap, isShort: true) }
+                }
+                button("Get Up") { bench.getUp() }
             }
             section("Its own idea") {
                 button("Let It Choose") { bench.play(nil) }
@@ -270,6 +297,10 @@ private struct TestBenchView: View {
             GridRow {
                 choice("Time", $bench.choices.pretence.hour, [("Noon", 12), ("Midnight", 0)])
                 choice("Motion", $bench.choices.pretence.isCalm, [("Full", false), ("Reduced", true)])
+            }
+            GridRow {
+                choice("Corner", $bench.choices.corner, Corner.allCases.map { ($0.title, $0) })
+                choice("Cushion", $bench.choices.cushion, [("Yes", true), ("No", false)])
             }
             GridRow {
                 Toggle("Answer every double-click", isOn: $bench.choices.alwaysReacts).gridCellColumns(2)

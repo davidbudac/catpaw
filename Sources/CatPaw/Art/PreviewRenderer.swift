@@ -17,6 +17,7 @@ enum PreviewRenderer {
         try write(gripSheet(), to: folder.appending(path: "grip.png"))
         try write(washSheet(), to: folder.appending(path: "wash-edges.png"))
         try write(tuckSheet(), to: folder.appending(path: "tuck.png"))
+        for nap in Nap.allCases { try write(napSheet(nap), to: folder.appending(path: "nap-\(nap).png")) }
         try write(wholeScreen(), to: folder.appending(path: "to-scale.png"))
         try write(wardrobe(), to: folder.appending(path: "wardrobe.png"))
         for (name, scene) in touches + whims { try write(filmstrip(scene), to: folder.appending(path: "touch-\(name).png")) }
@@ -337,6 +338,35 @@ enum PreviewRenderer {
                     for drawing in player.drawings(look, in: CGAffineTransform(translationX: origin.x, y: origin.y).rotated(by: edge.angle)) {
                         PawRenderer.draw(drawing, in: context)
                     }
+                    context.restoreGState()
+                }
+            }
+        }
+    }
+
+    /// All of the cat going to bed: the long way, the short way, and out again. Every row has a coat of its own.
+    private static func napSheet(_ nap: Nap) -> CGImage {
+        let cell = CGSize(width: 368, height: 400), columns = 8
+        let rows: [(isShort: Bool, from: Double, every: Double, look: Look, hasCushion: Bool)] = [
+            (false, 0.6, 1.3, Look(coat: .socks, style: .jelly), false), (false, 11, 1.4, Look(coat: .calico, style: .jelly), false),
+            (true, 0.3, 0.6, Look(coat: .tuxedo, style: .jelly), true), (true, 5.4, 0.6, Look(coat: .ginger, style: .jelly, costume: .santa), true),
+        ]
+        return PawRenderer.image(size: CGSize(width: cell.width * CGFloat(columns), height: cell.height * CGFloat(rows.count)), pixelScale: 0.75) { context in
+            for (i, row) in rows.enumerated() {
+                var cat = Napper(nap, isShort: row.isShort, seed: 3)
+                for column in 0..<columns {
+                    let time = row.from + Double(column) * row.every, tile = CGRect(x: CGFloat(column) * cell.width, y: CGFloat(i) * cell.height, width: cell.width, height: cell.height)
+                    while cat.time < time {
+                        // Up again at the end of the last row
+                        if i == rows.count - 1, cat.time > 8 { cat.leave() }
+                        cat.advance(1.0 / 60, cursor: CGPoint(x: 2000, y: 0))
+                    }
+                    context.saveGState()
+                    context.clip(to: tile)
+                    context.setFillColor(CGColor(gray: (i + column).isMultiple(of: 2) ? 0.95 : 0.88, alpha: 1))
+                    context.fill(tile)
+                    let place = CGAffineTransform(translationX: tile.minX + Corner.reach.left, y: tile.maxY - NapArtist.floor(onCushion: row.hasCushion))
+                    for drawing in NapArtist.drawings(of: cat, row.look, onCushion: row.hasCushion, in: place) { PawRenderer.draw(drawing, in: context) }
                     context.restoreGState()
                 }
             }
