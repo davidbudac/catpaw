@@ -274,7 +274,7 @@ enum PreviewRenderer {
 
     /// Washing, stalking and sneezing, from every edge.
     private static func washSheet() -> CGImage {
-        let cell = CGSize(width: 260, height: 240), times = [0.5, 1.2, 1.9, 2.1, 2.3, 4.9]
+        let cell = CGSize(width: 260, height: 240), times = [0.7, 1.2, 1.4, 2.4, 2.7, 4.9]
         return PawRenderer.image(size: CGSize(width: cell.width * CGFloat(times.count + 4), height: cell.height * 4), pixelScale: 1) { context in
             for (row, edge) in Edge.allCases.enumerated() {
                 for column in 0..<times.count + 4 {

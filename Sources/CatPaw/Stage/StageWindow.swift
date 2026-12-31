@@ -85,6 +85,7 @@ final class StageView: NSView {
 
 private final class PawLayer {
     let container = CALayer()
+    private let clip = CAShapeLayer()
     private var pool: [CAShapeLayer] = []
     /// What each layer is filled with. Making a colour costs more than comparing one.
     private var tints: [Tint?] = []
@@ -96,6 +97,11 @@ private final class PawLayer {
     /// The higher the paw, the softer and further away its shadow.
     func update(_ drawing: Drawing, scale: CGFloat, contentsScale: CGFloat) {
         container.opacity = Float(drawing.opacity)
+        if drawing.clip != nil || container.mask != nil {
+            clip.path = drawing.clip
+            clip.contentsScale = contentsScale
+            container.mask = drawing.clip == nil ? nil : clip
+        }
         container.shadowOpacity = drawing.lift == nil ? 0 : 0.26
         let lift = max(drawing.lift ?? 0, 0)
         container.shadowOffset = CGSize(width: 0, height: (2 + 7 * lift) * scale)

@@ -6,6 +6,8 @@ struct Drawing {
     /// Height above the desktop; `nil` lies flat and casts no shadow.
     var lift: CGFloat?
     var opacity: CGFloat = 1
+    /// Only what is inside of this shows.
+    var clip: CGPath?
 }
 
 /// How the cat looks on this visit.
