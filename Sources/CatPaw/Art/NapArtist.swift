@@ -182,20 +182,20 @@ struct NapArtist {
         // It has an elbow, or a knee.
         let bow = min(max(((leg.isHind ? 58 : 66) - reach) * 0.55, 0), leg.isHind ? 14 : 11) * (leg.isHind ? 1 : -1)
         let middle = Space.mix(root, wrist, 0.52) + Space.ahead(leg.turn) * bow, pull = middle * 2 - (root + wrist) * 0.5
-        let line = (0...12).map { i -> SIMD2<Double> in
+        let limb = (0...12).map { i -> SIMD2<Double> in
             let t = Double(i) / 12, u = 1 - t
             return Space.flat(root * (u * u) + pull * (2 * u * t) + wrist * (t * t))
         }
-        let w = leg.isHind ? 16.5 : 15.5, sleeve = Hose(line) { w * (1.14 - 0.24 * Double($0) / 12) }
+        let w = leg.isHind ? 16.5 : 15.5, sleeve = Hose(limb) { w * (1.14 - 0.24 * Double($0) / 12) }
         // No line across where it leaves the body.
         if reach > 16 {
             layers.add { sketch in
-                for side in [sleeve.left, sleeve.right] { sketch.add(CatPaw.line(side.filter { simd_distance($0, line[0]) > w * 1.5 }), edge) }
+                for side in [sleeve.left, sleeve.right] { sketch.add(line(side.filter { simd_distance($0, limb[0]) > w * 1.5 }), edge) }
             }
         }
-        layers.fill(path(sleeve.outline, oval(line[0], w * 1.14, w * 1.14)), fur) { sketch in
+        layers.fill(path(sleeve.outline, oval(limb[0], w * 1.14, w * 1.14)), fur) { sketch in
             if let stripe = palette.stripe {
-                for i in leg.isHind ? [6] : [5, 7] { sketch.add(path(Hose([line[i], line[i] + (line[i + 1] - line[i]) * 0.8]) { _ in 22 }.outline), stripe) }
+                for i in leg.isHind ? [6] : [5, 7] { sketch.add(path(Hose([limb[i], limb[i] + (limb[i + 1] - limb[i]) * 0.8]) { _ in 22 }.outline), stripe) }
             }
             sketch.add(sleeve.side(facing: SIMD2(0.91, 0.41), inset: 0.3), fur.shade)
         }

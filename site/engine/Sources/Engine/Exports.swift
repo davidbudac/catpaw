@@ -143,6 +143,46 @@ func stageTick(_ id: Int32, _ dt: Double, _ x: Double, _ y: Double, _ isPressed:
 @_expose(wasm, "stage_clear") @_cdecl("stage_clear") func stageClear(_ id: Int32) { stages[Int(id)].clear() }
 @_expose(wasm, "stage_draw") @_cdecl("stage_draw") func stageDraw(_ id: Int32) -> Int32 { output.write(stages[Int(id)].drawings()) }
 
+// MARK: A corner to sleep in
+
+nonisolated(unsafe) private var nooks: [WebNook] = []
+
+@_expose(wasm, "nook_new") @_cdecl("nook_new") func nookNew() -> Int32 {
+    nooks.append(WebNook())
+    return Int32(nooks.count - 1)
+}
+
+@_expose(wasm, "nook_screen") @_cdecl("nook_screen")
+func nookScreen(_ id: Int32, _ width: Double, _ height: Double) { nooks[Int(id)].screen = CGSize(width: width, height: height) }
+
+@_expose(wasm, "nook_look") @_cdecl("nook_look")
+func nookLook(_ id: Int32, _ which: Int32, _ paw: Int32, _ worn: Int32) {
+    nooks[Int(id)].look = Look(coat: coat(which), style: style(paw) ?? .chubby, costume: costume(worn))
+}
+
+/// A nap of -1 lets the cat choose.
+@_expose(wasm, "nook_lie") @_cdecl("nook_lie")
+func nookLie(_ id: Int32, _ nap: Int32, _ corner: Int32, _ hasCushion: Int32, _ isShort: Int32, _ isCalm: Int32, _ scale: Double, _ seed: Double) {
+    let nap = Nap.allCases.indices.contains(Int(nap)) ? Nap.allCases[Int(nap)] : nil
+    nooks[Int(id)].lie(nap, isShort: isShort != 0, isCalm: isCalm != 0, corner: corner == 0 ? .left : .right, scale: scale,
+                       hasCushion: hasCushion != 0, seed: UInt64(seed))
+}
+
+/// 1 it is there, 2 next to nothing moves; from 256 on, what happened.
+@_expose(wasm, "nook_tick") @_cdecl("nook_tick")
+func nookTick(_ id: Int32, _ dt: Double, _ x: Double, _ y: Double) -> Int32 {
+    let nook = nooks[Int(id)], (isResting, happenings) = nook.tick(dt, cursor: CGPoint(x: x, y: y))
+    var flags: Int32 = (nook.isOccupied ? 1 : 0) | (isResting ? 2 : 0)
+    for happening in happenings { flags |= 256 << Int32(Happening.allCases.firstIndex(of: happening)!) }
+    return flags
+}
+
+@_expose(wasm, "nook_poke") @_cdecl("nook_poke") func nookPoke(_ id: Int32, _ x: Double, _ y: Double) { nooks[Int(id)].poke(at: CGPoint(x: x, y: y)) }
+@_expose(wasm, "nook_catches") @_cdecl("nook_catches") func nookCatches(_ id: Int32, _ x: Double, _ y: Double) -> Int32 { nooks[Int(id)].catches(CGPoint(x: x, y: y)) ? 1 : 0 }
+@_expose(wasm, "nook_leave") @_cdecl("nook_leave") func nookLeave(_ id: Int32, _ isQuick: Int32) { nooks[Int(id)].leave(quickly: isQuick != 0) }
+@_expose(wasm, "nook_clear") @_cdecl("nook_clear") func nookClear(_ id: Int32) { nooks[Int(id)].clear() }
+@_expose(wasm, "nook_draw") @_cdecl("nook_draw") func nookDraw(_ id: Int32) -> Int32 { output.write(nooks[Int(id)].drawings()) }
+
 // MARK: Pictures
 
 /// How something looks after `time` seconds, coming from `edge` at the origin.

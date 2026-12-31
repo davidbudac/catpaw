@@ -1,7 +1,7 @@
 # The website
 
 `public/` is the site: static files, no build step. Put it on any host that serves `.wasm` as
-`application/wasm` and compresses it (3.9 MB on disk, 1.4 MB compressed).
+`application/wasm` and compresses it (4.1 MB on disk, 1.5 MB compressed).
 
 The cat on the page is the app's own. `engine/` compiles the app's `Motion`, `Art` and `Perch.swift`
 to WebAssembly without changing them, and `public/cat.js` paints what comes out. When the cat in the app
