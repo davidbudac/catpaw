@@ -13,7 +13,7 @@ learns something, `engine/build.sh` teaches it to the page.
   the button only stamps the certificate.
 - **The name:** replace `Tommi` in `public/index.html`, change `NAME` in `public/app.js`, then render the
   film again with the new name.
-- **Sharing:** `og:image` in `index.html` has to be a full `https://` address once there is a domain.
+- **The address:** `og:url` and `og:image` in `index.html`, and `server_name` in `deploy/nginx.conf`.
 
 ## The film
 
@@ -28,3 +28,9 @@ there is nothing to license. Needs Chrome.
 ## Looking at it
 
     node serve.mjs
+
+## Where it lives
+
+    deploy/deploy.sh                 # public/ to /var/www/catpaw on the server
+
+https://catpaw.davidbudac.com, behind nginx (`deploy/nginx.conf`) and the Cloudflare tunnel.
