@@ -83,6 +83,20 @@ final class MannersTests: XCTestCase {
         }
     }
 
+    /// Clipping to nothing means not clipping, and then the sleeve is all over the face.
+    func testNothingInFrontOfAWashingFaceIsClippedToNothing() {
+        for costume in [nil, Costume.santa] {
+            for coat in [Coat.ginger, .tiger] {
+                var player = wash(.top)
+                while !player.isFinished, player.time < 20 {
+                    player.advance(1.0 / 60, cursor: away)
+                    let clips = player.drawings(Look(coat: coat, style: .chubby, costume: costume), in: .identity).compactMap(\.clip)
+                    XCTAssertFalse(clips.contains(where: \.isEmpty), "\(coat) at \(player.time)")
+                }
+            }
+        }
+    }
+
     func testWashingStopsWhenTouched() {
         for edge in Edge.allCases {
             var player = wash(edge)

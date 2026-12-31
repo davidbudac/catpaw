@@ -35,16 +35,20 @@ struct WashArm: Equatable {
             path.addPath(PawArtist.silhouette(for: pose, limb: limb, curl: curl, coat: look.coat, style: look.style, isWhole: isWhole), transform: transform)
             return path
         }
-        func arm(by grow: CGFloat) -> CGPath {
+        func arm(from start: CGFloat, to end: CGFloat, by grow: CGFloat) -> CGPath {
             let path = CGMutablePath()
-            path.addPath(limb.section(from: bend.distance, to: -30, by: grow), transform: transform)
+            path.addPath(limb.section(from: start, to: end, by: grow), transform: transform)
             return path
         }
-        // A sleeve is wider than the arm. It can be under the paw, never on it.
+        // A sleeve is wider than the arm. It can be under the paw, never on it. Its cuff is all in front, and
+        // the cloth starts further back than the fur, which would show along the edge.
         let isDressed = look.costume == .santa && look.coat != .tiger
-        let bare = isDressed ? all.filter { !PawArtist.sleeveTints.contains($0.tint) } : all
-        let sleeve = isDressed ? [Drawing(shapes: all.filter { PawArtist.sleeveTints.contains($0.tint) }, lift: nil, clip: arm(by: 12))] : []
-        let front = [Drawing(shapes: bare, lift: nil, clip: arm(by: 2))] + sleeve + [Drawing(shapes: bare, lift: nil, clip: paw(isWhole: true))]
+        let bare = isDressed ? all.filter { !(PawArtist.clothTints + PawArtist.trimTints).contains($0.tint) } : all
+        func worn(_ tints: [Tint], clip: CGPath? = nil) -> Drawing { Drawing(shapes: all.filter { tints.contains($0.tint) }, lift: nil, clip: clip) }
+        var sleeve = isDressed ? PawArtist.trimTints.map { worn([$0]) } : []
+        let cloth = arm(from: bend.distance + 8, to: Limb.trim, by: 7)
+        if isDressed, !cloth.isEmpty { sleeve.insert(worn(PawArtist.clothTints, clip: cloth), at: 1) }
+        let front = [Drawing(shapes: bare, lift: nil, clip: arm(from: bend.distance, to: -30, by: 2))] + sleeve + [Drawing(shapes: bare, lift: nil, clip: paw(isWhole: true))]
         return (all, front, PawShape(path: paw(isWhole: false), tint: look.coat.palette.fur))
     }
 }
