@@ -10,7 +10,7 @@ enum Act: Hashable {
     /// Takes back something it gave you.
     case theft(Gift)
 
-    /// What it does of its own accord, for the menu.
+    /// What it does of its own accord, for the panel.
     static let tricks: [Act] = Move.allCases.map(Act.move) + [.hunt, .snatch, .wash, .face(.curious), .face(.sleepy), .face(.sneezy), .tail, .chaseTail, .tuck]
     static let toys: [Act] = [.treat, .yarn, .laser]
 
