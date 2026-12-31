@@ -34,3 +34,7 @@ there is nothing to license. Needs Chrome.
     deploy/deploy.sh                 # public/ to /var/www/catpaw on the server
 
 https://catpaw.davidbudac.com, behind nginx (`deploy/nginx.conf`) and the Cloudflare tunnel.
+
+Cloudflare has browsers keep scripts for four hours, but `index.html` and `cat.wasm` are always new. When
+`cat.js` and `cat.wasm` change together, count up the `?2` in `index.html` and at the top of `app.js`, or
+somebody who was just here gets the old script with the new cat.
