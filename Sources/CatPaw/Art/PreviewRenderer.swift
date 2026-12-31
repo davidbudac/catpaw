@@ -517,10 +517,11 @@ enum PreviewRenderer {
                                cornerWidth: 185, cornerHeight: 185, transform: nil)
             context.addPath(plate)
             context.clip()
-            context.setFillColor(Tint(0x2F6F73).cgColor)
+            context.setFillColor(Tint(0xA9D6F5).cgColor)
             context.fill(CGRect(x: 0, y: 0, width: 1024, height: 1024))
-            let transform = CGAffineTransform(translationX: 490, y: 100).scaledBy(x: 6.4, y: 6.4)
-            PawRenderer.draw(PawArtist.shapes(for: Pose(x: 6, y: 66, wrist: 0.1, splay: 0.5), coat: .ginger, style: .jelly, transform: transform),
+            // Mochi has the heart, which is upright when the paw hangs down.
+            let transform = CGAffineTransform(translationX: 495, y: 100).scaledBy(x: 7, y: 7)
+            PawRenderer.draw(PawArtist.shapes(for: Pose(x: 3, y: 60, wrist: 0.1, splay: 0.7), coat: .ginger, style: .mochi, transform: transform),
                              in: context, scale: CGFloat(pixels) / 1024 * 6)
         }
     }
