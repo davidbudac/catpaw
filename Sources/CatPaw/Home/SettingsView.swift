@@ -17,6 +17,10 @@ struct SettingsView: View {
     @AppStorage(Preferences.Key.costumes) private var costumes = Preferences.Default.costumes
     @AppStorage(Preferences.Key.purr) private var purr = Preferences.Default.purr
     @AppStorage(Preferences.Key.snatches) private var snatches = Preferences.Default.snatches
+    @AppStorage(Preferences.Key.naps) private var naps = Preferences.Default.naps
+    @AppStorage(Preferences.Key.sleepsIn) private var sleepsIn = Preferences.Default.sleepsIn
+    @AppStorage(Preferences.Key.corner) private var corner = Preferences.Default.corner
+    @AppStorage(Preferences.Key.cushion) private var cushion = Preferences.Default.cushion
     @AppStorage(Preferences.Key.updates) private var updates = Preferences.Default.updates
     @FocusState private var isWriting: Bool
 
@@ -66,23 +70,6 @@ struct SettingsView: View {
                 Caption(title: "Paw size")
                 YarnSlider(title: "Paw size", value: $size, range: Preferences.sizes)
             }
-            Toggle(isOn: $costumes) { words("Dresses up for the holidays") }
-            Button { home.ask(for: nil) } label: { Text("Show me").frame(maxWidth: .infinity) }
-                .buttonStyle(.ginger).disabled(home.isOut).padding(.top, 5)
-        }
-    }
-
-    private var habits: some View {
-        VStack(alignment: .leading, spacing: 15) {
-            Title("Habits")
-            field {
-                Caption(title: "Reacts to double-clicks", value: chance.formatted(.percent.precision(.fractionLength(0))), isApart: true)
-                YarnSlider(title: "Reacts to double-clicks", value: $chance)
-            }
-            field {
-                Caption(title: "Temperament")
-                Segments(title: "Temperament", options: Temperament.allCases.map { ($0.title, $0) }, selection: $temperament)
-            }
             field {
                 Caption(title: "Hides behind")
                 HStack(alignment: .top, spacing: 8) {
@@ -100,6 +87,31 @@ struct SettingsView: View {
                     }
                 }
                 .accessibilityElement(children: .contain).accessibilityLabel("Hides behind")
+            }
+            Toggle(isOn: $costumes) { words("Dresses up for the holidays") }
+            Button { home.ask(for: nil) } label: { Text("Show me").frame(maxWidth: .infinity) }
+                .buttonStyle(.ginger).disabled(home.isOut).padding(.top, 5)
+        }
+    }
+
+    private var habits: some View {
+        VStack(alignment: .leading, spacing: 15) {
+            Title("Habits")
+            field {
+                Caption(title: "Reacts to double-clicks", value: chance.formatted(.percent.precision(.fractionLength(0))), isApart: true)
+                YarnSlider(title: "Reacts to double-clicks", value: $chance)
+            }
+            field {
+                Caption(title: "Temperament")
+                Segments(title: "Temperament", options: Temperament.allCases.map { ($0.title, $0) }, selection: $temperament)
+            }
+            VStack(alignment: .leading, spacing: 10) {
+                Toggle(isOn: $naps) { words("Naps in a corner of the screen", "All of it, when you send it to bed for an hour.") }
+                if naps {
+                    Segments(title: "Corner", options: Corner.allCases.map { ($0.title, $0) }, selection: $corner)
+                    Toggle(isOn: $cushion) { words("Has a cushion there") }
+                    Toggle(isOn: $sleepsIn) { words("Sleeps there all day", "Whenever it isn’t out playing.") }
+                }
             }
             VStack(alignment: .leading, spacing: 10) {
                 Toggle(isOn: $idle) { words("Comes out on its own now and then") }

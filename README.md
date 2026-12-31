@@ -16,7 +16,7 @@ when it roars. It stays away with Reduce Motion on.
 It comes from behind the notch if your screen has one, and otherwise from the
 nearest edge. Its legs are only so long: if you are too far away to reach, it mostly just watches you, or waves. It follows the cursor while it plays, and it notices when you
 [touch it](#touching-the-cat). No permissions needed, no Dock icon, and no CPU use while the cat
-is hiding, or next to none while it lies in wait for your cursor.
+is hiding, or next to none while it lies in wait for your cursor. Asleep in its corner, it draws a dozen pictures a second.
 
 ## Install
 
@@ -47,7 +47,8 @@ icon is hidden behind the notch, open the app a second time to get the panel in 
 - **Come out and play** (⌘P) lets it choose what to do. Below are its [toys](#toys), and behind **Tricks** is everything
   in the table that follows.
 - **Coat** changes what it looks like while you watch, and **Diary** opens its [diary](#the-diary).
-- **Nap for an hour** turns off the lights and gives you some peace. Wake it early and it yawns at you.
+- **Nap for an hour** turns off the lights and gives you some peace. The cat [goes to bed](#going-to-bed) in a corner of
+  your screen. Wake it early and it yawns at you.
 
 ## What it does
 
@@ -81,6 +82,22 @@ for, or comes back for one more. Not with Reduce Motion on.
 Every 4–9 minutes it may also do something small on its own, unless you have
 been away from the computer. When you come back to a Mac that has been asleep for
 five minutes or more, it waves hello.
+
+### Going to bed
+
+For a nap, all of the cat comes out. It climbs over the bottom edge of the screen, hops into a corner and gets
+comfortable. As a **cinnamon roll** it kneads its bed, turns around twice, yawns, and lies down with its tail around
+its nose. As a **loaf** it has a good stretch, puts its paws away one by one, and nods off, twice. That is the first
+nap of the day. After that it knows the way and is asleep in five seconds.
+
+Asleep, it breathes, twitches an ear and dreams. **Pet it** and it purrs. **Click it** and it opens one eye.
+**Double-click it** and it wakes up and runs off, back over the edge, and that was the nap. Clicks anywhere else go where
+they always go, and it stays out of the way of full-screen apps. It is up and gone before it does anything else, so there is
+never more than one cat.
+
+Pick its corner in Settings, give it a cushion, or let it sleep there all day (chased out, it stays away for a
+quarter of an hour). With Reduce Motion on it doesn't make a show of it: it is just there, asleep, and
+only the panel wakes it.
 
 ### Toys
 
@@ -137,6 +154,8 @@ opposite page is everything it ever gave you, and the outlines of what you have 
 - **Grabs the cursor if it comes too close.** Every now and then the cat lies in wait, and hooks a cursor that
   passes near its hiding place. It holds on for less than a second. Pull or click and it lets go, and it
   never touches a cursor that is dragging something. Not with Reduce Motion on.
+- **Naps in a corner of the screen:** bottom left or bottom right, with or without a cushion. With this off, it sleeps where nobody
+  can see it. **Sleeps there all day** is for a cat that is in its corner whenever it isn't out playing (off by default).
 - **Paw size, unprompted visits (hellos and lying in wait included), open at login.**
 
 - **Updates itself.** Once a day it asks GitHub whether there is a new release, which is the only time it
@@ -195,16 +214,20 @@ without the zip they can only link to it. To try an update without publishing, s
   `FaceFlex`, `PawFlex` and `ToyFlex` add what nobody decides: ears and whiskers that trail,
   toes that spread, a head that turns after its eyes, a toy mouse's tail. They follow a pose and never change it, so
   nothing that aims at the cat has to know.
+  A nap is different, because all of the cat shows. `NapStory` says what it does when, in the same way, and `Napper` plays it:
+  a `Skeleton` in three dimensions with a back that bends, feet that stay on the floor until they have to step, and a tail of
+  sixteen links that each hang on the one before.
 - **`Stage/`** — `Perch` picks where the paw comes from. The window is
   click-through except right on a face, a tail, a waving paw, a gift (stolen or not) or the yarn. It sits above the
   menu bar and exists only while the cat is out, drawing at the display's refresh
-  rate.
+  rate. `Nook` is the same for the corner the cat sleeps in, and slows down when nothing moves but its breath.
 - **`Art/`** — Everything is a list of filled vector paths. `Sketch` holds what they have in
   common: a fine outline in a deeper shade of the same colour, a shadow low on the right, and
   light on the left, whichever edge the cat comes from. `PawArtist` turns a pose into such a list. The arm and paw
   share one centreline, so the wrist bends without a seam. `PawStyle` holds the
   proportions of each of the four paws. A raised paw grows
   slightly and its shadow softens, which is what makes a tap look like a tap.
+  `NapArtist` draws a whole cat from any side, with the same head: `FaceArtist.turned` takes it as a ball and turns it.
   Costumes are passed in, so nothing that draws depends on the date.
 - **`App/`** — `Cat` decides when to come out. The rest is what it remembers, your settings, and updates.
 - **`Home/`** — Everything you can open. `Home` owns the panel and the windows, and none of them exist until you open

@@ -15,6 +15,11 @@ enum Preferences {
         static let costumes = "costumes"
         static let purr = "purr"
         static let snatches = "snatches"
+        static let naps = "naps"
+        static let sleepsIn = "sleepsIn"
+        static let corner = "corner"
+        static let cushion = "cushion"
+        static let lastBedtime = "lastBedtime"
         static let updates = "updates"
         static let lastUpdateCheck = "lastUpdateCheck"
         static let updateFeed = "updateFeed"
@@ -32,6 +37,10 @@ enum Preferences {
         static let costumes = true
         static let purr = true
         static let snatches = true
+        static let naps = true
+        static let sleepsIn = false
+        static let corner = Corner.right
+        static let cushion = false
         static let updates = true
         static let updateFeed = URL(string: "https://api.github.com/repos/davidbudac/catpaw/releases/latest")!
     }
@@ -44,6 +53,7 @@ enum Preferences {
         store.register(defaults: [
             Key.chance: Default.chance, Key.size: Default.size, Key.idle: Default.idle,
             Key.costumes: Default.costumes, Key.purr: Default.purr, Key.snatches: Default.snatches,
+            Key.naps: Default.naps, Key.sleepsIn: Default.sleepsIn, Key.cushion: Default.cushion,
             Key.updates: Default.updates,
         ])
     }
@@ -110,6 +120,21 @@ enum Preferences {
 
     /// Whether the cursor is fair game when it comes too close.
     static var snatches: Bool { store.bool(forKey: Key.snatches) }
+
+    /// Whether it naps where you can see it, in a corner of the screen.
+    static var naps: Bool { store.bool(forKey: Key.naps) }
+
+    /// Whether it also sleeps there whenever it has nothing else to do.
+    static var sleepsIn: Bool { store.bool(forKey: Key.sleepsIn) }
+
+    static var corner: Corner { store.string(forKey: Key.corner).flatMap(Corner.init) ?? Default.corner }
+    static var cushion: Bool { store.bool(forKey: Key.cushion) }
+
+    /// When it last lay down there. The first time in a day it takes its time.
+    static var lastBedtime: Date {
+        get { store.object(forKey: Key.lastBedtime) as? Date ?? .distantPast }
+        set { store.set(newValue, forKey: Key.lastBedtime) }
+    }
 
     /// Whether petting can be felt through the trackpad.
     static var purr: Bool { store.bool(forKey: Key.purr) }

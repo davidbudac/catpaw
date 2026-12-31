@@ -9,6 +9,8 @@ final class Home: NSObject, ObservableObject {
     private(set) lazy var bench = TestBench(cat)
 
     @Published private(set) var isOut = false
+    /// Asleep in a corner of the screen.
+    @Published private(set) var isInCorner = false
     /// When it wakes up, if it is asleep.
     @Published private(set) var napEnds: Date?
     /// The version that is waiting to be installed.
@@ -41,6 +43,7 @@ final class Home: NSObject, ObservableObject {
     /// Sees what everyone is up to.
     private func look() {
         isOut = cat.isOut
+        isInCorner = cat.isInCorner
         napEnds = cat.napEnds
         news = updater.available?.version.description
         isChecking = updater.isBusy

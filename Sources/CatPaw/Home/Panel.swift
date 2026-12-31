@@ -139,8 +139,8 @@ struct PanelView: View {
         let size = page == .tricks ? 0.58 : 0.92, height: CGFloat = (look.costume == nil ? 138 : 162) * size
         return ZStack(alignment: .bottom) {
             Scenery(sky: home.isNapping ? .night : .now)
-            if home.isNapping { Snores().offset(x: -74, y: page == .tricks ? -18 : -54) }
-            Portrait(look: look, size: size / height, isHome: !home.isOut, isAsleep: home.isNapping, isCalm: isCalm || home.cat.isCalm,
+            if home.isNapping, !home.isInCorner { Snores().offset(x: -74, y: page == .tricks ? -18 : -54) }
+            Portrait(look: look, size: size / height, isHome: !home.isOut && !home.isInCorner, isAsleep: home.isNapping, isCalm: isCalm || home.cat.isCalm,
                      onHappening: home.cat.treasure, onPurr: home.cat.hum)
         }
         .frame(height: height)
@@ -158,7 +158,7 @@ struct PanelView: View {
 
     private var status: String {
         if home.isOut { return "Out and about" }
-        return home.napEnds.map { "Asleep until \($0.formatted(date: .omitted, time: .shortened))" } ?? "Hiding"
+        return home.napEnds.map { "Asleep until \($0.formatted(date: .omitted, time: .shortened))" } ?? (home.isInCorner ? "Asleep in its corner" : "Hiding")
     }
 
     private var front: some View {

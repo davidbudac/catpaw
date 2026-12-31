@@ -227,3 +227,24 @@ private extension CGRect {
         }
     }
 }
+
+/// Where the cat sleeps when all of it is out: on the bottom edge of the screen, in one of its corners.
+enum Corner: String, CaseIterable, Identifiable {
+    case left, right
+
+    var id: String { rawValue }
+    var title: String { self == .left ? "Bottom left" : "Bottom right" }
+
+    /// How far a sleeper reaches to either side, letters and cushion included, and how high it jumps with a hat on.
+    static let reach = (left: 176.0, right: 192.0, top: 420.0)
+
+    /// The window for it, and where its floor is in there, with y down. A Dock at the side is in the way;
+    /// one along the bottom usually leaves the corners free.
+    func place(on screen: CGRect, besides visible: CGRect, scale: CGFloat, floor: CGFloat, onCushion: Bool) -> (frame: CGRect, origin: CGPoint) {
+        let gap: CGFloat = 8, half: (left: CGFloat, right: CGFloat) = (164, onCushion ? 180 : 160)
+        let x = self == .left ? visible.minX + gap + half.left * scale : visible.maxX - gap - half.right * scale
+        let frame = CGRect(x: x - Self.reach.left * scale, y: screen.minY, width: (Self.reach.left + Self.reach.right) * scale, height: Self.reach.top * scale)
+            .intersection(screen)
+        return (frame, CGPoint(x: x - frame.minX, y: frame.height - floor * scale))
+    }
+}

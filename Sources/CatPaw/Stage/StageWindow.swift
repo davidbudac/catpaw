@@ -38,6 +38,8 @@ final class StageView: NSView {
     /// Called with the global location of clicks that land on this view instead
     /// of what is underneath.
     var onClick: (CGPoint) -> Void = { _ in }
+    /// Called instead for the second of two quick ones, if anyone cares.
+    var onDoubleClick: (() -> Void)?
     /// Called when the button of such a click comes up, wherever that is.
     var onRelease: () -> Void = {}
 
@@ -57,6 +59,7 @@ final class StageView: NSView {
 
     override func mouseDown(with event: NSEvent) {
         guard let window else { return }
+        if event.clickCount == 2, let onDoubleClick { return onDoubleClick() }
         onClick(window.convertPoint(toScreen: event.locationInWindow))
     }
 
