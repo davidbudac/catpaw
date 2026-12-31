@@ -1,4 +1,4 @@
-import { Stage, wake, picture, pawPicture, giftPicture, COATS, PAWS, GIFTS } from "./cat.js?3";
+import { Stage, Nook, wake, picture, pawPicture, giftPicture, COATS, PAWS, GIFTS } from "./cat.js?4";
 import { wallpaper, menubar, appWindow, cursor as arrow, ripple } from "./desktop.js";
 
 /// What the shop needs. Without a `url` the button only stamps the certificate.
@@ -110,6 +110,7 @@ class HouseCat {
     this.canvas = $("#cat");
     this.context = this.canvas.getContext("2d");
     this.stage = new Stage();
+    this.nook = new Nook();
     this.at = { x: innerWidth * 0.62, y: innerHeight * 0.42 };
     this.last = { ...this.at };
     this.isNapping = false;
@@ -129,9 +130,11 @@ class HouseCat {
     // A finger on the cat pets it. Anywhere else it scrolls.
     addEventListener("touchstart", event => {
       const touch = event.touches[0];
-      if (this.stage.isShowing && this.stage.catches(touch.clientX, touch.clientY)) event.preventDefault();
+      if (this.catches(touch.clientX, touch.clientY)) event.preventDefault();
     }, { passive: false });
     addEventListener("dblclick", event => {
+      // That was for the one in the corner.
+      if (performance.now() - (this.caught ?? -1e4) < 700) return getSelection()?.removeAllRanges();
       if (event.target.closest("button, input, label, summary, video, .scene, .mac")) return;
       getSelection()?.removeAllRanges();
       this.perform();
@@ -139,7 +142,13 @@ class HouseCat {
     document.addEventListener("visibilitychange", () => { this.then = 0; if (!document.hidden) this.run(); });
   }
 
-  dress() { this.stage.look({ coat: me.coat, paw: me.paw, costume, size: innerWidth < 600 ? 0.8 : 1, isCalm: calm.matches }); }
+  dress() {
+    this.stage.look({ coat: me.coat, paw: me.paw, costume, size: innerWidth < 600 ? 0.8 : 1, isCalm: calm.matches });
+    this.nook.look({ coat: me.coat, paw: me.paw, costume });
+    if (this.nook.isOccupied) this.run();
+  }
+
+  catches(x, y) { return this.stage.isShowing && this.stage.catches(x, y) || this.nook.catches(x, y); }
 
   fit() {
     const width = document.documentElement.clientWidth, height = innerHeight, notch = $(".notch").getBoundingClientRect();
@@ -148,6 +157,7 @@ class HouseCat {
     this.canvas.style.width = `${width}px`;
     this.canvas.style.height = `${height}px`;
     this.stage.screen(width, height, { x: notch.x, width: notch.width, height: notch.height });
+    this.nook.screen(width, height);
     this.dress();
   }
 
@@ -159,6 +169,14 @@ class HouseCat {
   press(event) {
     this.at = { x: event.clientX, y: event.clientY };
     this.hasCaught = false;
+    if (this.nook.catches(event.clientX, event.clientY)) {
+      this.hasCaught = true;
+      this.caught = performance.now();
+      event.preventDefault();
+      event.stopPropagation();
+      if (this.nook.poke(event.clientX, event.clientY)) this.wake();
+      return;
+    }
     if (!this.stage.isShowing) return;
     this.hasCaught = this.stage.catches(event.clientX, event.clientY);
     this.stage.poke(event.clientX, event.clientY);
@@ -167,6 +185,8 @@ class HouseCat {
 
   perform(act, options) {
     if (this.stage.isPlaying || this.isNapping) return false;
+    // Never two of them.
+    if (this.nook.isOccupied) { this.errand = () => this.perform(act, options); return true; }
     this.gift = options?.gift;
     this.act = act;
     // On a phone there is only one place where it isn't in front of something: the notch.
@@ -183,11 +203,12 @@ class HouseCat {
     this.isRunning = true;
     this.then = 0;
     const frame = now => {
-      const dt = this.then ? Math.min((now - this.then) / 1000, 0.05) : 0;
+      const { stage, nook } = this, dt = this.then ? Math.min((now - this.then) / 1000, nook.isResting ? 0.2 : 0.05) : 0;
       this.then = now;
       this.step(dt);
-      this.isRunning = this.stage.isShowing || this.loose;
-      if (this.isRunning && !document.hidden) requestAnimationFrame(frame);
+      const isBusy = stage.isShowing || this.loose;
+      this.isRunning = isBusy || nook.isOccupied && !this.isStill;
+      if (this.isRunning && !document.hidden) isBusy || !nook.isResting ? requestAnimationFrame(frame) : setTimeout(() => requestAnimationFrame(frame), 70);
       else this.isRunning = false;
     };
     requestAnimationFrame(frame);
@@ -206,7 +227,12 @@ class HouseCat {
     }
     const root = document.documentElement.classList;
     root.toggle("is-snatched", !!this.loose);
-    root.toggle("over-cat", stage.catches(this.at.x, this.at.y));
+    if (this.nook.isOccupied) {
+      this.nook.tick(dt, this.at.x, this.at.y);
+      this.nook.happenings.forEach(remember);
+      if (!this.nook.isOccupied) this.vacate();
+    }
+    root.toggle("over-cat", this.catches(this.at.x, this.at.y));
     for (const what of stage.happenings) {
       if (what === "gift") keep(this.gift);
       if (what === "petted") this.fondness = (this.fondness ?? 0) + 1;
@@ -220,6 +246,10 @@ class HouseCat {
     context.setTransform(scale, 0, 0, scale, 0, 0);
     const box = stage.paint(context, scale);
     for (const print of stage.landed(box)) if (!calm.matches) bop(...print);
+    if (this.nook.isOccupied) {
+      const more = this.nook.paint(context, scale);
+      for (const i of [0, 1]) { box[i] = Math.min(box[i], more[i]); box[i + 2] = Math.max(box[i + 2], more[i + 2]); }
+    }
     if (this.loose) {
       arrow(context, this.loose.x, this.loose.y);
       box[0] = Math.min(box[0], this.loose.x - 10); box[1] = Math.min(box[1], this.loose.y - 10);
@@ -252,17 +282,48 @@ class HouseCat {
     }, pause * 1000);
   }
 
-  nap(isNapping) {
-    this.isNapping = isNapping;
+  /// All of it comes out, and lies down in a corner.
+  nap() {
+    this.isNapping = true;
+    this.isStill = calm.matches;
     clearTimeout(this.timer);
-    if (isNapping) {
-      this.stage.clear();
-      this.run();
-      this.timer = setTimeout(() => this.nap(false), 3600e3);
-    } else this.perform("yawn", { isUninvited: true });
+    this.stage.clear();
+    this.errand = null;
+    this.left();
+    this.nook.clear();
+    this.nook.lie({ isShort: this.knowsTheWay, isCalm: this.isStill, scale: innerWidth < 600 ? 0.5 : 0.62 });
+    this.knowsTheWay = true;
+    this.visits += 1;
+    this.run();
+    clearTimeout(this.timer);
+    this.timer = setTimeout(() => this.wake(), 3600e3);
+    this.label();
+    $("#news").textContent = `${name()} is asleep in the corner. Double-click to wake it up.`;
+  }
+
+  /// Up, and over the edge. `errand` is for when it is gone.
+  wake(errand) {
+    if (!this.isNapping) return;
+    this.isNapping = false;
+    this.errand = errand;
+    clearTimeout(this.timer);
+    this.nook.leave(true);
+    this.label();
+    this.run();
+  }
+
+  vacate() {
+    const { errand } = this;
+    this.errand = null;
+    if (errand) setTimeout(errand, 150);
+    else this.rest();
+  }
+
+  label() {
+    document.documentElement.classList.toggle("is-napping", this.isNapping);
     const button = $("[data-nap]");
-    button.setAttribute("aria-pressed", isNapping);
-    button.textContent = isNapping ? "Wake up" : "Nap for an hour";
+    button.setAttribute("aria-pressed", this.isNapping);
+    button.textContent = this.isNapping ? "Wake up" : "Nap for an hour";
   }
 }
 
@@ -279,6 +340,7 @@ class LittleMac {
     this.context = canvas.getContext("2d");
     this.backdrop = document.createElement("canvas");
     this.stage = new Stage(script.seed ?? 5);
+    if (script.bed) this.nook = new Nook();
     this.clock = 0;
     this.clicks = [];
     new ResizeObserver(() => this.fit()).observe(canvas);
@@ -292,6 +354,7 @@ class LittleMac {
     canvas.addEventListener("pointerleave", () => { this.guest = null; this.isPressed = false; });
     canvas.addEventListener("pointerdown", event => {
       const at = this.guest = place(event);
+      if (this.nook?.catches(at.x, at.y)) return this.nook.poke(at.x, at.y);
       this.isHeld = this.stage.catches(at.x, at.y);
       if (this.isHeld) canvas.setPointerCapture(event.pointerId);
       if (this.stage.isPlaying) this.stage.poke(at.x, at.y);
@@ -299,8 +362,10 @@ class LittleMac {
       this.clicks.push([at.x, at.y, this.clock]);
     });
     canvas.addEventListener("pointerup", () => { this.stage.release(); this.isHeld = false; });
-    canvas.addEventListener("touchstart", event => { const at = place(event.touches[0]); if (this.stage.catches(at.x, at.y)) event.preventDefault(); }, { passive: false });
+    canvas.addEventListener("touchstart", event => { const at = place(event.touches[0]); if (this.catches(at.x, at.y)) event.preventDefault(); }, { passive: false });
   }
+
+  catches(x, y) { return this.stage.catches(x, y) || !!this.nook?.catches(x, y); }
 
   fit() {
     const width = this.canvas.clientWidth, height = this.canvas.clientHeight;
@@ -313,12 +378,16 @@ class LittleMac {
     this.bar = 28;
     this.notch = Math.min(178, this.width * 0.42);
     this.stage.screen(this.width, this.height, { x: (this.width - this.notch) / 2, width: this.notch, height: this.bar });
+    this.nook?.screen(this.width, this.height);
     this.dress();
     this.decorate();
     this.paint();
   }
 
-  dress() { this.stage.look({ coat: me.coat, paw: me.paw, costume, size: this.script.size ?? 1, isCalm: calm.matches, spot: this.script.spot ?? 0 }); }
+  dress() {
+    this.stage.look({ coat: me.coat, paw: me.paw, costume, size: this.script.size ?? 1, isCalm: calm.matches, spot: this.script.spot ?? 0 });
+    this.nook?.look({ coat: me.coat, paw: me.paw, costume });
+  }
 
   decorate() {
     const c = this.backdrop.getContext("2d"), { script, width, height } = this;
@@ -362,7 +431,11 @@ class LittleMac {
     const { script, stage } = this, before = this.clock, wasOut = stage.isPlaying;
     this.clock += dt;
     if (!calm.matches || script.isOpen) {
-      if (!script.isOpen && this.clock > script.length) { this.clock = 0; stage.clear(); this.clicks = []; }
+      if (!script.isOpen && this.clock > script.length) { this.clock = 0; stage.clear(); this.nook?.clear(); this.isAbed = false; this.clicks = []; }
+      if (script.bed && !this.isAbed && this.clock > script.bed.time && !stage.isShowing) {
+        this.isAbed = true;
+        this.nook.lie({ ...script.bed, seed: script.seed });
+      }
       for (const [time, act, gift] of script.cues) if (before <= time && this.clock > time && !stage.isPlaying) this.perform(act, gift);
       if (!this.guest) for (const time of script.clicks ?? []) {
         if (before > time || this.clock <= time) continue;
@@ -380,7 +453,8 @@ class LittleMac {
       const dx = hand.x - this.loose.x, dy = hand.y - this.loose.y, part = Math.min(dt * 12, 1);
       this.loose = Math.hypot(dx, dy) < 3 ? null : { x: this.loose.x + dx * part, y: this.loose.y + dy * part };
     }
-    for (const what of stage.happenings) if (this.guest) { if (what !== "gift") remember(what); }
+    if (this.nook?.isOccupied) this.nook.tick(dt, hand.x, hand.y);
+    for (const what of [...stage.happenings, ...this.nook?.happenings ?? []]) if (this.guest) { if (what !== "gift") remember(what); }
     if (wasOut && !stage.isPlaying && stage.returns) setTimeout(() => { const at = this.pointer(); if (!stage.isPlaying) stage.sequel(at.x, at.y); this.run(); }, 450);
     this.paint();
   }
@@ -392,18 +466,23 @@ class LittleMac {
     if (calm.matches && !this.stage.isShowing && !this.script.isOpen) return this.pose();
     c.setTransform(this.density, 0, 0, this.density, 0, 0);
     this.stage.paint(c, this.density);
+    if (this.nook?.isOccupied) this.nook.paint(c, this.density);
     for (const [x, y, time] of this.clicks) ripple(c, x, y, this.clock - time);
     this.clicks = this.clicks.filter(([, , time]) => this.clock - time < 0.5);
     const at = this.loose ?? this.pointer();
     const isLaserOn = this.isLaser && this.stage.isPlaying;
     if (!isLaserOn && (!this.guest || this.loose)) arrow(c, at.x, at.y, this.script.pointerSize ?? 1.3);
-    this.canvas.style.cursor = this.guest && (this.loose || isLaserOn) ? "none" : this.guest && this.stage.catches(at.x, at.y) ? "grab" : "";
+    this.canvas.style.cursor = this.guest && (this.loose || isLaserOn) ? "none" : this.guest && this.catches(at.x, at.y) ? "grab" : "";
   }
 
   /// For those who would rather not see it move.
   pose() {
     const c = this.context, { still } = this.script;
     c.setTransform(this.density, 0, 0, this.density, 0, 0);
+    if (this.nook) {
+      if (!this.nook.isOccupied) this.nook.lie({ ...this.script.bed, seed: this.script.seed, isCalm: true });
+      return void this.nook.paint(c, this.density);
+    }
     c.save();
     c.beginPath(); c.rect(0, this.bar, this.width, this.height); c.clip();
     picture(c, this.density, { ...still, coat: me.coat, paw: me.paw, costume, x: this.width / 2, y: this.bar });
@@ -443,9 +522,9 @@ const SCENES = {
   present: { theme: "dusk", app: "Sheets", clock: "17:12", height: 330, length: 10, seed: 4, still: { act: "gift", gift: "key", time: 2 },
     windows: (w, h) => [[w * 0.52, 96, Math.min(w * 0.42, 320), 200, { title: "Budget", kind: "sheet", s: 10.5 }]],
     hand: path([[0, mid(140), 250], [2.6, mid(120), 240], [3.8, mid(9), 205], [5, mid(11), 205], [6.6, mid(130), 270]]), cues: [[0.8, "gift", "button"]], clicks: [4.1] },
-  bedtime: { theme: "night", app: "Mail", clock: "23:08", height: 330, length: 11, seed: 6, hour: 23, still: { act: "yawn", time: 2.6 },
+  bedtime: { theme: "night", app: "Mail", clock: "23:08", height: 330, length: 37, bed: { time: 5.4, nap: "roll", scale: 0.8 }, seed: 6, hour: 23, still: { act: "yawn", time: 2.6 },
     windows: (w, h) => [[w * 0.12, 196, w * 0.76, 200, { title: "New message", kind: "letter", s: 11.5, typed: 0.35 }]],
-    hand: path([[0, mid(90), 230], [3, mid(70), 215], [9, mid(100), 235]]), cues: [[0.9, "yawn"]] },
+    hand: path([[0, mid(90), 230], [3, mid(70), 215], [5, mid(66), 205], [7, mid(-120), 150]]), cues: [[0.9, "yawn"]] },
 };
 
 const STUDIO = { theme: "morning", app: "Mail", height: 470, length: Infinity, seed: 9, isOpen: true, cues: [], still: { act: "peekaboo", time: 2.6 },
@@ -694,10 +773,12 @@ async function start() {
   for (const button of $$("[data-play]")) button.addEventListener("click", () => ask(button.dataset.play));
   for (const button of $$("[data-toy]")) button.addEventListener("click", () => {
     $("#tray").hidePopover();
-    if (cat.isNapping) cat.nap(false);
-    else { cat.stage.clear(); cat.perform(button.dataset.toy, { isUninvited: true }); }
+    const play = () => cat.perform(button.dataset.toy, { isUninvited: true });
+    if (cat.isNapping) return cat.wake(play);
+    cat.stage.clear();
+    play();
   });
-  $("[data-nap]").addEventListener("click", () => { $("#tray").hidePopover(); cat.nap(!cat.isNapping); });
+  $("[data-nap]").addEventListener("click", () => { $("#tray").hidePopover(); cat.isNapping ? cat.wake(() => cat.perform("yawn", { isUninvited: true })) : cat.nap(); });
   calm.addEventListener("change", () => [cat, studio, portrait, ...macs].forEach(one => one.dress()));
 
   new IntersectionObserver(([entry], watch) => {

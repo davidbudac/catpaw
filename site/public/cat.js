@@ -6,6 +6,7 @@ export const COATS = ["socks", "ginger", "peach", "tan", "lilac", "silver", "tux
 export const PAWS = ["chubby", "jelly", "mochi", "fluffy"];
 export const GIFTS = ["button", "feather", "leaf", "shell", "acorn", "bottleCap", "key", "mouse"];
 export const COSTUMES = ["santa", "witch", "party"];
+export const NAPS = ["roll", "loaf"];
 export const EDGES = ["top", "bottom", "left", "right"];
 export const HAPPENINGS = ["petted", "highFive", "noseBoop", "treat", "yarn", "gift", "theft", "rescue", "snatch", "tailPull"];
 
@@ -209,6 +210,47 @@ export class Stage {
     context.restore();
     return box;
   }
+}
+
+/// A corner to sleep in, for one cat.
+export class Nook {
+  constructor() {
+    this.id = engine.nook_new();
+    this.flags = 0;
+  }
+
+  screen(width, height) { engine.nook_screen(this.id, width, height); }
+  look({ coat = "ginger", paw, costume }) { engine.nook_look(this.id, index(COATS, coat), index(PAWS, paw), index(COSTUMES, costume)); }
+
+  /// Leave out `nap` to let the cat choose. `isShort` if it knows the way, and `isCalm` if it is just there, asleep.
+  lie({ nap, corner = "right", hasCushion = true, isShort = false, isCalm = false, scale = 0.62, seed = Math.floor(Math.random() * 2 ** 32) } = {}) {
+    engine.nook_lie(this.id, index(NAPS, nap), corner === "left" ? 0 : 1, hasCushion ? 1 : 0, isShort ? 1 : 0, isCalm ? 1 : 0, scale, seed);
+    this.flags = 1;
+  }
+
+  tick(dt, x, y) {
+    this.flags = engine.nook_tick(this.id, dt, x, y);
+    this.happenings = this.flags >> 8 ? HAPPENINGS.filter((_, i) => this.flags >> 8 & 1 << i) : [];
+    return this.flags;
+  }
+
+  get isOccupied() { return (this.flags & 1) !== 0; }
+  /// Next to nothing moves, so a few pictures a second will do.
+  get isResting() { return (this.flags & 2) !== 0; }
+
+  /// One click opens an eye. The second of two quick ones sends it away, and then this is `true`.
+  poke(x, y) {
+    const now = performance.now(), isSecond = now - (this.poked ?? -1e4) < 450;
+    this.poked = now;
+    if (isSecond) this.leave(true);
+    else engine.nook_poke(this.id, x, y);
+    return isSecond;
+  }
+
+  leave(isQuick = false) { engine.nook_leave(this.id, isQuick ? 1 : 0); }
+  catches(x, y) { return this.isOccupied && engine.nook_catches(this.id, x, y) !== 0; }
+  clear() { engine.nook_clear(this.id); this.flags = 0; }
+  paint(context, density) { return paint(context, engine.nook_draw(this.id), density); }
 }
 
 // MARK: Pictures

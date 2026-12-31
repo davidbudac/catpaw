@@ -45,7 +45,7 @@ else
     docker run --rm -v "$PWD":/src -w /src -e VERSION -e HOME=/src/$work -u "$(id -u):$(id -g)" swift:$SWIFT sh -euc "$build"
 fi
 mkdir -p ../public
-# From 6 MB to under 4, or 1.4 as it travels. Takes a minute.
+# From over 6 MB to 4, or 1.5 as it travels. Takes a minute.
 npx --yes -p binaryen@134.0.0 wasm-opt -Oz --strip-debug --strip-producers --enable-bulk-memory --enable-sign-ext \
     --enable-nontrapping-float-to-int --enable-mutable-globals --enable-multivalue --enable-reference-types \
     $work/Engine.wasm -o $work/small.wasm

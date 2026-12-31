@@ -178,6 +178,7 @@ main {
 .hero h1 { max-inline-size: 12.5em; font-size: var(--step-3); }
 .hero .lead { max-inline-size: 34rem; text-wrap: balance; }
 .still { position: absolute; inset-block-start: 0; inline-size: 20rem; aspect-ratio: 320 / 200; }
+.is-napping .still { visibility: hidden; }
 .actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.75rem; }
 .hint { font-size: var(--step--1); color: var(--ink-soft); }
 [data-coarse] { display: none; }
