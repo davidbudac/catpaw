@@ -28,7 +28,7 @@ final class TestBenchTests: XCTestCase {
         XCTAssertEqual(UserDefaults.standard.persistentDomain(forName: ProcessInfo.processInfo.processName)?[Preferences.Key.coat] as? String, saved)
     }
 
-    func testEverythingInTheMenuIsOnThePanel() {
+    func testEverythingItCanDoIsOnTheBench() {
         let faces = TestBench.faces.map(\.act)
         XCTAssertEqual(Set(Act.tricks).subtracting(TestBench.tricks + faces), [])
         let titles = (TestBench.tricks + faces + Act.toys + Gift.allCases.flatMap { [.gift($0), .theft($0)] }).map(TestBench.title)

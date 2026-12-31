@@ -27,8 +27,12 @@ final class Cat {
     private static let napLength: TimeInterval = 60 * 60
 
     var isNapping: Bool { napTimer != nil }
+    /// When it wakes up by itself.
+    var napEnds: Date? { napTimer?.fireDate }
     var isOut: Bool { stage.isPlaying || sequel != nil }
     var onNapChange: () -> Void = {}
+    /// Called when it comes out, goes back in, falls asleep or wakes up.
+    var onStir: () -> Void = {}
     var onFinish: () -> Void = {}
 
     init() {
@@ -36,13 +40,12 @@ final class Cat {
             self?.restingUntil = Date(timeIntervalSinceNow: Self.rest)
             self?.scheduleIdle()
             self?.playSequel()
+            self?.onStir()
         }
         stage.onHappening = { [weak self] happening in
             self?.remember(happening)
         }
-        stage.onPurr = { [weak self] in
-            if Preferences.purr { self?.purr.hum() }
-        }
+        stage.onPurr = { [weak self] in self?.hum() }
         stage.onFinish = { [weak self] in
             if self?.sequel == nil { self?.onFinish() }
         }
@@ -98,9 +101,11 @@ final class Cat {
             napTimer = .scheduledTimer(withTimeInterval: Self.napLength, repeats: false) { [weak self] _ in
                 self?.napTimer = nil
                 self?.onNapChange()
+                self?.onStir()
             }
         }
         onNapChange()
+        onStir()
     }
 
     /// Gone at once, and not coming back for anything.
@@ -110,7 +115,27 @@ final class Cat {
         sequel = nil
     }
 
-    private var isCalm: Bool { pretence.isCalm ?? NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
+    // MARK: At home
+
+    /// What it looks like today, for its portrait.
+    var look: Look { Look(coat: Preferences.coat, style: Preferences.pawStyle ?? .jelly, costume: costume) }
+
+    private var costume: Costume? {
+        pretence.costume ?? (Preferences.costumes ? Costume.worn(on: Date(), movedIn: diary.movedIn) : nil)
+    }
+
+    /// Something nice happened at home. It counts, but it is no reason to come out.
+    func treasure(_ happening: Happening) {
+        onHappening(happening)
+        if pretence.keepsDiary { diary.record(happening) }
+    }
+
+    /// Call on every frame while it is being petted.
+    func hum() {
+        if Preferences.purr { purr.hum() }
+    }
+
+    var isCalm: Bool { pretence.isCalm ?? NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
     private var repertoire: [Move] { isCalm ? Move.calm : Move.allCases }
 
     private func clicked(count: Int) {
@@ -158,9 +183,9 @@ final class Cat {
                                   toward: CGPoint(x: mouse.x / place.scale, y: mouse.y / place.scale),
                                   temperament: Preferences.temperament, hasWhims: !isCalm, using: &rng)
         if isCalm { visitor.keepStill() }
-        let costume = pretence.costume ?? (Preferences.costumes ? Costume.worn(on: Date(), movedIn: diary.movedIn) : nil)
         onPlay(act, place.perch.edge)
         stage.play(visitor, from: place.perch, look: Look(coat: coat, style: style, costume: costume), scale: place.scale)
+        onStir()
     }
 
     private func remember(_ happening: Happening) {

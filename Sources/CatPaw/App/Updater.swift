@@ -7,10 +7,14 @@ import OSLog
 final class Updater {
     /// Whether the app may quit and reopen without anyone noticing.
     var isQuiet: () -> Bool = { true }
+    /// Tells the person in front of the Mac something, and waits for the answer.
+    var tell: (Notice) async -> Notice.Answer = { _ in .no }
+    /// Called when either of these two changes.
+    var onChange: () -> Void = {}
 
     /// A newer release that is not installed yet.
-    private(set) var available: Release?
-    private(set) var isBusy = false
+    private(set) var available: Release? { didSet { onChange() } }
+    private(set) var isBusy = false { didSet { onChange() } }
 
     /// Downloaded and verified, waiting for a quiet moment.
     private var ready: URL?
@@ -50,7 +54,7 @@ final class Updater {
             // The setting may have changed during the download.
             if ready != nil, Preferences.updates, isQuiet() { try moveIn() }
         } catch {
-            // It stays in the menu, and there is always tomorrow.
+            // It stays in the panel, and there is always tomorrow.
             Logger(subsystem: "cz.davidbudac.catpaw", category: "updates")
                 .error("Could not update: \(error.localizedDescription, privacy: .public)")
         }
@@ -88,38 +92,30 @@ final class Updater {
             do {
                 if ready == nil { try await look() }
                 guard let release = available else {
-                    return _ = ask("CatPaw is up to date", "\(Self.current?.description ?? "This") is the latest version.", ["OK"])
+                    return _ = await tell(Notice(mood: .asleep, title: "CatPaw is up to date",
+                                                 text: "\(Self.current?.description ?? "This") is the latest version.", no: "OK"))
                 }
                 try await offer(release)
             } catch {
-                guard let release = available else {
-                    return _ = ask("CatPaw could not update", error.localizedDescription, ["OK"])
-                }
-                if ask("CatPaw could not update", error.localizedDescription, ["Open Download Page", "Later"]) == .alertFirstButtonReturn {
-                    NSWorkspace.shared.open(release.page)
-                }
+                let trouble = Notice(mood: .sheepish, title: "CatPaw could not update", text: error.localizedDescription, no: "OK")
+                guard let release = available else { return _ = await tell(trouble) }
+                if await tell(trouble.offering("Open download page")) == .yes { NSWorkspace.shared.open(release.page) }
             }
         }
     }
 
     private func offer(_ release: Release) async throws {
         let canInstall = release.archive != nil && UpdatePackage.canReplaceApp
-        let buttons = canInstall ? ["Install and Reopen", "Later", "What’s New"] : ["Open Download Page", "Later"]
-        let answer = ask("CatPaw \(release.version) is out", "You have \(Self.current?.description ?? "an older version").", buttons)
-        if answer == .alertThirdButtonReturn || (answer == .alertFirstButtonReturn && !canInstall) {
+        var news = Notice(mood: .holding, title: "CatPaw \(release.version) is out",
+                          text: "You have \(Self.current?.description ?? "an older version").", no: "Later")
+        news.yes = canInstall ? "Install and reopen" : "Open download page"
+        news.more = canInstall ? "What’s new" : nil
+        let answer = await tell(news)
+        if answer == .more || (answer == .yes && !canInstall) {
             NSWorkspace.shared.open(release.page)
-        } else if answer == .alertFirstButtonReturn {
+        } else if answer == .yes {
             try await download()
             try moveIn()
         }
-    }
-
-    private func ask(_ title: String, _ text: String, _ buttons: [String]) -> NSApplication.ModalResponse {
-        let alert = NSAlert()
-        alert.messageText = title
-        alert.informativeText = text
-        buttons.forEach { alert.addButton(withTitle: $0) }
-        NSApp.activate()
-        return alert.runModal()
     }
 }

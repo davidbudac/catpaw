@@ -32,8 +32,20 @@ open build/CatPaw.app
 It keeps itself up to date from then on. Versions up to 2.6 can't do that yet, so replace
 those by hand once.
 
-Look for the paw in the menu bar. If the icon is hidden behind the notch,
-open the app a second time to get Settings.
+The first time you open it there is a certificate of adoption to sign: give the cat a name and pick its coat.
+You can leave the name for later, and change both whenever you like.
+
+Then look for the paw in the menu bar. Click it and a panel opens, with the cat looking over the edge. If the
+icon is hidden behind the notch, open the app a second time to get the panel in the middle of the screen.
+
+## The panel
+
+- **The cat** is at home whenever it isn't out on your screen. It watches your cursor, and you can pet it and boop
+  its nose here too. The sky behind it is about the same as yours: morning, noon, tea time, dusk or night.
+- **Come out and play** (⌘P) lets it choose what to do. Below are its [toys](#toys), and behind **Tricks** is everything
+  in the table that follows.
+- **Coat** changes what it looks like while you watch, and **Diary** opens its [diary](#the-diary).
+- **Nap for an hour** turns off the lights and gives you some peace. Wake it early and it yawns at you.
 
 ## What it does
 
@@ -70,13 +82,13 @@ five minutes or more, it waves hello.
 
 ### Toys
 
-All three are in the menu.
+All three are in the panel.
 
-- **Give a Treat** drops a fish at your cursor, or as close as the paw can get. It won't be there for long.
-- **Ball of Yarn** rolls out on its thread. Grab it and throw it. If it goes too far,
+- **Fish** drops a fish at your cursor, or as close as the paw can get. It won't be there for long.
+- **Yarn** rolls out on its thread. Grab it and throw it. If it goes too far,
   the cat reels it back in. It plays in short bursts and soon takes the ball home; throwing
   it buys you a few more seconds.
-- **Laser Pointer** turns the cursor into a red dot for a few seconds. Click to switch
+- **Laser** turns the cursor into a red dot for a few seconds. Click to switch
   it off.
 
 ### Gifts
@@ -102,7 +114,10 @@ done: it only borrows them, and your collection stays complete. It doesn't steal
 - **Pull its tail** and it puffs up like a bottle brush. You'll have to explain yourself.
 - **Click any other paw** and it pulls back. The click goes through as usual.
 
-It writes the important things down in its **Diary**, in the menu.
+### The diary
+
+It writes the important things down: how often you petted it, how many fish it had, and that business with its tail. On the
+opposite page is everything it ever gave you, and the outlines of what you have yet to find.
 
 ## Settings
 
@@ -124,10 +139,10 @@ It writes the important things down in its **Diary**, in the menu.
 
 - **Updates itself.** Once a day it asks GitHub whether there is a new release, which is the only time it
   goes online. It installs one only if it is signed by the same developer, and reopens while the cat is hiding.
-  With this off, use **Check for Updates…** in the menu. Copies you build yourself don't update.
+  With this off, use **Check now** below it. When there is something new, the panel says so too. Copies you build
+  yourself don't update.
 
-**Nap for an Hour** in the menu gives you some peace. Wake it early and it yawns at you. With Reduce Motion turned
-on in System Settings, the cat keeps to small moves by the edge.
+With Reduce Motion turned on in System Settings, the cat keeps to small moves by the edge, and sits still in the panel.
 
 ## Development
 
@@ -138,13 +153,14 @@ swift run CatPaw play roar -coat tiger     # the tiger, without the wait (or hun
 swift run CatPaw play chase                # one trick at the cursor, then quit
 swift run CatPaw play boop 900 400         # …or at a fixed point (y goes up)
 swift run CatPaw play peekaboo             # also: hunt, wash, yawn, sneeze, tail, chasetail, tuck, treat, yarn, laser, gift, steal, snatch
+swift run CatPaw -adopting YES             # the certificate, although you already have a cat
 swift run CatPaw render previews           # every coat, trick and touch as images
 swift test
 ```
 
-**Test Panel** in the menu floats above everything and does any of this on demand: every trick, gift, theft
+The **Test Panel** floats above everything and does any of this on demand: every trick, gift, theft
 and face, from any edge, in any coat or costume, slowed down, paused or frame by frame. Start with
-`swift run CatPaw -testing YES` to have it open right away, or hold Option as you open the menu. The buttons wait
+`swift run CatPaw -testing YES` to have it open right away, or hold Option as you open the panel and click **Tests**. The buttons wait
 a second, so that you can get the cursor to where you want the cat. What you pick there isn't saved, nothing goes
 into the Diary, and closing the panel puts everything back. Quit any other copy of CatPaw first, or two cats
 will answer your double-clicks.
@@ -188,4 +204,9 @@ without the zip they can only link to it. To try an update without publishing, s
   proportions of each of the four paws. A raised paw grows
   slightly and its shadow softens, which is what makes a tap look like a tap.
   Costumes are passed in, so nothing that draws depends on the date.
-- **`App/`** — `Cat` decides when to come out; the rest is menu and settings.
+- **`App/`** — `Cat` decides when to come out. The rest is what it remembers, your settings, and updates.
+- **`Home/`** — Everything you can open. `Home` owns the panel and the windows, and none of them exist until you open
+  them. `Paper` has the colours, the lettering and the controls, which are the website's. `Portrait` is the same
+  `FacePlayer` that peeks around the edge of your screen, told to `stay`.
+- **`Fonts/`** — Bagel Fat One and Zen Maru Gothic, cut down to Latin letters and built into the program. Both are under the
+  SIL Open Font License. They have no carons, so the system's rounded letters fill in for a cat called Žofka.

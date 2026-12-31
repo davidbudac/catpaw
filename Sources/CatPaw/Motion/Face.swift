@@ -118,6 +118,8 @@ struct FacePlayer: Visitor {
     var touch = (cheek: 0.0, ear: 0.0)
     private var elapsed = 0.0
     private var repeats = false
+    /// What it does all day, if it lives here. Otherwise it leaves in the end.
+    private var routine: [FaceBeat]?
     private var remainder = 0.0
     private let temperament: Temperament
     private var rng: SeededGenerator
@@ -320,6 +322,26 @@ struct FacePlayer: Visitor {
         FaceBeat(hold: 0.4, depth: .hidden, open: 1.2, pupil: 0.5, ears: -0.6, spring: Spring(response: 0.24, damping: 0.9)),
     ]
 
+    /// All day long. Mostly it watches you.
+    private static func awake(_ s: Double) -> [FaceBeat] {
+        [
+            FaceBeat(hold: 2.8, depth: .full, ears: 0.9, tilt: 0.07 * s),
+            FaceBeat(hold: 0.5, depth: .full, open: 0, ears: 0.5, tilt: 0.03 * s, spring: .lazy),
+            FaceBeat(hold: 3.4, depth: .full, ears: 0.9, tilt: -0.08 * s),
+            FaceBeat(hold: 0.7, depth: .full, gaze: .at(-s, 0.2), ears: 0.7, tilt: -0.04 * s),
+            FaceBeat(hold: 0.7, depth: .full, gaze: .at(s, 0.1), ears: 0.8),
+            FaceBeat(hold: 3, depth: .full, pupil: 1.1, ears: 1, tilt: 0.1 * s),
+            FaceBeat(hold: 1.1, depth: .full, open: 0, ears: 0.7, tilt: -0.05 * s, isContent: true, showsTongue: true),
+        ]
+    }
+
+    /// Breathes in, breathes out.
+    private static func asleep(_ s: Double) -> [FaceBeat] {
+        [(-1.0, 0.16), (-8, 0.12)].map { nod, tilt in
+            FaceBeat(hold: 2.1, depth: .full, gaze: .at(0, 0.7), open: 0, ears: 0.1, tilt: tilt * s, nod: nod, spring: Spring(response: 1.7, damping: 1))
+        }
+    }
+
     /// One lick: nose down on it, up for as long as the tongue will stretch, and back.
     private static func nodding(_ t: Double) -> Double {
         t < 0.3 ? FaceArtist.smooth(t / 0.3) : t < 0.78 ? 1 - 2 * FaceArtist.smooth((t - 0.34) / 0.36) : FaceArtist.smooth((t - 0.78) / 0.22) - 1
@@ -387,7 +409,34 @@ struct FacePlayer: Visitor {
     /// Something gave it a fright.
     mutating func startle() {
         state = .upset
-        begin(Self.startled)
+        // At home it has nowhere else to go, so it has another look.
+        begin(Self.startled + (routine == nil ? [] : [FaceBeat(hold: 0.9, depth: .hidden),
+                                                      FaceBeat(hold: 1.1, depth: .shy, open: 1.1, pupil: 0.8, ears: 0.4, spring: .lazy)]))
+    }
+
+    // MARK: Living here
+
+    /// Stays for good, awake or asleep. Pet it, boop it or scare it, and it goes back to that.
+    mutating func stay(asleep: Bool = false) {
+        let s: Double = pose.tilt < 0 ? -1 : 1
+        routine = asleep ? Self.asleep(s) : Self.awake(s)
+        hasLeft = false
+        resume()
+    }
+
+    /// It is wanted elsewhere.
+    mutating func leave() {
+        guard routine != nil else { return hasLeft = true }
+        routine = nil
+        settle()
+        begin([FaceBeat(hold: 0.4, depth: .hidden, ears: 0.2, spring: Spring(response: 0.4, damping: 0.95))])
+    }
+
+    private mutating func resume() {
+        guard let routine else { return }
+        boops = 0
+        settle()
+        begin(routine, repeats: true)
     }
 
     private mutating func settle() {
@@ -398,7 +447,8 @@ struct FacePlayer: Visitor {
 
     private mutating func begin(_ beats: [FaceBeat], repeats: Bool = false) {
         isDistracted = true
-        self.beats = beats
+        // Being petted is no reason to leave home. A fright is.
+        self.beats = routine == nil || state == .upset ? beats : beats.filter { $0.depth != .hidden }
         self.repeats = repeats
         index = 0
         elapsed = 0
@@ -436,13 +486,14 @@ struct FacePlayer: Visitor {
 
         elapsed += dt
         while repeats || index < beats.count - 1, elapsed >= beat.hold * temperament.pace {
-            if !repeats, index == beats.count - 2, state == .looking, patience > 0, isOnFace(cursor, margin: 90) {
+            if routine == nil, !repeats, index == beats.count - 2, state == .looking, patience > 0, isOnFace(cursor, margin: 90) {
                 patience -= dt
                 break
             }
             elapsed = max(elapsed - beat.hold * temperament.pace, 0)
             index = (index + 1) % beats.count
         }
+        if routine != nil, !repeats, elapsed >= beat.hold * temperament.pace { resume() }
 
         let head = onHead(prey ?? cursor)
         let far = max(hypot(head.x, head.y), 1)
@@ -491,6 +542,6 @@ struct FacePlayer: Visitor {
                                 center: CGPoint(x: pose.slide, y: pose.depth), sway: .random(in: 0...6, using: &rng)))
             nextHeart = time + .random(in: 0.35...0.6, using: &rng)
         }
-        if !repeats, index == beats.count - 1, pose.depth < Self.depth(.hidden, edge) + 4 { hasLeft = true }
+        if routine == nil, !repeats, index == beats.count - 1, pose.depth < Self.depth(.hidden, edge) + 4 { hasLeft = true }
     }
 }

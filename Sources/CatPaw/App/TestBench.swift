@@ -175,7 +175,7 @@ final class TestBench: NSObject, ObservableObject, NSWindowDelegate {
         log = Array((log + [line]).suffix(4))
     }
 
-    /// Unlike the menu's, no two are the same.
+    /// Unlike the titles you see elsewhere, no two are the same.
     static func title(of act: Act) -> String {
         if case .gift(let gift) = act { return "Gift: \(gift.title)" }
         return faces.first { $0.act == act }?.title ?? act.title

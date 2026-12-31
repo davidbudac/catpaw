@@ -19,6 +19,7 @@ enum Preferences {
         static let lastUpdateCheck = "lastUpdateCheck"
         static let updateFeed = "updateFeed"
         static let testing = "testing"
+        static let adopting = "adopting"
     }
 
     enum Default {
@@ -61,8 +62,11 @@ enum Preferences {
         store.setVolatileDomain(arguments.merging(values) { $1 }, forName: domain)
     }
 
-    /// Whether the test panel opens at launch and stays in the menu.
+    /// Whether the test panel opens at launch and keeps its button.
     static var testing: Bool { store.bool(forKey: Key.testing) }
+
+    /// Whether to show the adoption certificate to someone who already has a cat.
+    static var adopting: Bool { store.bool(forKey: Key.adopting) }
 
     // MARK: Settings
 
@@ -91,7 +95,13 @@ enum Preferences {
 
     /// What the cat is called, if it has been given a name.
     static var name: String? {
-        let name = store.string(forKey: Key.name)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        get { store.string(forKey: Key.name).flatMap(named) }
+        set { store.set(newValue, forKey: Key.name) }
+    }
+
+    /// What someone typed, unless it was nothing.
+    static func named(_ typed: String) -> String? {
+        let name = typed.trimmingCharacters(in: .whitespacesAndNewlines)
         return name.isEmpty ? nil : name
     }
 
