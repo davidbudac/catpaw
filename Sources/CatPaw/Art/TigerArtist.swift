@@ -49,6 +49,12 @@ enum TigerArtist {
             sketch.add(earHollow, Tint(0x7A2348).faded(to: 0.22 * Sketch.depth))
         }
         sketch.bend = { FaceArtist.skin($0, flex) }
+        if flex.fluff > 0.04 {
+            sketch.rim(FaceArtist.standing(flex) { _ in true }, line, by: outline)
+            sketch.add(FaceArtist.standing(flex) { _ in true }, fur)
+            sketch.add(FaceArtist.standing(flex) { $0.root.y > 10 }, cream)
+            sketch.add(FaceArtist.standing(flex) { $0.root.y > 20 }, cream.shade)
+        }
         // The line is a little low, so that it is heavier underneath.
         sketch.rimBoth(ruff, cream.outline, .init(translationX: 0, y: outline * 0.5), by: outline)
         sketch.rim(head, line, by: outline)

@@ -114,7 +114,7 @@ final class MannersTests: XCTestCase {
 
     /// With a paw or a wiggle added, a face must still fit the notch.
     func testNothingShowsBesideTheNotch() {
-        for act in [Act.hunt, .wash, .face(.sneezy), .chaseTail, .tuck, .move(.zoomies), .move(.grabby)] {
+        for act in [Act.hunt, .wash, .face(.sneezy), .face(.poofy), .chaseTail, .tuck, .move(.zoomies), .move(.grabby)] {
             for seed in 1...4 as ClosedRange<UInt64> {
                 var rng = SeededGenerator(seed: seed), widest = 0.0
                 var visitor = act.visitor(from: .top, in: CGRect(x: -700, y: 0, width: 1400, height: 850), toward: away, temperament: .toon, using: &rng)
@@ -224,6 +224,30 @@ final class MannersTests: XCTestCase {
             wasSneezing = isSneezing
         }
         XCTAssertEqual(sneezes, 1)
+    }
+
+    func testItsFurGoesOffAndLiesDownAgain() {
+        var rng = SeededGenerator(seed: 1), before = 0.0, most = 0.0
+        var player = FacePlayer(.poofy, edge: .top, temperament: .feline, using: &rng)
+        while !player.hasLeft, player.time < 20 {
+            player.advance(1.0 / 60, cursor: away)
+            if player.sneeze == nil { before = max(before, player.flex.fluff) }
+            most = max(most, player.flex.fluff)
+        }
+        XCTAssertEqual(before, 0, "well combed until it sneezes")
+        XCTAssertGreaterThan(most, 1)
+        XCTAssertLessThan(player.flex.fluff, 0.1)
+    }
+
+    func testAFrightDoesNotTakeTheLooseHairsWithIt() {
+        var rng = SeededGenerator(seed: 1)
+        var player = FacePlayer(.poofy, edge: .top, temperament: .feline, using: &rng)
+        while player.sneeze == nil, player.time < 20 { player.advance(1.0 / 60, cursor: away) }
+        player.startle()
+        while !player.hasLeft, player.time < 20 { player.advance(1.0 / 60, cursor: away) }
+        XCTAssertFalse(player.isFinished)
+        while !player.isFinished, player.time < 20 { player.advance(1.0 / 60, cursor: away) }
+        XCTAssertGreaterThanOrEqual(player.sneeze ?? 0, FacePlayer.wispLifetime)
     }
 
     func testItWatchesYouWhenItCannotReachYou() {

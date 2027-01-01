@@ -29,14 +29,29 @@ enum FaceArtist {
         }
         sketch.bend = { skin($0, flex) }
         sketch.rim(fluffyHead, line, sag)
+        let isFluffed = flex.fluff > 0.04
+        if isFluffed { sketch.rim(standing(flex) { _ in true }, line, sag) }
 
         for (side, ear) in zip(sides, ears) {
             sketch.bend = ear
-            self.ear(side, paint, &sketch)
+            self.ear(side, fluff: flex.fluff, paint, &sketch)
         }
 
         // Head and markings
         sketch.bend = { skin($0, flex) }
+        if isFluffed {
+            sketch.add(standing(flex) { _ in true }, fur)
+            // Every lock is as dark as what it grows out of.
+            if let patches = palette.patches {
+                sketch.add(standing(flex) { $0.root.x > 18 && $0.root.y < 8 }, patches.warm)
+                sketch.add(standing(flex) { $0.root.x < -18 && $0.root.y < -18 }, patches.dark)
+            }
+            sketch.add(standing(flex) { $0.root.y > 20 && (muzzle == nil || !$0.isOnChin) }, fur.shade)
+            if let muzzle {
+                sketch.add(standing(flex) { $0.isOnChin }, muzzle)
+                sketch.add(standing(flex) { $0.isOnChin }, muzzle.shade)
+            }
+        }
         sketch.add(fluffyHead, fur)
         if let patches = palette.patches {
             sketch.add(warmPatch, patches.warm)
@@ -63,11 +78,13 @@ enum FaceArtist {
         } else {
             sketch.add(headShade, fur.shade)
         }
-        sketch.add(headLight, fur.light)
+        // Nothing shines that isn't combed.
+        sketch.add(headLight, fur.light.faded(to: fur.light.a * (1 - min(flex.fluff, 1))))
         if muzzle == nil { sketch.both(puffShade, fur.shade) }
         // Pale spots above the eyes
         if mask == nil, palette.patches == nil { sketch.both(browSpot, fur.lightened(by: fur.isDark ? 0.13 : 0.4).faded(to: 0.75), .init(translationX: 0, y: -4 * flex.smile)) }
         for path in cheekHairs { sketch.both(path, paint.tick) }
+        if isFluffed { for path in crossHairs { sketch.add(path, paint.tick.faded(to: min(flex.fluff * 1.5, 1))) } }
         sketch.both(blush, paint.blush(flex.smile))
 
         for side in sides {
@@ -81,10 +98,11 @@ enum FaceArtist {
         nose(flex, paint, &sketch)
 
         // Mid grey on dark coats: it has to show on a white window too.
-        for (whisker, give) in zip(whiskers, [0.26, 0.33, 0.4]) {
+        for (i, (whisker, give)) in zip(whiskers, [0.26, 0.33, 0.4]).enumerated() {
             for side in sides {
                 sketch.bend = whiskerBend(side, from: whisker.root, length: 33, give: give, flex)
-                sketch.add(whisker.path, paint.whisker)
+                let off = (side < 0 ? crooked[i].left : crooked[i].right) * flex.fluff
+                sketch.add(whisker.path, paint.whisker, .init(translationX: whisker.root.x, y: whisker.root.y).rotated(by: off).translatedBy(x: -whisker.root.x, y: -whisker.root.y))
             }
         }
         sketch.bend = nil
@@ -123,7 +141,7 @@ enum FaceArtist {
     }
 
     /// Without its outline. From behind it is only fur.
-    static func ear(_ side: CGFloat, isAway: Bool = false, _ paint: Paints, _ sketch: inout Sketch) {
+    static func ear(_ side: CGFloat, isAway: Bool = false, fluff: CGFloat = 0, _ paint: Paints, _ sketch: inout Sketch) {
         let tint = paint.ear(side), fur = paint.fur
         sketch.add(earShape, tint)
         if !isAway {
@@ -134,7 +152,7 @@ enum FaceArtist {
         guard !isAway else { return }
         sketch.add(earFold, tint.isDark ? tint.lightened(by: 0.25) : paint.inner)
         // Long hairs growing out of the ear.
-        for path in earHairs { sketch.add(path, tint.lightened(by: tint.isDark ? 0.35 : 0.68)) }
+        for path in earHairs { sketch.add(path, tint.lightened(by: tint.isDark ? 0.35 : 0.68), .init(translationX: -4, y: 7).scaledBy(x: 1 + 0.3 * fluff, y: 1 + 0.4 * fluff).translatedBy(x: 4, y: -7)) }
     }
 
     /// - Parameters:
@@ -494,6 +512,12 @@ extension FacePlayer {
                     .map { PawShape(path: $0, tint: Tint(0x9CCBE8)) }
             }
             drawings.append(Drawing(shapes: drops, lift: nil, opacity: min((1 - s) * 2, 1)))
+        }
+        if let sneeze, hasWisps {
+            // Some of it stays in the air.
+            let upright = CGAffineTransform(translationX: poofCenter.x, y: poofCenter.y).rotated(by: -edge.angle).concatenating(transform)
+            drawings.append(Drawing(shapes: (0..<6).flatMap { FaceArtist.wisp($0, age: sneeze, coat: look.coat, transform: upright) }, lift: nil,
+                                    opacity: min((Self.wispLifetime - sneeze) / 0.7, 1)))
         }
         for heart in hearts {
             // Hearts rise straight up the screen from where they were let go.

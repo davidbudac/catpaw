@@ -267,7 +267,7 @@ struct PanelView: View {
     static let tricks: [(title: String, acts: [Act])] = [
         ("Say hello", [.move(.wave), .face(.curious), .move(.peek), .move(.boop), .move(.toes)]),
         ("Play", [.move(.bap), .hunt, .move(.zoomies), .move(.chase), .move(.grabby), .tuck, .snatch]),
-        ("Be a cat", [.move(.knead), .wash, .face(.sneezy), .face(.sleepy), .move(.stretch), .move(.investigate), .tail, .chaseTail, .move(.scratch)]),
+        ("Be a cat", [.move(.knead), .wash, .face(.sneezy), .face(.poofy), .face(.sleepy), .move(.stretch), .move(.investigate), .tail, .chaseTail, .move(.scratch)]),
     ]
 
     private var tricks: some View {

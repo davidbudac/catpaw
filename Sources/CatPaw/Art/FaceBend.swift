@@ -22,7 +22,7 @@ extension FaceArtist {
     /// Rolls into a turn, leans into a hand, and breathes.
     static func lean(_ flex: FaceFlex) -> CGAffineTransform {
         CGAffineTransform(translationX: 5 * flex.press, y: 40).rotated(by: 0.045 * flex.turn.x + 0.05 * flex.press)
-            .scaledBy(x: 1 + 0.007 * flex.breath, y: 1 - 0.005 * flex.breath).translatedBy(x: 0, y: -40)
+            .scaledBy(x: 1 + 0.007 * flex.breath + 0.03 * flex.fluff, y: 1 - 0.005 * flex.breath + 0.03 * flex.fluff).translatedBy(x: 0, y: -40)
     }
 
     /// The tip of the nose.
@@ -66,10 +66,10 @@ extension FaceArtist {
         }
     }
 
-    /// A hat sits on the crown, and is as late as the whiskers.
+    /// A hat sits on the crown, or on what stands up there, and is as late as the whiskers.
     static func hatPlace(_ flex: FaceFlex) -> CGAffineTransform {
         let crown = skin(CGPoint(x: 0, y: -50), flex)
-        return CGAffineTransform(translationX: crown.x, y: crown.y).rotated(by: 0.35 * flex.whiskers.x).translatedBy(x: 0, y: 50)
+        return CGAffineTransform(translationX: crown.x, y: crown.y - 8 * flex.fluff).rotated(by: 0.35 * flex.whiskers.x).translatedBy(x: 0, y: 50)
     }
 
     /// Sniffing, or with a finger on it.

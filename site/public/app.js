@@ -1,4 +1,4 @@
-import { Stage, Nook, wake, picture, pawPicture, giftPicture, COATS, PAWS, GIFTS } from "./cat.js?4";
+import { Stage, Nook, wake, picture, pawPicture, giftPicture, COATS, PAWS, GIFTS } from "./cat.js?5";
 import { wallpaper, menubar, appWindow, cursor as arrow, ripple } from "./desktop.js";
 
 /// What the shop needs. Without a `url` the button only stamps the certificate.
@@ -11,7 +11,7 @@ const COAT_NAMES = { socks: "Charcoal", ginger: "Ginger", peach: "Peach", tan: "
 const PAW_NAMES = { chubby: "Chubby", jelly: "Jelly beans", mochi: "Mochi", fluffy: "Fluffy" };
 const GIFT_NAMES = { button: "Button", feather: "Feather", leaf: "Leaf", shell: "Seashell", acorn: "Acorn", bottleCap: "Bottle cap", key: "Somebody’s key", mouse: "Mouse (toy)" };
 const TRICKS = { bap: "Bap bap bap", peekaboo: "Peekaboo", hunt: "Sneak attack", knead: "Make biscuits", chasetail: "Chase its tail", wash: "Wash up",
-  zoomies: "Zoomies", tuck: "Hide the mouse", sneeze: "Sneeze", snatch: "Steal the cursor", tail: "Swish tail", yawn: "Big yawn" };
+  zoomies: "Zoomies", tuck: "Hide the mouse", sneeze: "Sneeze", poof: "Poofy sneeze", snatch: "Steal the cursor", tail: "Swish tail", yawn: "Big yawn" };
 
 const $ = (query, within = document) => within.querySelector(query);
 const $$ = (query, within = document) => [...within.querySelectorAll(query)];

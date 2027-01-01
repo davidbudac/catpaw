@@ -1,7 +1,7 @@
 // Runs the app's own cat (cat.wasm, see ../engine) and paints it on a canvas.
 
 export const ACTS = ["boop", "bap", "chase", "wave", "investigate", "peek", "toes", "knead", "stretch", "scratch", "zoomies", "grabby",
-  "hunt", "snatch", "wash", "peekaboo", "roar", "yawn", "sneeze", "tail", "chasetail", "tuck", "treat", "yarn", "laser", "gift", "steal"];
+  "hunt", "snatch", "wash", "peekaboo", "roar", "yawn", "sneeze", "poof", "tail", "chasetail", "tuck", "treat", "yarn", "laser", "gift", "steal"];
 export const COATS = ["socks", "ginger", "peach", "tan", "lilac", "silver", "tuxedo", "snow", "siamese", "midnight", "marmalade", "calico", "tiger"];
 export const PAWS = ["chubby", "jelly", "mochi", "fluffy"];
 export const GIFTS = ["button", "feather", "leaf", "shell", "acorn", "bottleCap", "key", "mouse"];

@@ -11,11 +11,11 @@ enum Act: Hashable {
     case theft(Gift)
 
     /// What it does of its own accord, for the panel.
-    static let tricks: [Act] = Move.allCases.map(Act.move) + [.hunt, .snatch, .wash, .face(.curious), .face(.sleepy), .face(.sneezy), .tail, .chaseTail, .tuck]
+    static let tricks: [Act] = Move.allCases.map(Act.move) + [.hunt, .snatch, .wash, .face(.curious), .face(.sleepy), .face(.sneezy), .face(.poofy), .tail, .chaseTail, .tuck]
     static let toys: [Act] = [.treat, .yarn, .laser]
 
     /// For the command line: a move, or one of the others.
-    static let names = Move.allCases.map(\.rawValue) + ["hunt", "snatch", "wash", "peekaboo", "roar", "yawn", "sneeze", "tail", "chasetail", "tuck", "treat", "yarn", "laser", "gift", "steal"]
+    static let names = Move.allCases.map(\.rawValue) + ["hunt", "snatch", "wash", "peekaboo", "roar", "yawn", "sneeze", "poof", "tail", "chasetail", "tuck", "treat", "yarn", "laser", "gift", "steal"]
 
     init?(name: String) {
         switch name {
@@ -23,6 +23,7 @@ enum Act: Hashable {
         case "roar": self = .face(.roaring)
         case "yawn": self = .face(.sleepy)
         case "sneeze": self = .face(.sneezy)
+        case "poof": self = .face(.poofy)
         case "hunt": self = .hunt
         case "snatch": self = .snatch
         case "wash": self = .wash
@@ -45,6 +46,7 @@ enum Act: Hashable {
         case let .move(move): move.title
         case .face(.sleepy): "Big Yawn"
         case .face(.sneezy): "Sneeze"
+        case .face(.poofy): "Poofy Sneeze"
         case .face(.roaring): "Roar"
         case .hunt: "Sneak Attack"
         case .snatch: "Snatch the Cursor"
@@ -98,7 +100,7 @@ enum Act: Hashable {
 
     /// Something to do unprompted.
     static func idle(after last: Act?, from pool: [Move], isCalm: Bool, using rng: inout some RandomNumberGenerator) -> Act? {
-        let acts = Move.idle.filter(pool.contains).map(Act.move) + [.face(.curious)] + (isCalm ? [] : [.tail, .chaseTail, .tuck, .wash, .face(.sneezy)])
+        let acts = Move.idle.filter(pool.contains).map(Act.move) + [.face(.curious)] + (isCalm ? [] : [.tail, .chaseTail, .tuck, .wash, .face(.sneezy), .face(.poofy)])
         return acts.filter { $0 != last }.randomElement(using: &rng)
     }
 
