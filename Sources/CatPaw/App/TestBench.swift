@@ -48,7 +48,7 @@ final class TestBench: NSObject, ObservableObject, NSWindowDelegate {
     /// Faces that come out by themselves. The others belong to a trick.
     static let faces: [(title: String, act: Act)] = [
         ("Curious", .face(.curious)), ("Happy", .face(.happy)), ("Grumpy", .face(.grumpy)),
-        ("Yawn", .face(.sleepy)), ("Sneeze", .face(.sneezy)), ("Roar", .face(.roaring)),
+        ("Yawn", .face(.sleepy)), ("Sneeze", .face(.sneezy)), ("Poofy sneeze", .face(.poofy)), ("Roar", .face(.roaring)),
     ]
     static let tricks = Act.tricks.filter { if case .face = $0 { false } else { true } }
 

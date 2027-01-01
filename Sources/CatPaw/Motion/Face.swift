@@ -37,6 +37,8 @@ enum FaceMood: String, CaseIterable {
     case sleepy
     /// Has something in its nose.
     case sneezy
+    /// The same, but all of its fur goes off.
+    case poofy
     /// Is about to pounce. See `HuntPlayer`.
     case stalking
     /// Has its eyes shut and a paw to lick. See `WashPlayer`.
@@ -71,6 +73,10 @@ struct FaceBeat: Equatable {
     /// Shifts its weight from one hind leg to the other.
     var isWiggling = false
     var isSneezing = false
+    /// Like a wet dog.
+    var isShaking = false
+    /// How far the fur stands on end.
+    var fluff = 0.0
     var paw: Paw?
     var spring = Spring.easy
 }
@@ -100,6 +106,10 @@ struct FacePlayer: Visitor {
     private(set) var hearts: [Heart] = []
     /// Seconds since it sneezed.
     private(set) var sneeze: Double?
+    /// Whether its fur goes off with it, and where the head was when it did.
+    let isPoofy: Bool
+    private(set) var poofCenter = CGPoint.zero
+    static let wispLifetime = 2.2
     /// Petted, booped or chased away: whatever it was up to is off.
     private(set) var isDistracted = false
     /// How far the mouth is open; 1 is a proper yawn.
@@ -152,10 +162,13 @@ struct FacePlayer: Visitor {
         // Prey that comes closer is no reason to wait.
         if mood == .stalking || mood == .roaring || mood == .tucking { patience = 0 }
         isFierce = mood == .roaring
+        isPoofy = mood == .poofy
     }
 
     var beat: FaceBeat { beats[index] }
-    var isFinished: Bool { hasLeft && hearts.isEmpty }
+    var isFinished: Bool { hasLeft && hearts.isEmpty && !hasWisps }
+    /// Some of its fur is still in the air.
+    var hasWisps: Bool { isPoofy && sneeze.map { $0 < Self.wispLifetime } ?? false }
     var isPurring: Bool { state == .basking }
     mutating func keepStill() { flex.keepStill() }
 
@@ -233,6 +246,24 @@ struct FacePlayer: Visitor {
                 // Who was that?
                 FaceBeat(hold: 1.0, depth: .full, open: 1.2, pupil: 0.6, ears: 1, spring: .brisk),
                 FaceBeat(hold: 0.5, depth: .full, open: 0, ears: 0.6, tilt: 0.06 * s, isContent: true, showsTongue: true),
+                away,
+            ]
+        case .poofy:
+            return [
+                FaceBeat(hold: 0.7, depth: .full, ears: 0.9, tilt: 0.06 * s),
+                FaceBeat(hold: 0.35, depth: .full, gaze: .at(0, 1), open: 0.7, ears: 0.4),
+                FaceBeat(hold: 0.4, depth: .full, open: 0.3, ears: 0, tilt: -0.05 * s, gape: 0.25, nod: -6),
+                // Gone again?
+                FaceBeat(hold: 0.45, depth: .full, open: 0.9, ears: 0.6, tilt: 0.03 * s),
+                FaceBeat(hold: 0.6, depth: .full, open: 0, ears: -0.4, tilt: -0.12 * s, gape: 0.6, nod: -14),
+                FaceBeat(hold: 0.22, depth: .full, open: 0, ears: -1, tilt: 0.06 * s, nod: 20, isSneezing: true, fluff: 1, spring: .quick),
+                // What was that?
+                FaceBeat(hold: 1.0, depth: .full, gaze: .at(0, 0), open: 1.3, pupil: 0.5, ears: 1, fluff: 1, spring: .brisk),
+                // And what is that up there?
+                FaceBeat(hold: 0.8, depth: .full, gaze: .at(0.25 * s, -1), open: 1.1, pupil: 0.9, ears: 0.5, tilt: 0.1 * s, fluff: 0.95),
+                FaceBeat(hold: 0.6, depth: .full, open: 0, ears: 0, isShaking: true, fluff: 0.6, spring: .quick),
+                // Good as new. Nearly.
+                FaceBeat(hold: 0.9, depth: .full, open: 0, ears: 0.7, tilt: 0.06 * s, isContent: true, showsTongue: true, fluff: 0.26),
                 away,
             ]
         case .stalking:
@@ -481,7 +512,10 @@ struct FacePlayer: Visitor {
         time += dt
         for i in hearts.indices { hearts[i].age += dt }
         hearts.removeAll { $0.age >= Heart.lifetime }
-        if beat.isSneezing, sneeze == nil { sneeze = 0 } else { sneeze = sneeze.map { $0 + dt } }
+        if beat.isSneezing, sneeze == nil {
+            sneeze = 0
+            poofCenter = CGPoint(x: pose.slide, y: pose.depth)
+        } else { sneeze = sneeze.map { $0 + dt } }
         guard !hasLeft else { return }
 
         elapsed += dt
@@ -503,8 +537,8 @@ struct FacePlayer: Visitor {
         case let .at(x, y): CGPoint(x: x, y: y)
         }
         var open = beat.open
-        // Something about to pounce doesn't blink.
-        if open > 0.5, beat.pupil < 1.2, !isFierce, time > nextBlink {
+        // Something about to pounce doesn't blink, nor does anyone who just went off.
+        if open > 0.5, beat.pupil < 1.2, !isFierce, beat.fluff < 1, time > nextBlink {
             if time > nextBlink + 0.13 { nextBlink = time + .random(in: 1.8...4.2, using: &rng) }
             open = 0
         }
@@ -514,7 +548,7 @@ struct FacePlayer: Visitor {
         // From below, the mouth would open out of sight, or the head sink out of it.
         let stretch = edge != .bottom ? 0 : beat.gape > 1 ? 38 : beat.gape == 1 ? 10.0 : beat.gape > 0 || beat.isSneezing ? 14 : 0
         let nod = CGPoint(x: 0, y: edge == .bottom ? beat.nod * 0.6 : beat.nod).applying(CGAffineTransform(rotationAngle: -edge.angle))
-        let target = FacePose(depth: Self.depth(beat.depth, edge) + stretch + nod.y, slide: slide + nod.x, tilt: beat.tilt, gaze: gaze, open: open,
+        let target = FacePose(depth: Self.depth(beat.depth, edge) + stretch + nod.y, slide: slide + nod.x, tilt: beat.tilt + (beat.isShaking ? 0.2 * sin(time * 2 * .pi * 5) : 0), gaze: gaze, open: open,
                               pupil: beat.pupil, ears: beat.ears)
         temperament.tune(beat.spring).step(&pose.channels, &velocity, toward: target.channels, agility: Self.agility, dt: dt)
         Spring(response: 0.5, damping: 1).step(&jaw, &jawVelocity, toward: SIMD8(repeating: beat.gape),
@@ -531,7 +565,7 @@ struct FacePlayer: Visitor {
         speed.y += 0.6 * bobbed / dt
         let isPetted = state == .basking, follows = isPetted || beat.depth == .hidden ? 0.3 : 1 - 0.8 * min(max(yawn, 0), 1)
         flex.step(dt, gaze: CGPoint(x: gaze.x * follows, y: gaze.y * follows), press: isPetted ? min(max(onHead(cursor).x / 50, -1), 1) : touch.cheek,
-                  isContent: beat.isContent, speed: speed, spin: velocity[2], fold: (max(-touch.ear, 0), max(touch.ear, 0)), isIdle: state == .looking && beat.depth != .hidden && beat.ears > 0 && !beat.isWiggling && (beat.paw == nil || beat.paw == .waits))
+                  isContent: beat.isContent, speed: speed, spin: velocity[2], fluff: beat.fluff, fold: (max(-touch.ear, 0), max(touch.ear, 0)), isIdle: state == .looking && beat.depth != .hidden && beat.ears > 0 && !beat.isWiggling && beat.fluff == 0 && (beat.paw == nil || beat.paw == .waits))
 
         // Chin up with the tongue.
         flex.turn.y += 0.075 * bob

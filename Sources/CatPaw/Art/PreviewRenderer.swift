@@ -147,6 +147,7 @@ enum PreviewRenderer {
             ("steal-foiled", Scene(.theft(.shell), hand: { $0 < 4 ? CGPoint(x: 0, y: 600) : theftSpot }, clicks: [4.2])),
             ("yawn", Scene(.face(.sleepy))),
             ("sneeze", Scene(.face(.sneezy))),
+            ("poof", Scene(.face(.poofy))),
             ("hunt", Scene(.hunt)),
             ("wash", Scene(.wash)),
             ("santa", Scene(.move(.chase), costume: .santa)),

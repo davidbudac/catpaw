@@ -22,6 +22,8 @@ struct FaceFlex {
     var cheeks = 0.0
     /// Below 0 the nose is squashed, above it is sniffing.
     var nose = 0.0
+    /// How far the fur stands on end; 1 is all of it.
+    var fluff = 0.0
     /// From -1 to 1.
     var breath = 0.0
 
@@ -29,11 +31,11 @@ struct FaceFlex {
 
     /// Turn x and y, press, smile, content: follow, and stop where they should.
     private var slow = SIMD8<Double>.zero, slowSpeed = SIMD8<Double>.zero
-    /// Left ear, right ear, whiskers x and y, cheeks, nose: swing past it and back.
+    /// Left ear, right ear, whiskers x and y, cheeks, nose, fluff: swing past it and back.
     private var loose = SIMD8<Double>.zero, looseSpeed = SIMD8<Double>.zero
 
     private static let slowly = SIMD8<Double>(1.45, 1.45, 2.4, 2.8, 6, 1, 1, 1)
-    private static let loosely = SIMD8<Double>(3.1, 3.1, 3.7, 3.7, 2.6, 5.5, 1, 1)
+    private static let loosely = SIMD8<Double>(3.1, 3.1, 3.7, 3.7, 2.6, 5.5, 4.6, 1)
 
     // MARK: Habits
 
@@ -72,8 +74,9 @@ struct FaceFlex {
     /// - Parameters:
     ///   - speed: of the head across its own upright frame, in units a second.
     ///   - spin: in radians a second, clockwise.
+    ///   - fluff: how far the fur should stand on end.
     ///   - fold: how far something pushes each ear down, in radians.
-    mutating func step(_ dt: Double, gaze: CGPoint, press: Double, isContent: Bool, speed: CGPoint, spin: Double, fold: (left: Double, right: Double) = (0, 0), isIdle: Bool) {
+    mutating func step(_ dt: Double, gaze: CGPoint, press: Double, isContent: Bool, speed: CGPoint, spin: Double, fluff: Double = 0, fold: (left: Double, right: Double) = (0, 0), isIdle: Bool) {
         time += dt
         let mood = isContent ? 1.0 : 0
         Spring(response: 1, damping: 1).step(&slow, &slowSpeed, toward: SIMD8(gaze.x, gaze.y, press, mood, mood, 0, 0, 0), agility: Self.slowly, dt: dt)
@@ -86,7 +89,7 @@ struct FaceFlex {
             return bend > 0 ? bend * 0.4 : bend
         }
         // On the way out, cheeks that hang behind would be the last to go.
-        let target = SIMD8(ear(-1) + fold.left, ear(1) + fold.right, -0.26 * aside, down, down < 0 ? down * 0.4 : down, 0, 0, 0)
+        let target = SIMD8(ear(-1) + fold.left, ear(1) + fold.right, -0.26 * aside, down, down < 0 ? down * 0.4 : down, 0, fluff, 0)
         habits(isIdle: isIdle)
         Spring(response: 1, damping: 0.36).step(&loose, &looseSpeed, toward: target, agility: Self.loosely, dt: dt)
 
@@ -96,6 +99,7 @@ struct FaceFlex {
         whiskers = CGPoint(x: loose[2], y: loose[3])
         cheeks = loose[4]
         nose = loose[5]
+        self.fluff = max(loose[6], 0)
         if isBreathing { breath = sin(time * 2 * .pi / 3.2) }
     }
 

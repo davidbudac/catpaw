@@ -72,6 +72,7 @@ icon is hidden behind the notch, open the app a second time to get the panel in 
 | **Peekaboo** | The whole face, watching your cursor. A slow blink means it likes you |
 | **Big Yawn** | What a face turns into after eleven at night |
 | **Sneeze** | Bless you |
+| **Poofy Sneeze** | All of its fur goes off. It shakes most of it back into place |
 | **Swish Tail** | Please don't pull it |
 | **Chase Its Tail** | Gets it every time. Never learns |
 | **Hide the Mouse** | Hooks a toy mouse and tucks it away, under the edge or under its chin. Then sits on it |
