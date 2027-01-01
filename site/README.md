@@ -9,8 +9,9 @@ learns something, `engine/build.sh` teaches it to the page.
 
 ## Before selling
 
-- **Price and checkout:** `SHOP` at the top of `public/app.js`, and the words next to the price in `index.html`. While
-  `url` is empty, the button only stamps the certificate.
+- **Price and checkout:** for now the app is free, and the button on the certificate downloads it. To charge, change
+  `SHOP` at the top of `public/app.js`, and the price, the words next to it and the button's `href` and `download` in
+  `index.html`.
 - **The name:** replace `Tommi` in the pages in `public/`, change `NAME` in `public/app.js`, then render the
   film again with the new name.
 - **The address:** `og:url` and `og:image` in `index.html`, and `server_name` in `deploy/nginx.conf`.
@@ -34,6 +35,9 @@ there is nothing to license. Needs Chrome.
 ## Where it lives
 
     deploy/deploy.sh                 # public/ to /var/www/catpaw on the server
+
+Deploying also fetches the newest release's disk image to `public/CatPaw.dmg` (needs `gh`), so deploy again after a
+release. Until then new owners get the older one, which updates itself.
 
 https://catpaw.davidbudac.com, behind nginx (`deploy/nginx.conf`) and the Cloudflare tunnel.
 
