@@ -7,7 +7,7 @@ import { createGzip } from "node:zlib";
 
 const root = join(import.meta.dirname, "public"), [port = 8080, address = "127.0.0.1"] = process.argv.slice(2);
 const types = { ".html": "text/html; charset=utf-8", ".css": "text/css", ".js": "text/javascript", ".wasm": "application/wasm", ".woff2": "font/woff2",
-  ".svg": "image/svg+xml", ".jpg": "image/jpeg", ".mp4": "video/mp4", ".txt": "text/plain; charset=utf-8" };
+  ".svg": "image/svg+xml", ".jpg": "image/jpeg", ".mp4": "video/mp4", ".dmg": "application/x-apple-diskimage", ".txt": "text/plain; charset=utf-8" };
 
 createServer(async (request, response) => {
   try {

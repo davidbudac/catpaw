@@ -1,8 +1,8 @@
 import { Stage, Nook, wake, picture, pawPicture, giftPicture, COATS, PAWS, GIFTS } from "./cat.js?4";
 import { wallpaper, menubar, appWindow, cursor as arrow, ripple } from "./desktop.js";
 
-/// What the shop needs. Without a `url` the button only stamps the certificate.
-const SHOP = { price: "Not for sale yet", url: "" };
+/// What the shop needs. The button stamps the certificate and fetches `url`, which deploy.sh puts there.
+const SHOP = { price: "Free for now", url: "CatPaw.dmg" };
 /// Change it in index.html, and here.
 const NAME = "Tommi";
 
@@ -672,16 +672,14 @@ const TOYS = {
 function shop(portrait) {
   $("[data-price]").textContent = SHOP.price;
   const buy = $("[data-buy]");
-  if (SHOP.url) buy.href = SHOP.url;
+  buy.href = SHOP.url;
   buy.addEventListener("pointerenter", () => { if (!calm.matches) portrait?.face("yawn"); }, { once: true });
-  buy.addEventListener("click", event => {
-    if (SHOP.url) return;
-    event.preventDefault();
+  buy.addEventListener("click", () => {
     const card = $(".certificate");
     card.classList.remove("is-stamped");
     void card.offsetWidth;
     card.classList.add("is-stamped");
-    $("#news").textContent = `Stamped. ${name()} is reserved for you.`;
+    $("#news").textContent = `Stamped. ${name()} is downloading.`;
   });
   const isMac = /Mac/.test(navigator.userAgentData?.platform ?? navigator.platform) && navigator.maxTouchPoints < 2;
   $(".elsewhere").hidden = isMac;

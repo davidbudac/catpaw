@@ -12,3 +12,4 @@ build/
 # Xcode (if opened later)
 *.xcodeproj/xcuserdata/
 DerivedData/
+site/public/CatPaw.dmg
